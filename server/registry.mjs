@@ -3,6 +3,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
+import { procTicks, TICKS_RE } from '../lib/procstart.mjs';
 import { PROJECTS_DIR, SESSIONS_DIR } from './env.mjs';
 import { ownReader } from './lunch.mjs';
 import { queueNotify } from './notify.mjs';
@@ -60,7 +61,7 @@ export function pidAlive(pid) {
   }
 }
 
-/** When each of `pids` started, as Claude Code writes an entry's procStart: `ps -o lstart=` with LC_ALL=C and TZ=UTC
+/** When each of `pids` started, as Claude Code writes an entry's procStart on a Mac: `ps -o lstart=` with LC_ALL=C and TZ=UTC
  *  (2026-10-14 — in the server's own locale an en_GB Mac read "Wed 14 Oct" against "Wed Oct 14": Take over answered
  *  409 and Done left the claude running). One ps for all of them; a pid gone is not in the map. */
 const PS_ENV = { ...process.env, LC_ALL: 'C', TZ: 'UTC' };
@@ -92,6 +93,21 @@ export function procStarts(pids) {
   );
 }
 
+/** Whether each entry's pid is still the process that wrote it, by its procStart in either of Claude Code's spellings
+ *  (2026-11-28, lib/procstart.mjs): the Mac's date against one ps for all of them, Linux's clock ticks against /proc —
+ *  read as a date, every Linux claude was a pid handed on: no chat alive, none clauding, asking or ended by Done. */
+export function sameStarts(entries) {
+  const ticks = entry => TICKS_RE.test(String(entry.procStart));
+  const dated = entries.filter(entry => !ticks(entry));
+  const at = dated.length ? procStarts([...new Set(dated.map(entry => entry.pid))]) : new Map();
+
+  return entries.map(entry =>
+    ticks(entry)
+      ? procTicks(entry.pid) === String(entry.procStart)
+      : at.get(Number(entry.pid)) === squash(entry.procStart),
+  );
+}
+
 /** Whether a registry entry's process still runs (2026-10-14): its pid answers and, when the entry says when it
  *  started, that pid started then. A claude killed, crashed or gone with a reboot leaves its file, and in time its pid
  *  is another process's: the chat read live — clauding for good, or asking you. A verdict per pid and start, asked of
@@ -104,9 +120,9 @@ function learnStarts(ls) {
   const want = ls.filter(entry => entry?.procStart && !startsSeen.has(startKey(entry)) && pidAlive(entry.pid));
 
   if (!want.length) return;
-  const at = procStarts([...new Set(want.map(entry => entry.pid))]);
+  const same = sameStarts(want);
 
-  for (const entry of want) startsSeen.set(startKey(entry), at.get(Number(entry.pid)) === squash(entry.procStart));
+  want.forEach((entry, index) => startsSeen.set(startKey(entry), same[index]));
 }
 
 function procAlive(entry) {
