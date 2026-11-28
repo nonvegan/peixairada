@@ -3,21 +3,15 @@
 import './env.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync, spawn } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { startTestServer, tmpDir, waitFor } from '../lib/testserver.mjs';
-import { defaultFixture } from '../scripts/fixture.mjs';
+import { defaultFixture, procStartOf } from '../scripts/fixture.mjs';
 
 const chatOf = async (srv, id) => (await srv.api('api/sessions')).body.sessions.find(session => session.id === id);
-
-const start = pid =>
-  execFileSync('/bin/ps', ['-o', 'lstart=', '-p', String(pid)], {
-    encoding: 'utf8',
-    env: { ...process.env, LC_ALL: 'C', TZ: 'UTC' },
-  }).trim();
 
 /** A claude live outside the board, as far as the registry says. */
 function elsewhere(fx, chat, more = {}) {
@@ -30,7 +24,7 @@ function elsewhere(fx, chat, more = {}) {
       sessionId: chat.id,
       cwd: chat.cwd,
       startedAt: Date.now(),
-      procStart: start(claude.pid),
+      procStart: procStartOf(claude.pid),
       kind: 'interactive',
       entrypoint: 'cli',
       status: 'idle',
@@ -263,7 +257,7 @@ test(
         sessionId: first.id,
         cwd: first.cwd,
         startedAt: Date.now(),
-        procStart: start(other.pid),
+        procStart: procStartOf(other.pid),
         kind: 'interactive',
         entrypoint: 'cli',
         status: 'idle',

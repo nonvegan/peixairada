@@ -5,6 +5,26 @@ Newest at the top of each list. `CLAUDE.md` is the working notes (how things are
 this file is the *why* and the *state*. Last updated 2026-11-28. The company, its repos and the people on its PRs go
 by stand-ins here — `acme`, made-up repo names and PR numbers — since 2026-10-01; keep it so.
 
+## Decisions of 2026-11-28, after the clipboard — a claude on Linux is alive
+
+Asked, of Firefox on Windows over the WSL board: *"WHy dont I see the animation when the card is working (Windows
+firefox on arch server)"*
+
+* **Not the browser**: Firefox reported no reduced motion, and the ring's CSS is all it supports — but no card had
+  `.working`. The board had **no chat alive**: every one `stale`, the asking chat's own registry `busy`.
+* **Why**: Claude Code writes `procStart` by platform — on a Mac `ps -o lstart=`'s date (2026-10-14), on Linux the
+  process's start in clock ticks since boot, `/proc/<pid>/stat`'s 22nd field (`"158646"`; 2.1.332, this machine's
+  registry against /proc). `procAlive` held it against ps's date, never equal: every claude a pid handed on — nothing
+  clauding, asking or ringing, and `sameProcess` refusing Done and Take over, the claude left running.
+* **Both spellings are read** (`lib/procstart.mjs`; `sameStarts` in registry.mjs, for `procAlive` and
+  `sameProcess`): digits alone against /proc, counted after the command's last `)`; else the date against one ps.
+* **The fakes write what Claude Code writes where they run** (`procStartOf`: the fake claude, the fixture, the tests
+  that ran ps themselves): on Linux the suite goes through the ticks.
+* Checked: `proc-start.test.mjs` — the ticks alive and clauding, one tick off a pid handed on, the date still held —
+  fails without the fix, passes with it; clear-done, priority, reindex and the rest of chat-remove and terminals pass;
+  `npm run check`. **Open**: 13 drawer tests (terminals, chat-remove) fail on this machine with or without it — the
+  zsh's prompt never comes. Not seen in Firefox: the live server runs main's code till it lands and restarts.
+
 ## Decisions of 2026-11-28, latest — a copy in a drawer reaches the browser's clipboard
 
 Asked, of Firefox on Windows over the WSL board: *"why cant't I copy to clipboard on firefox (Windows) when I select it
