@@ -316,6 +316,48 @@ const SKINS = {
       '#eceff4',
     ],
   },
+  // Monokai Classic (2026-11-28): Monokai Pro's Classic filter, its VS Code theme's own values — the editor's ground the
+  // chat's, and the terminal's, code blocks' and your words' too, the sidebar's darker one the frame, its widgets'
+  // lighter #3b3c35 the panel; no light half (the board's own by day). Its terminal's eight from six accents: blue is
+  // the orange, cyan the blue, black the terminal's own ground.
+  monokai: {
+    name: 'Monokai Classic',
+    dark: true,
+    bg: '#272822',
+    panel: '#3b3c35',
+    raise: '#272822',
+    crust: '#1d1e19',
+    ink: '#fdfff1',
+    muted: '#919288',
+    line: '#3b3c35',
+    accent: '#e6db74',
+    working: '#fd971f',
+    idle: '#a6e22e',
+    needs: '#f92672',
+    watch: '#66d9ef',
+    spend: '#ae81ff',
+    code: '#272822',
+    hl: ['#6e7066', '#f92672', '#e6db74', '#ae81ff', '#a6e22e', '#66d9ef', '#fd971f', '#ae81ff'],
+    proj: ['#66d9ef', '#ae81ff', '#a6e22e', '#fd971f', '#f92672', '#e6db74'],
+    ansi: [
+      '#3b3c35',
+      '#f92672',
+      '#a6e22e',
+      '#e6db74',
+      '#fd971f',
+      '#ae81ff',
+      '#66d9ef',
+      '#fdfff1',
+      '#6e7066',
+      '#f92672',
+      '#a6e22e',
+      '#e6db74',
+      '#fd971f',
+      '#ae81ff',
+      '#66d9ef',
+      '#fdfff1',
+    ],
+  },
   'matte-black': {
     name: 'Matte Black',
     dark: true,
@@ -816,8 +858,8 @@ const OWN_SKINS = {
 // A theme is a family of two halves (2026-11-01, round XVII's A1; two slots, a dark theme and a light one picked apart,
 // before — Auto paired strangers): the appearance (Auto · Dark · Light) picks the half, the family the same day and
 // night (prefs.theme). The halves a palette lacked are its own published variant (Tokyo Night Day, Gruvbox Light, Rosé
-// Pine Dawn, Everforest Light, Kanagawa Lotus, Flexoki Dark; Nord Light Nord's Snow Storm); Black, Matte Black,
-// Softened and Flashbang have one half, the other the board's own. In the picker's order.
+// Pine Dawn, Everforest Light, Kanagawa Lotus, Flexoki Dark; Nord Light Nord's Snow Storm); Monokai Classic (none
+// published), Black, Matte Black, Softened and Flashbang have one half, the other the board's own. In the picker's order.
 const FAMILIES = {
   own: { name: 'peixAIrada', dark: 'own-dark', light: 'own-light' },
   'tokyo-night': { name: 'Tokyo Night', dark: 'tokyo-night', light: 'tokyo-day' },
@@ -828,6 +870,7 @@ const FAMILIES = {
   kanagawa: { name: 'Kanagawa', dark: 'kanagawa', light: 'kanagawa-lotus' },
   flexoki: { name: 'Flexoki', dark: 'flexoki-dark', light: 'flexoki-light' },
   nord: { name: 'Nord', dark: 'nord', light: 'nord-light' },
+  monokai: { name: 'Monokai Classic', dark: 'monokai', light: 'own-light' },
   black: { name: 'Black', dark: 'black', light: 'own-light' },
   'matte-black': { name: 'Matte Black', dark: 'matte-black', light: 'own-light' },
   softened: { name: 'Softened', dark: 'own-dark', light: 'softened' },
