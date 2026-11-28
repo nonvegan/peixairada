@@ -40,7 +40,7 @@ for p in @xterm/xterm/lib/xterm.js:xterm.js @xterm/xterm/css/xterm.css:xterm.css
   cmp -s "$NM/${p%%:*}" "public/vendor/${p##*:}" || { echo "public/vendor/${p##*:} differs from $NM/${p%%:*}" >&2; exit 1; }
 done
 echo "› shell"
-for f in scripts/launchd.sh scripts/check.sh scripts/worktree.sh scripts/board.sh scripts/fakes/fakepmset.mjs scripts/fakes/fakecaffeinate.mjs; do [ -f "$f" ] && sh -n "$f"; done   # the two fakes are sh in a file node reads too
+for f in scripts/launchd.sh scripts/systemd.sh scripts/check.sh scripts/worktree.sh scripts/board.sh scripts/fakes/fakepmset.mjs scripts/fakes/fakecaffeinate.mjs; do [ -f "$f" ] && sh -n "$f"; done   # the two fakes are sh in a file node reads too
 bash -n mac/build.sh
 # The notes' budgets, in characters as Claude Code counts them. CLAUDE.md is loaded into every session in this repo;
 # mac/CLAUDE.md once a session reads a file under mac/. Over budget, a bullet has grown past its rule: the why of a

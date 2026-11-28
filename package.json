@@ -43,5 +43,8 @@
     "marked": "18.1.2",
     "prettier": "3.10.1",
     "typescript": "7.0.2"
+  },
+  "allowScripts": {
+    "node-pty@1.1.0": true
   }
 }
