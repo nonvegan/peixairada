@@ -37,6 +37,10 @@ scripts/launchd.sh open        # …or the board in your browser (make server in
 `mac/build.sh install`; `make update`, later, takes the newest release and prints its notes — the board's own *Update
 now*, from the terminal. What each release brought is in [CHANGELOG.md](CHANGELOG.md).
 
+On Linux (WSL2 too) `make install` is the server alone, as a systemd user service (`scripts/launchd.sh` takes the same
+subcommands there); the board is your browser's, given its key by hand once: `scripts/launchd.sh open` says how. node-pty
+is built from source there, so a compiler, `make` and Python are needed for `npm ci`.
+
 On first open it asks where your repos live (its guess from your chats already filled in) and shows you round in a
 couple of minutes. Updating, removing, the optional extras and every setting: **[the guide](docs/GUIDE.md)**.
 

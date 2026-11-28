@@ -1087,6 +1087,42 @@ title bar as one surface with the head row, left since 2026-09-27 for a design i
   double-click, the lights' colours with the window key and their hover marks (the probe is never in front), and
   `npm run shell -- --space` (macOS's full screen takes the screen): its bar's own lights there, the page told null.
 
+## Decisions of 2026-11-28, later — the server on Linux
+
+Asked, of `make install` on WSL2 (Arch) stopping at `plutil: command not found`: *"How do I fix this for linux now?"*
+
+* **What broke**: `make server` is `npm ci` then `scripts/launchd.sh install`, which writes a plist, lints it with
+  `plutil` and loads it with `launchctl` — macOS's alone. It had already made `~/Library/LaunchAgents` and
+  `~/Library/Logs` in a Linux home before it stopped. `make app` would have gone on to `mac/build.sh`.
+* **`launchd.sh` hands itself to `scripts/systemd.sh` on Linux** (`exec`, every argument), the same subcommands —
+  `install`, `restart [--after N]`, `open`, `uninstall`, `status`, `logs`, `print`. One entry point because its callers
+  name it by path: the Makefile, the updater's restart (`updateParts`), `scripts/update.mjs`'s words, the notes, and an
+  updater from before a change (2026-11-25: the scripts stay where they are).
+* **The unit** (`~/.config/systemd/user/peixairada.service`): the real node binary, `server.mjs`, the checkout as its
+  folder; `PORT`, `CHROME` and this shell's `PATH` baked in, as into the plist — less every `node_modules` folder, which
+  a shell under `npm start` (or a drawer of its server) has up the tree. `Restart=always`. **`KillMode=process`**:
+  systemd ends every process in a unit's cgroup, and each drawer's holder is the server's child — without it, a restart
+  or an update would end every chat in a drawer, which launchd never did. Values quoted for a unit file (`%` doubled,
+  `$` doubled in `ExecStart`).
+* **Checked before it replaces the old one**, as the plist is: `systemd-analyze --user verify` on a copy — **its exit
+  is 0 on a line it ignores** (a bad `KillMode` is "ignoring"), so any line naming the file is the refusal. Then
+  `daemon-reload`, `enable`, `restart` (a running one takes the new unit). A server answering on the port first (a hand
+  `npm start`) is said: the service's waits for it, the boot retrying a busy port. No linger set: said, `loginctl
+  enable-linger` the user's.
+* **Logs are the journal** (`logs` → `journalctl --user -u peixairada`), not a file. **`open` says where the key is**:
+  the tab with a ticket is osascript's (`/api/key/open` answers 501 here), so a browser is given the key by hand, once —
+  `localStorage` `peixairada-key`. **`make app` is a no-op off a Mac**, said.
+* **npm 12 runs no dependency's install script unasked**: node-pty has prebuilds for macOS and Windows alone, so on
+  Linux it compiles (`node-gyp`: cc, make, python3) — `package.json`'s `allowScripts` has `node-pty@1.1.0`, by
+  `npm install-scripts approve node-pty`; pinned, so a bump of node-pty asks again.
+* **Open**: under systemd the clock never looks for updates — `UNDER_AGENT` is launchd's (`XPC_SERVICE_NAME`, a ppid
+  of 1); *update now* and `make update` work, their restart being `launchd.sh restart`. A Linux browser has no way to
+  the key but by hand: a paste box on the lock, or a ticket the script could ask for under the key it can read, would
+  be one. The server's own notifications are osascript's; on Linux only the page's.
+* Checked: both scripts parse (`sh -n`, and in `npm run check`'s list); the unit printed and verified clean (systemd
+  262), the refusal on a unit with a bad `KillMode`; `make help`, `make -n app`; `open`. Not installed on the machine it
+  was made on — a hand-run server held the port, and the session was in one of its drawers.
+
 ## Decisions of 2026-11-27, latest — the house rules: names in words, a blank line round a block
 
 Ricardo: *"pull latest main and work on linting errors, best code pratices, etc. e.g, seach for linting/rules that

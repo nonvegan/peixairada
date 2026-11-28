@@ -40,5 +40,8 @@
     "globals": "17.14.0",
     "marked": "18.1.2",
     "prettier": "3.10.1"
+  },
+  "allowScripts": {
+    "node-pty@1.1.0": true
   }
 }
