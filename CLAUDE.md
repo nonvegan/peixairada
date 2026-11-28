@@ -882,6 +882,7 @@ CLAUDE_DIR or above). A chat's folder in it is refused where the board would wri
   overflow: hidden` on `.tbody`, and `.tbody { box-sizing: content-box }`. Refits on the body's `ResizeObserver`, a display-scale change (`watchDpr`), focus and
   visibility. → Findings: *run off the right edge*, *round two*. **A glyph's width is read to the fraction**
   (`exactGlyphs`, 2026-10-20), **and the fit by the device cell** (`exactFit`, 2026-10-29). → `drawer-fit.mjs`.
+* **OSC 52 sets the clipboard, never reads it** (2026-11-28, `termClip`). → `drawer-clipboard.mjs`.
 * **⌘K clears the terminal**: the page asks the holder (`clearTerm()` → `{t:'clear'}`), which clears the screen *it*
   serializes and echoes it to every page on that drawer. A nudge follows. ⌃L is the shell's own.
 * **What the board types is text, never keys** (2026-11-06; `typable`, `forClaude`, `forShell`): all it composes goes
@@ -918,10 +919,10 @@ CLAUDE_DIR or above). A chat's folder in it is refused where the board would wri
   `links` ties chats (`addLink`). **A fork writes no line until its first word** (2026-11-04): closed before it, no card, no link, no resume (`noneLeft`, `leaveEmpty`, `linksShown`). → `handoffs.test.mjs`, `branch-chat.mjs`. **A card dragged onto another** (2026-11-02; `cdLift`, `cdHit`, `cdEnd`, `#cdghost`) is Fold
   into…: the list held still (`renderBoard.held`), and the box asks. → `card-drag-fold.mjs`.
 * **A drawer's claude answers to macOS for itself** (2026-11-23; `disclaimBin`, `spec.disclaim`, `lib/disclaim.c`):
-  the microphone, camera and Automation are asked of the *responsible* process — else this server's node, with no
-  audio-input entitlement; exec'd through the launcher (SETEXEC, the same pid) claude asks. Built by `cc` into
-  `<state dir>/bin` per source (no developer tools, none); never a zsh, vim or launcher; `DISCLAIM=off`. → `disclaim.test.mjs`.
-* **`termEnv()` strips `CLAUDECODE` and `CLAUDE_CODE_*`** (the CLI refuses to nest) and keeps `CLAUDE_DIR`; a drawer's and
+  the microphone, camera and Automation are asked of the *responsible* process; exec'd through the launcher (SETEXEC,
+  same pid) claude asks. Built by `cc` into
+  `<state dir>/bin` per source (no cc, none); never a zsh, vim or launcher; `DISCLAIM=off`. → `disclaim.test.mjs`.
+* **`termEnv()` strips `CLAUDECODE` and `CLAUDE_CODE_*`** and keeps `CLAUDE_DIR`; a drawer's and
   serve-web's is `drawerEnv()`, without every name the server reads (`BOARD_ENV`: `PORT`… — terminals.test holds it).
   `exit code 129` in a drawer is SIGHUP from its holder ending, not a crash.
 * **Take-over**: a chat live in iTerm or VS Code resumed here — SIGTERM the others, wait, spawn; VS Code's tab dies. → Findings: *VS Code chats can be taken over*.

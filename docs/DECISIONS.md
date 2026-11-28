@@ -5,6 +5,35 @@ Newest at the top of each list. `CLAUDE.md` is the working notes (how things are
 this file is the *why* and the *state*. Last updated 2026-11-28. The company, its repos and the people on its PRs go
 by stand-ins here — `acme`, made-up repo names and PR numbers — since 2026-10-01; keep it so.
 
+## Decisions of 2026-11-28, latest — a copy in a drawer reaches the browser's clipboard
+
+Asked, of Firefox on Windows over the WSL board: *"why cant't I copy to clipboard on firefox (Windows) when I select it
+says on the bottom it copied but it doesnt, and when I right click copy it unselects it"*
+
+* **Why it said copied**: Claude Code's full screen tracks the mouse, so a drag is its selection, not xterm's, and on
+  release it copies with its own machine's tool — `pbcopy`, `powershell.exe … Set-Clipboard` under WSL, `wl-copy` /
+  `xclip` / `xsel` on Linux — fired and not awaited, then writes the same text as OSC 52 (`ESC ] 52 ; c ; <base64>
+  BEL`). Its footer's words are by platform alone: WSL is `native`, "copied to clipboard", whether or not PowerShell
+  ran (read off 2.1.332's bundle). This WSL has `[interop] enabled=false`: no `.exe` runs, and the board's xterm had
+  no OSC 52 handler — `@xterm/xterm` leaves it to an addon. Nothing reached the clipboard. On the Mac, pbcopy did it.
+* **The right-click**: the selection is drawn by Claude Code, so the browser has none to copy, and the press goes to
+  Claude Code as a mouse event, which ends its selection. ⇧-drag is xterm's own selection (⌥ on a Mac), which the
+  context menu's Copy does copy. Left so: the copy is made at release now.
+* **The drawer answers OSC 52** (`registerOscHandler(52)` → `termClip`): base64 decoded as UTF-8 (`clipOf`), written by
+  `navigator.clipboard.writeText` alone. **No `execCommand('copy')` fallback**, as the code blocks' and the address's
+  have (deprecated, and no help here): it wants the same gesture, and Firefox allows it only inside the event's own
+  handler, which an escape come over the socket never is; all it would save is Chrome on a board opened by a LAN
+  address, not a secure context, and the note says that one. **Written, never read**:
+  a `?` is a query for the clipboard, no program's to read; an empty one sets nothing. The browser wants a gesture,
+  which the drag's press is for a few seconds (Firefox 5 s): a drag held longer is refused, said by a `note` — only in
+  front and in a browser, the app's Mac already having pbcopy's copy. Any program in a drawer can now set the
+  clipboard as in iTerm or Windows Terminal, within a gesture's seconds.
+* **Not done**: interop turned on in `/etc/wsl.conf` would have Claude Code's PowerShell copy work too — the user's
+  setting, left as it is.
+* Checked: `clipOf` against `@xterm/headless`'s parser — Claude Code's BEL form, ST, UTF-8 with a newline, an empty
+  selection, a query, a clear, junk; `npm run check`; the live page carries it. `drawer-clipboard.mjs` written, **not
+  run**: no Chrome on the machine it was made on. Not tried in Firefox.
+
 ## Decisions of 2026-11-28, later — the server on Linux
 
 Asked, of `make install` on WSL2 (Arch) stopping at `plutil: command not found`: *"How do I fix this for linux now?"*
