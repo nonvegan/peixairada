@@ -34,10 +34,10 @@ npm run scenario -- scripts/scenarios/<name>.mjs   # a multi-step browser check 
 npm run scenarios                   # all of them, one at a time, with a verdict (several minutes); `-- drawer` narrows it
 ```
 
-* **The server is a launchd agent run from the repo; the app adopts whatever answers on 7331.** Quitting or
-  rebuilding the app touches no chat. A page change is live on reload (the agent serves the working tree's
-  `public/`); a change to `server/` or `lib/` needs `restart`. The app's bundled server is the fallback for a Mac without the
-  agent. → Findings: *launchd agent*.
+* **The server is a login agent run from the repo; the app adopts what answers on 7331.** Quitting or rebuilding it
+  touches no chat. A page change is live on reload (`public/` served as is), one to `server/` or `lib/` needs
+  `restart`; the app's server the fallback. Linux: `systemd.sh` (2026-11-28), **`KillMode=process`** or a restart ends
+  the drawers. → Findings: *launchd agent*.
 * **Node ≥ 22** (the harness uses the global WebSocket), **`npm install` first.** Runtime deps: `node-pty` (native),
   `ws`, `@xterm/headless` and `@xterm/addon-serialize` (the vendored xterm's, checked). Dev-only and
   pruned from the app: the xterm client, marked, DOMPurify, highlight.js (`public/vendor/`'s sources byte for byte),
