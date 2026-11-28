@@ -333,6 +333,7 @@ const prefs = {
   skinFollow: true,
   look: null,
   darkFrame: false,
+  monokai: false,
   fillHints: 0,
   tvSeen: false,
   tvHints: 0,
