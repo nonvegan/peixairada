@@ -650,6 +650,12 @@ function renderTabs(session, place = placeOf(session)) {
       return `<button class="ptab${cur === key ? ' on' : ''}${isPaneTab(key) ? ' pane' : ''}" role="tab" aria-selected="${cur === key}" data-tab="${esc(key)}" title="${esc(title + tip)}">${icon}${esc(label)}${close}</button>`;
     };
 
+    // a new zsh in this half, on a tab in it (2026-11-28): a way in that needs no ⌘ — in a browser on Windows ⌘ is
+    // the Win key, whose combinations are Windows' own
+    const plus = session.cwd
+      ? `<button class="nav pnew" aria-label="New ${shName()}" title="A new ${shName()} in this half, in ${esc(session.cwd)} · ⌘T">${ICON.plus}</button>`
+      : '';
+
     // the half's own, ◫ (or ⊟) and ⨯, behind a ⋯ at the strip's end (Q5)
     const over = isTiled(session) ? parentOf(trees.get(session.id), group)?.d === 'col' : stackNow(); // tiled: the split this tile is half of
 
@@ -732,7 +738,7 @@ function renderTabs(session, place = placeOf(session)) {
                             )
                           : tab(key, 'VS Code', `${session.cwd} in VS Code Web · ⌥⌘E`, 'Close the editor', ICON.vscode),
       )
-      .join('')}${two && !keys.length ? '<span class="pdrop">drop a tab here</span>' : ''}</div>${half}`;
+      .join('')}${two && !keys.length ? '<span class="pdrop">drop a tab here</span>' : ''}</div>${plus}${half}`;
 
     // the strip moves (2026-10-11): what it held is read before it is drawn anew, for tabMotion — only when it will be
     const prev =
@@ -1000,6 +1006,12 @@ $('#groups').addEventListener('click', event => {
     focusGroup(half);
     return hotTidy();
   } // the tile whose ⋯ it is: the keys' tile, next after claude's
+
+  if (event.target.closest('.pnew')) {
+    focusGroup(half);
+    focusBoard();
+    return void startShell(session, true, 'here');
+  } // the strip's +: a zsh on a tab in it, as ⌥⌘⇧T's
 
   if (event.target.closest('.gturn')) {
     if (!isTiled(session)) return stackSplit(session, !stacked.has(session.id));

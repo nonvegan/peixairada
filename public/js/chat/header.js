@@ -248,6 +248,9 @@ function renderHead(session) {
       ? `<button class="hmi${focusOn(session.id) ? ' on' : ''}" id="viewBtn" aria-pressed="${focusOn(session.id)}" title="${esc(viewTip(session))}">${ICON.view}<span>focus view</span><span class="k">${focusOn(session.id) ? 'on' : 'off'}</span></button>`
       : '',
     session.cwd
+      ? `<button class="hmi" id="shellNewBtn" title="${esc(`A new ${shName()} in ${session.cwd}, on a tab beside the chat — the first one splits the column · ⌘T`)}">${ICON.term}<span class="lbl">new ${shName()}</span><span class="k">⌘T</span></button>`
+      : '', // the one way in from the menu, so from a keyboard with no ⌘ too (2026-11-28)
+    session.cwd
       ? `<button class="hmi" id="chgBtn" title="What this chat changed in its folder — the diff, by turn, uncommitted or the branch">${ICON.diff}<span class="lbl">changes</span><span class="k">⌥⌘D</span></button>`
       : '',
     `<button class="hmi" id="tvBtn" title="This chat and its PRs in one order: your prompts, Claude's turns, the PRs' events between them">${ICON.timeline}<span class="lbl">timeline</span><span class="k">⌥⌘J</span></button>`,
@@ -472,6 +475,16 @@ function renderHead(session) {
     bb.onclick = () => {
       menu.close();
       branchChat(session);
+    };
+  }
+
+  const nb = $('#shellNewBtn');
+
+  if (nb) {
+    nb.onclick = () => {
+      menu.close();
+      focusBoard();
+      startShell(session, true);
     };
   }
 

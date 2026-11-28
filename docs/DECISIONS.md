@@ -5,6 +5,32 @@ Newest at the top of each list. `CLAUDE.md` is the working notes (how things are
 this file is the *why* and the *state*. Last updated 2026-11-28. The company, its repos and the people on its PRs go
 by stand-ins here — `acme`, made-up repo names and PR numbers — since 2026-10-01; keep it so.
 
+## Decisions of 2026-11-28, latest — a new zsh with no ⌘
+
+Pedro: *"how do I close terminals in windows"*, then *"and a new tile?"* — answered: closing has the mouse (a tab's ×,
+···'s *end the zsh*, `exit`), opening had none — and, of a + in each strip and a ··· row, *"let me look at the first fix"*.
+
+* **On Windows the board's keys do not arrive.** Every hotkey wants `metaKey` (`KEYMAPS`, launcher.js): in a browser
+  on Windows that is the Win key, whose combinations Windows keeps (Win+W, Win+T; Game Bar's Win+Alt ones). ⌥⌘T, ⌘T,
+  ⌘D, ⌘2 and ⌥⌘L, the launcher's *A zsh in its folder* too, were the only ways to a zsh — so from Windows there was none.
+* **···'s *new zsh* (`#shellNewBtn`) is ⌘T from the chat's tab**: `startShell(session, true)`, a new zsh where a new
+  tab goes (`openNewTab`) — the first beside the chat, splitting the column; with Auto-tiling, a tile. A row, not a
+  button in the header: the chat alone has no strip (unsplit, the strip hides under two tabs; a half with one tab
+  that is not a page has none), and ··· is on every chat.
+* **A strip's + (`.pnew`) is a zsh on a tab in *that* strip**, as ⌥⌘⇧T's `here`: `focusGroup(half)` first, so it lands
+  where it was clicked whichever half had the keys. At the strip's right, before ⋯, outside the scrolling tabs, as
+  Safari's — always in reach. Always a zsh, never ⌘T's blank tab on a page: it is the terminal's way in.
+* **Checked**: `new-zsh-click.mjs` — no key pressed: the menu's row twice (the split, then a second zsh beside it), the
+  right strip's + with the keys in the left half (the third lands right, in front), each a real click at the button's
+  pixels with nothing over it; `head-menu` with the row in its list. `pane-tabs`, `split-halves` and `split-stacked`
+  fail here at the same step on `workbranch` without this (a drawer's prompt, a zsh's end — below).
+* **Found on the way**: a test server's zsh on this Linux opens `zsh-newuser-install` (its `ZDOTDIR`, testserver.mjs's
+  `zdot`, holds no rc file; Debian's zsh asks then, macOS's does not) — likely why the drawer tests time out on their
+  prompt here.
+
+**Open:** keys that reach the board from Windows (not Ctrl+W or Ctrl+T, the browser's; not Ctrl+Alt, AltGr on a
+Portuguese keyboard); an empty `.zshrc` in the test `zdot`, tried against the drawer tests.
+
 ## Decisions of 2026-11-28, after the ticks — themes of your own, made in the board
 
 Asked: *"Design an easier way to make a new theme using a built in tool. design some options and show me."* — four

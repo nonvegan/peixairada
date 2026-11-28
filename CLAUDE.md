@@ -856,12 +856,13 @@ CLAUDE_DIR or above). A chat's folder in it is refused where the board would wri
   last screen, then removes its files. **The socket path must stay under 104 bytes** — test state dirs are short.
 * **The drawer is automatic**: the pane's body while the chat runs here, gone when the process exits (`termEnded`);
   `syncTerm` on every open and update. **⌥⌘T is a zsh tab** beside it (a holder with `shell: true`, `shellOf()`,
-  `s.shell`), **⌘T another** (`fresh` on the POST, never one at a time; `shellsOf`, `s.shells`, oldest first). **Vim**
+  `s.shell`), **⌘T another** (`fresh`; `shellsOf`, `s.shells`, oldest first); **no ⌘** (2026-11-28): ···'s *new
+  zsh* (`#shellNewBtn`), a strip's + (`.pnew`). **Vim**
   (2026-10-21, `openVim`): a holder with `editor`, among `shells`, never the zsh (`zshsOf`), asked to quit
-  (`killTerm`). **Done ends the chat's processes** — the drawer's holders and a claude live elsewhere (SIGTERM). **An
+  (`killTerm`). **Done ends the chat's processes** — its holders, a claude elsewhere (SIGTERM). **An
   idle drawer ends itself** (`sweepDrawers`, on the registry poll): a claude idle, no sub-agent or task at work, no
   page attached, and no word in the chat nor the drawer's start within `DRAWER_IDLE_MS` (24 h; 0 off); `>_` resumes
-  it. A chat waiting on a question and every zsh are left standing. → `idle-drawer.test.mjs`.
+  it; a question and every zsh are left standing. → `idle-drawer.test.mjs`, `new-zsh-click.mjs`.
 * **A page that attaches gets the screen serialized, then only what followed it** (`ws.hold` until the snapshot,
   flushed minus `seq ≤ upto`). → Findings: *round three*.
 * **The two screens stay in step because nothing reaches one while it refits** (2026-10-03): the holder holds its PTY's
