@@ -19,6 +19,8 @@
 # agent's server outlives the app, so quitting or rebuilding the app leaves the chats running; and since the
 # drawers moved into holders (2026-09-20) a `restart` leaves them running too.
 set -eu
+# Linux (2026-11-28): a systemd user service, every subcommand the same — the callers name this script alone
+[ "$(uname -s)" = Linux ] && exec "$(dirname "$0")/systemd.sh" "$@"
 LABEL=net.peixairada.server
 DIR=$(cd "$(dirname "$0")/.." && pwd -P)
 PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
