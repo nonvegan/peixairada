@@ -17,7 +17,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { alive, sleep, startTestServer, tmpDir, waitFor } from '../lib/testserver.mjs';
-import { chatLines, defaultFixture, slugOf } from '../scripts/fixture.mjs';
+import { chatLines, defaultFixture, procStartOf, slugOf } from '../scripts/fixture.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 
@@ -1005,15 +1005,12 @@ test(
   "a claude live elsewhere is known by its start as Claude Code writes it, whatever the server's locale, and taken over",
   { timeout: 40_000 },
   async () => {
-    const { spawn, execFileSync } = await import('node:child_process');
+    const { spawn } = await import('node:child_process');
     const fx = defaultFixture(tmpDir('peix-fx-'), { cwdA: process.cwd(), cwdB: tmpdir() });
     const chat = fx.chats[1];
     const other = spawn('sleep', ['60'], { stdio: 'ignore' }); // stands in for a claude live in iTerm
 
-    const procStart = execFileSync('/bin/ps', ['-o', 'lstart=', '-p', String(other.pid)], {
-      encoding: 'utf8',
-      env: { ...process.env, LC_ALL: 'C', TZ: 'UTC' },
-    }).trim(); // as Claude Code writes it
+    const procStart = procStartOf(other.pid); // as Claude Code writes it
 
     writeFileSync(
       join(fx.dir, 'sessions', `${other.pid}.json`),
@@ -1126,17 +1123,11 @@ test(
   'a background session is attached in a drawer, runs on when it closes, and Done stops it by its job; a spare is no chat',
   { timeout: 40_000 },
   async () => {
-    const { spawn, execFileSync } = await import('node:child_process');
+    const { spawn } = await import('node:child_process');
     const fx = defaultFixture(tmpDir('peix-fx-'), { cwdA: process.cwd(), cwdB: tmpdir() });
 
     const chat = fx.chats[1];
     const spareId = '00000000-0000-4000-8000-000000000abc';
-
-    const start = pid =>
-      execFileSync('/bin/ps', ['-o', 'lstart=', '-p', String(pid)], {
-        encoding: 'utf8',
-        env: { ...process.env, LC_ALL: 'C', TZ: 'UTC' },
-      }).trim();
 
     const worker = spawn('sleep', ['60'], { stdio: 'ignore' });
     const spare = spawn('sleep', ['60'], { stdio: 'ignore' });
@@ -1146,7 +1137,7 @@ test(
         pid: child.pid,
         cwd: chat.cwd,
         startedAt: Date.now(),
-        procStart: start(child.pid),
+        procStart: procStartOf(child.pid),
         kind: 'bg',
         entrypoint: 'cli',
         status: 'idle',
