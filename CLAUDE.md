@@ -341,8 +341,8 @@ CLAUDE_DIR or above). A chat's folder in it is refused where the board would wri
   and the setup's squares read `ownColor`, the board `repoColor` (a theme's hue). **A new colour on the board reads a
   token or `repoColor`, never a hex or `ownColor` of its own, or a theme does not reach it.** → `project-colors.mjs`.
 * **A theme is every surface at once** (2026-10-10; ⌥⌘Y, `SKINS`, `skinCss`, `applySkin`): tokens under
-  `:root:root[data-skin=…]` beside its appearance; **a family of two halves** (2026-11-01; `FAMILIES`, `#themePick`,
-  `setTheme`), a half not given the board's own. **Yours** (2026-11-28): `themes.custom` (`cleanTheme`), families
+  `:root:root[data-skin=…]` beside its appearance; **a family of two halves** (2026-11-01; `FAMILIES`), a half not given
+  the board's own; Settings' `#themeBtn` the one worn (2026-11-28). **Yours** (2026-11-28): `themes.custom` (`cleanTheme`), families
   `my-<id>` (`madeSync`). **The appearance is the board's,
   whatever macOS shows** (2026-10-12): `<html data-theme="dark|light">`, set before the first paint, read by every dark
   rule — **never `prefers-color-scheme`**. Worn (`wornKey()`, `skinOn()`): the maker's draft (`draftWorn`), else the family's half of `darkNow()` — Auto
@@ -518,8 +518,8 @@ CLAUDE_DIR or above). A chat's folder in it is refused where the board would wri
 * **The lane's news and switches** (2026-11-01): `laneNews`, a line a click puts away: *while you were out* (`wentOut`; `peixFront`, `peixAway`)
   and *gone fishing*'s catch (`fishing`; `onAlert` holds reply and pr). Off by default: a fish per chat (`prefs.laneSchool`) and the seabed (`prefs.laneBed`).
   → `while-out.mjs`, `gone-fishing.mjs`, `lane-school.mjs`, `lane-seabed.mjs`.
-* **The plan usage is asked** (`loadUsage()`): on load, each `USAGE_EVERY_MS` shown, after a reset, back; failing, it
-  backs off, the last numbers `.stale`. → `usage-bar.mjs`.
+* **The plan usage is asked** (`loadUsage()`): on load, each `USAGE_EVERY_MS` shown, after a reset, back; failing,
+  backing off, `.stale`. → `usage-bar.mjs`.
 * **The chat's panel is `#room`** (2026-10-17; `chatOpen`, non-modal, from `#sbChat`): messages by `chatMd` alone (no
   raw HTML; links https/mailto, to the browser; `chatPicsFill`), polls, reactions, the admin's people
   (`chatPeopleDraw`); Settings › Chat (`chatSetHtml`). **Yours is in the log at ⏎** (`chatUi.out`): faded till GitHub
@@ -692,7 +692,7 @@ CLAUDE_DIR or above). A chat's folder in it is refused where the board would wri
   (`copyPaneUrl`, said in the address, `addrSay`: a `note()` is under the page), each navigation told
   as `peixPaneUrl(key, url)` (`paneUrls`).
 * **The trackpad bumps** (`haptic(kind)`): a splitter's snap (`SNAP_PX`), a tab dropped across, the timeline's thumb
-  past a run; a browser's, `motion()`.
+  past a run; logged in `motion()`.
 * **A notification can be answered where it shows** (2026-10-12): the app's carry a category — a reply or a chat back
   *Reply… · Done · In an hour* (Reply… with a drawer here), a question *In 15 minutes* (the banner again), the rest *In
   an hour*, the chat snoozed by the page (`peixSnooze`). Reply… and Done go to the page (`window.peixReply`: the chat's
