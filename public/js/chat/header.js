@@ -267,6 +267,9 @@ function renderHead(session) {
         ? `<button class="hmi" id="zshBtn" title="A ${sh} in its folder, on a tab — its own when it has one · ⌘T another">${ICON.term}<span class="lbl">A ${sh}</span><span class="k">⌥⌘T</span></button>`
         : '',
       session.cwd
+        ? `<button class="hmi" id="shellNewBtn" title="${esc(`A new ${shName()} in ${session.cwd}, on a tab beside the chat — the first one splits the column · ⌘T`)}">${ICON.term}<span class="lbl">new ${shName()}</span><span class="k">⌘T</span></button>`
+        : '',
+      session.cwd
         ? `<button class="hmi" id="chgBtn" title="What this chat changed in its folder — the diff, by turn, uncommitted or the branch">${ICON.diff}<span class="lbl">Changes</span><span class="k">⌥⌘D</span></button>`
         : '',
       `<button class="hmi" id="tvBtn" title="This chat and its PRs in one order: your prompts, Claude's turns, the PRs' events between them">${ICON.timeline}<span class="lbl">Timeline</span><span class="k">⌥⌘J</span></button>`,
@@ -592,6 +595,16 @@ function renderHead(session) {
       keepAsk(state.sessions.get(session.id) || session, $('#moreBtn'));
     };
   } // its PR kept at by a loop (keep-at.js, 2026-12-14)
+
+  const nb = $('#shellNewBtn');
+
+  if (nb) {
+    nb.onclick = () => {
+      menu.close();
+      focusBoard();
+      startShell(session, true);
+    };
+  }
 
   const klb = $('#keepLoopBtn');
 

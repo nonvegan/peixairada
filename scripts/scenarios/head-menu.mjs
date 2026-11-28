@@ -73,6 +73,7 @@ export default async function (ctx) {
       'layRow',
       'termBtn',
       'zshBtn', // a zsh and the external editor, whichever it is (2026-12-14)
+      'shellNewBtn',
       'chgBtn',
       'tvBtn',
       'webBtn',
@@ -93,10 +94,11 @@ export default async function (ctx) {
   ctx.assert.deepEqual(out.menu.heads, ['Open', 'This chat', 'Make'], 'three quiet heads');
 
   ctx.assert.deepEqual(
-    out.menu.words.slice(0, 13),
+    out.menu.words.slice(0, 14),
     [
       'Claude here⌥⌘C',
       `A ${LOGIN}⌥⌘T`,
+      `new ${LOGIN}⌘T`,
       'Changes⌥⌘D',
       'Timeline⌥⌘J',
       'VS Code Web⌥⌘E',
