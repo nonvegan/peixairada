@@ -3,12 +3,12 @@
 // the board leaves it; a /clear in the same claude carries the slot to the chat it went on in.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync, spawn } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { startTestServer, tmpDir, waitFor } from '../lib/testserver.mjs';
-import { chatLines, defaultFixture, slugOf } from '../scripts/fixture.mjs';
+import { chatLines, defaultFixture, procStartOf, slugOf } from '../scripts/fixture.mjs';
 
 /** The stream's snapshot and every event after it, as `{ event, data }`. */
 async function stream(srv) {
@@ -205,10 +205,7 @@ test('a /clear in the same claude carries the slot to the chat it went on in', {
   write(other, chatLines({ id: other, cwd, prompt: 'another chat', reply: 'sure' }));
   const sleeper = spawn('sleep', ['60'], { stdio: 'ignore' });
 
-  const procStart = execFileSync('/bin/ps', ['-o', 'lstart=', '-p', String(sleeper.pid)], {
-    encoding: 'utf8',
-    env: { ...process.env, LC_ALL: 'C', TZ: 'UTC' },
-  }).trim();
+  const procStart = procStartOf(sleeper.pid);
 
   const on = id =>
     writeFileSync(
