@@ -100,6 +100,7 @@ function applySkin() {
 /** Settings › Appearance (2026-10-16; a switch, *follow macOS*, off by default before): Auto — the half of macOS's
  *  appearance — Dark or Light, whatever macOS shows; and the dark frame, off in dark. */
 function showLook() {
+  $('#monokai').checked = !!prefs.monokai;
   const mode = lookMode();
 
   for (const button of document.querySelectorAll('#lookPick [data-look]')) {
@@ -239,6 +240,52 @@ function fitInk(hex, grounds, dark) {
   return hexOf(rgb);
 }
 
+const monokaiDark = {
+  'bg': '#272822',
+  'panel': '#3b3c35',
+  'crust': '#1d1e19',
+  'ink': '#fdfff1',
+  'muted': '#919288',
+  'line': '#3b3c35',
+  'accent': '#e6db74',
+  'working': '#fd971f',
+  'idle': '#a6e22e',
+  'needs': '#f92672',
+  'watch': '#66d9ef',
+  'spend': '#ae81ff',
+  'user-bg': '#272822',
+  'frame': '#1d1e19',
+  'bar': '#1d1e19',
+  'code-bg': '#272822',
+  'code-ink': '#fdfff1',
+  'you': '#66d9ef',
+  'working-ink': '#fd971f',
+  'hl-com': '#6e7066',
+  'hl-key': '#f92672',
+  'hl-str': '#e6db74',
+  'hl-num': '#ae81ff',
+  'hl-fn': '#a6e22e',
+  'hl-cls': '#66d9ef',
+  'hl-var': '#fd971f',
+  'hl-meta': '#ae81ff',
+  'ansi-0': '#3b3c35',
+  'ansi-1': '#f92672',
+  'ansi-2': '#a6e22e',
+  'ansi-3': '#e6db74',
+  'ansi-4': '#fd971f',
+  'ansi-5': '#ae81ff',
+  'ansi-6': '#66d9ef',
+  'ansi-7': '#fdfff1',
+  'ansi-8': '#6e7066',
+  'ansi-9': '#f92672',
+  'ansi-10': '#a6e22e',
+  'ansi-11': '#e6db74',
+  'ansi-12': '#fd971f',
+  'ansi-13': '#ae81ff',
+  'ansi-14': '#66d9ef',
+  'ansi-15': '#fdfff1',
+};
+const monokaiLight = {};
 const palettes = {};
 
 /** A half's palette as tokens.css has it, read once off its `.palette-dark` or `.palette-light`. */
@@ -266,7 +313,7 @@ function paletteOf(dark) {
  *  asking too; inline code on its wash; a PR's or a ticket's state and the asking red on their chips' wash too; syntax
  *  on the code block. */
 function halfWith(colors, dark) {
-  const half = { ...paletteOf(dark) };
+  const half = { ...paletteOf(dark), ...(prefs.monokai ? (dark ? monokaiDark : monokaiLight) : {}) };
 
   if (colors.ground) {
     const [, chroma, hue] = oklchOf(rgbOf(colors.ground));
@@ -320,7 +367,7 @@ const primaryOf = accent => {
 /** The sheet for your colours: each half's palette over tokens.css's, the dark half on the dark frame too; what
  *  derives from the palette follows it there (tokens.css). Yours or none, the accent's fill for white text, fitted. */
 function colorsCss(colors) {
-  const yours = !!(colors.accent || colors.ground);
+  const yours = !!(prefs.monokai || colors.accent || colors.ground);
   const [dark, light] = [true, false].map(isDark => (yours ? halfWith(colors, isDark) : paletteOf(isDark)));
   const at = (look, part = '') => `:root:root[data-theme="${look}"]${part}`;
 
@@ -334,7 +381,7 @@ function colorsCss(colors) {
   const sel = colors.accent ? ` --term-sel: rgba(${rgbOf(colors.accent).join(', ')}, 0.3);` : '';
 
   const palette = half =>
-    `${declsOf(Object.fromEntries([...GROUNDS, ...INKS].map(token => [token, half[token]])))}${sel}`;
+    `${declsOf(half)}${sel}`;
 
   return [
     `${at('dark')} { ${palette(dark)} }`,
@@ -384,14 +431,14 @@ function colorsSync(given, heard = true) {
 /** Settings › Appearance's two rows: the accent's swatch in both halves, dark | light, as fitted; the ground's its tint
  *  (Graphite's own, the tint that gives its greys); each its line and its Reset. */
 function showColors() {
-  const shown = colorsShown.accent || colorsShown.ground;
+  const shown = prefs.monokai || colorsShown.accent || colorsShown.ground;
   const [dark, light] = [true, false].map(isDark => (shown ? halfWith(colorsShown, isDark) : paletteOf(isDark)));
   const tint = colorsShown.ground || colorsStart('ground');
   const held = colorsHeld();
 
   const rows = /** @type {[string, string[], string, string][]} */ ([
-    ['accent', [dark.accent, light.accent], 'Graphite’s terracotta', 'Yours, fitted to read in each half'],
-    ['ground', [tint, tint], 'Graphite’s warm greys', 'Your tint over the greys, each as light or as dark as it was'],
+    ['accent', [dark.accent, light.accent], prefs.monokai ? 'Monokai' : 'Graphite’s terracotta', 'Yours, fitted to read in each half'],
+    ['ground', [tint, tint], prefs.monokai ? 'Monokai' : 'Graphite’s warm greys', 'Your tint over the greys, each as light or as dark as it was'],
   ]);
 
   for (const [key, halves, own, yours] of rows) {
@@ -511,6 +558,13 @@ $('#lookPick').addEventListener('click', event => {
   const button = event.target.closest('[data-look]');
 
   if (button) setLook(button.dataset.look, centreOf(button));
+});
+
+$('#monokai').addEventListener('change', event => {
+  prefs.monokai = event.target.checked;
+  savePrefs();
+  colorsWear(colorsShown);
+  reskin();
 });
 
 $('#darkFrame').addEventListener('change', event => {
