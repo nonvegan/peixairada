@@ -336,9 +336,10 @@ its **Edit** — and the next waits for tomorrow; what you answer still goes. Lo
 ## Make it yours
 
 Every look is in Settings › Appearance and Chat list (⌘,) — the list bar's Display has the card's — or a key: the
-chat list hidden and the chat the whole width (⌥⌘B, or the list's switch on the rail). The board wears one look,
+chat list hidden and the chat the whole width (⌥⌘B, or the list's switch on the rail). The board defaults to
 Graphite, in a dark half and a light one, and *Appearance* — Auto (following macOS), Dark or Light — picks the half.
-It lays the chat in a frame — the window, the list, the rail and the status bar — a step apart from it, and *Dark
+Turn on *Monokai* for Classic in dark mode.
+The board lays the chat in a frame — the window, the list, the rail and the status bar — a step apart from it, and *Dark
 frame* makes that frame the dark half round a light chat. *Accent* and *Ground* put colours of yours on it, in both
 halves at once: the accent fitted to read in each, the ground a tint over the greys, each as light or as dark as it
 was; *Reset* gives back Graphite's own. Your projects keep the colours you gave them, and the small text reads at
