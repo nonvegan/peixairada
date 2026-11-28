@@ -1,6 +1,46 @@
 /** A web link clicked in a drawer: a PR on its tab, any other page where Settings › General › Links says. */
 const termWebLink = (_e, uri) => (GH_PR.test(uri) ? showPr(uri.match(GH_PR)[0]) : openExternal(uri));
 
+// A program in a drawer setting the clipboard, OSC 52 (2026-11-28). Claude Code copies what its mouse selected with a
+// tool of its machine's (pbcopy, powershell.exe under WSL, wl-copy, xclip) and writes the same text as OSC 52 for the
+// terminal, saying "copied to clipboard" whichever took. A browser off that machine has only the escape, which xterm
+// drops without a handler: WSL with interop off copied nothing. Written, never read (`?` asks for the clipboard, and it
+// is no program's to read). The browser wants a gesture: the drag's press is one, for a few seconds.
+const OSC_CLIP = /^[cpqs0-7]*;([A-Za-z0-9+/=\s]+)$/;
+
+/** The text an OSC 52's data sets, or null: a query, a clear, or no base64. */
+const clipOf = data => {
+  const base64 = data.match(OSC_CLIP)?.[1];
+
+  try {
+    return base64
+      ? new TextDecoder().decode(Uint8Array.from(atob(base64.replace(/\s/g, '')), ch => ch.charCodeAt(0)))
+      : null;
+  } catch {
+    return null;
+  }
+};
+
+/** OSC 52 heard on a drawer: the async clipboard API alone. `execCommand('copy')` wants the same gesture, and Firefox
+ *  only inside the event's own handler, which an escape come over the socket never is. A refusal is said only where it
+ *  was this page's to make — in front, in a browser (the app's Mac has the clipboard Claude Code's pbcopy already set).
+ *  Handled either way: xterm has no other use for it. */
+function termClip(tm, data) {
+  const text = clipOf(data);
+
+  if (!text) return true;
+
+  Promise.resolve()
+    .then(() => navigator.clipboard.writeText(text)) // no `clipboard` on a page that is not a secure context: a refusal too
+    .catch(() => {
+      if (!inApp && document.hasFocus()) {
+        note($(tm.el.tbody), 'Not copied: the browser refused it — select it again', true);
+      }
+    });
+
+  return true;
+}
+
 function ensureXterm(tm) {
   if (tm.xt) return;
 
@@ -66,6 +106,7 @@ function ensureXterm(tm) {
     return !(event.type === 'keydown' && chatZoomKey(event));
   });
 
+  tm.xt.parser.registerOscHandler(52, data => termClip(tm, data));
   tm.fit = new FitAddon.FitAddon();
   tm.xt.loadAddon(tm.fit);
   exactFit(tm);
