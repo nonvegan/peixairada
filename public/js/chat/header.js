@@ -241,6 +241,9 @@ function renderHead(session) {
   // The menu, one row per action: its mark, what it does, and its state or key on the right. The ids are the
   // buttons' own from when they sat in the row — the hotkeys and the harness reach them by those.
   const menuHtml = [
+    session.cwd
+      ? `<button class="hmi" id="shellNewBtn" title="${esc(`A new ${shName()} in ${session.cwd}, on a tab beside the chat — the first one splits the column · ⌘T`)}">${ICON.term}<span class="lbl">new ${shName()}</span><span class="k">⌘T</span></button>`
+      : '', // first: the one way in from the menu, so from a keyboard with no ⌘ too (2026-11-28)
     session.cwd && !loud
       ? `${termBtn('hmi')}<span class="lbl">${termWord}</span><span class="k">⌥⌘C</span></button>`
       : '',
@@ -493,6 +496,16 @@ function renderHead(session) {
     bb.onclick = () => {
       menu.close();
       branchChat(session);
+    };
+  }
+
+  const nb = $('#shellNewBtn');
+
+  if (nb) {
+    nb.onclick = () => {
+      menu.close();
+      focusBoard();
+      startShell(session, true);
     };
   }
 
