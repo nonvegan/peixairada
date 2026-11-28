@@ -569,6 +569,29 @@ Ricardo: *"why are notification from this app not having the right icon and when
 
 ## Decisions of 2026-11-29, after the drawers' font line — the Font row's preview is a terminal
 
+## Decisions of 2026-11-28, after the zsh — Monokai Classic, a theme of the board's
+
+Pedro: *"Can you make a new bootstrapped theme based on the https://monokai.pro/vscode classic theme?"* — with the
+page's screenshot of it, and then the VS Code theme files (*"I can pass you the vscode source themes if you want"*).
+
+* **One of the board's own themes, not one made in the maker**: `SKINS.monokai`, the family `monokai` after Nord —
+  built in, so every board has it, as Gruvbox or Nord. **One half**: Monokai's Classic filter is dark only, and Monokai
+  Pro's light theme is another palette, so the light half is the board's own, as Matte Black's.
+* **The values are the theme file's**, the Classic filter's (`Monokai Classic.json`): the chat on the editor's
+  `#272822`, and the raised and the code on it too — your words, the terminal and code blocks on the chat's own ground
+  —, the frame on the sidebar's and the status bar's `#1d1e19`, the panel its widgets' `#3b3c35`; the text `#fdfff1`, muted the sidebar's `#919288`, the accent its links' yellow, the
+  states its error pink, warning orange, info blue. The syntax by its scopes: comments `#6e7066`, keywords pink, strings
+  yellow, numbers and the preprocessor purple, functions green, types blue, parameters orange.
+* **Its terminal is the file's sixteen**, blue the orange and cyan the blue (six accents for eight), black the
+  terminal's own ground — so black on it does not show, as in VS Code.
+* **No `CLAUDE.md` line**: a theme added changes no rule; `themes.mjs` counts and names the families.
+* **Checked**: `inks.test.mjs` (every small ink at 4.6:1 once fitted); `themes.mjs` with fourteen families;
+  `frame-themes`, `theme-maker`, `titlebar-posts`; the board worn in it, a reply's code and a zsh's sixteen, looked at.
+
+**Open:** the app's window in it — not seen on a Mac.
+
+## Decisions of 2026-11-28, latest — a new zsh with no ⌘
+
 Pedro, told the preview always drew a Powerline prompt: *"ok remove the powerline glyphs from the preview and improve it
 to better simulate a real terminal such as"* — a picture of Windows Terminal's settings preview — *"but a bit
 simpler."*
