@@ -41,6 +41,21 @@ Asked, of `make install` on WSL2 (Arch) stopping at `plutil: command not found`:
   262), the refusal on a unit with a bad `KillMode`; `make help`, `make -n app`; `open`. Not installed on the machine it
   was made on — a hand-run server held the port, and the session was in one of its drawers.
 
+## Decisions of 2026-11-28 — the tab's icon
+
+Asked: *"why cant the browser render the ico"*; then, of an inline icon or a route open without the key, *"inline"*.
+
+* **A browser's tab had no icon**: the page named none, so the browser asked `/favicon.ico` — a path no route serves
+  and not in `KEY_OPEN`, so the server answered 401 (a favicon's fetch carries no `x-peix-key`). The app's icon was
+  only `mac/icon/MakeIcon.swift`'s drawing, made into an `.icns` by `build.sh`; nothing in `public/`.
+* **The icon is inline**: a `<link rel="icon">` in the page's head whose `href` is a `data:` SVG — the drawing's small
+  size (under 48 px: no node graph, no sparkles, a round eye, the fish 1.14×), in its own 1024 canvas, flipped (Core
+  Graphics counts y up) and cropped to the tile. `pageCsp`'s `img-src` already has `data:`. No route, no file, no
+  restart, and `KEY_OPEN` as it was. An icon is no secret — `/` is open and says more —, but a route opened for one is
+  a path to keep exact; inline needs none.
+* Checked: the page as the board serves it carries the icon, the SVG decoded from it the one made, drawn at 256, 32
+  and 16 px (rsvg-convert) against the app's; `npm run check`. Not in Chrome: none on the machine it was made on.
+
 ## Decisions of 2026-11-27, latest — the house rules: names in words, a blank line round a block
 
 Ricardo: *"pull latest main and work on linting errors, best code pratices, etc. e.g, seach for linting/rules that
