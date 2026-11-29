@@ -5,6 +5,22 @@ Newest at the top of each list. `CLAUDE.md` is the working notes (how things are
 this file is the *why* and the *state*. Last updated 2026-11-29. The company, its repos and the people on its PRs go
 by stand-ins here — `acme`, made-up repo names and PR numbers — since 2026-10-01; keep it so.
 
+## Decisions of 2026-11-29, after ＋'s arrows — a half changed from the board's own is the family's
+
+Pedro: *"Once you edit a theme without a half it should stop saying peixAIrada light: Monokai Classic has no light
+half"* — his setup's edit of Monokai Classic is its light half.
+
+* **An edited half borrowed from the board's own is named for its family** (`editSync`): Monokai Classic, Black, Matte
+  Black have the board's own light half (Softened and Flashbang its dark); an edit of it was worn as
+  `ed-<family>-<half>` with the board's own's name (`shippedHalf`: *peixAIrada light*), so Settings' line went on saying
+  *peixAIrada light: Monokai Classic has no light half* (`showLook`, by the name's start). Changed, it is *Monokai
+  Classic Light*: Settings says *Its light half*, the tile *light*, home the family's half. A half left alone is the
+  board's own and still says so; the board's own family keeps its own names.
+* Checked: `theme-edit.mjs` wears Monokai Classic in Light — *has no light half* — then puts an edit of its light half:
+  *Its light half*, the edit's ground worn. Fails on the code before (the line never changes), passes; `themes.mjs`,
+  `theme-maker.mjs`, `frame-themes.mjs`, `inks.test.mjs` pass. No CLAUDE.md line: the theme bullet's `editSync`
+  holds it, and the file is at its limit.
+
 ## Decisions of 2026-11-29, after the Font row's terminal — ＋ New theme is one of the arrows' stops
 
 Pedro, of ⌥⌘Y's grid: *"The keys should be able to move to the yours sections such as the make your own."*
