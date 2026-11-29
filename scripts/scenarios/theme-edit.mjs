@@ -1,6 +1,6 @@
 // ⌥⌘Y's sections and a theme's menu (2026-11-28). What this checks: with none of yours the board's themes come first
 // and Yours after, its ＋ and a line; one of yours puts Yours first; ↑ from the board's first row goes up into Yours, ↓
-// back. A tile's ⋯ lights in the accent under the pointer, its tile lit with it (2026-11-29); pressed by the mouse, it opens its menu (one of the board's: Edit…, Duplicate as yours), Esc puts the
+// back. A tile's ⋯ — pressed by the mouse — opens its menu (one of the board's: Edit…, Duplicate as yours), Esc puts the
 // menu away and leaves the grid up. Ctrl+E on one of the board's opens the maker on it, named and not renamable, its
 // tabs gone; one colour changed and saved is all the setup's edit holds, the theme worn as changed, *edited* on its
 // tile, and so after a reload. A menu, by its ⋯ or a right-click, selects nothing — the board behind stays; Delete and
@@ -127,37 +127,6 @@ export default async function (ctx) {
   ctx.assert.equal(await sel(), 'Harbour', '↑ from the board’s first row: up into Yours');
   await hit('ArrowDown', 'ArrowDown', 40);
   ctx.assert.equal(await sel(), 'peixAIrada', '↓ back');
-
-  // the ⋯ under the pointer lights in the accent (2026-11-29: the panel a shade off was no change to see), and the tile
-  // it acts on stays lit with it
-  const hover = async el => {
-    const at = JSON.parse(
-      await ctx.evaluate(
-        `(r => JSON.stringify({ x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) }))((${el}).getBoundingClientRect())`,
-      ),
-    );
-
-    await ctx.send('Input.dispatchMouseEvent', { type: 'mouseMoved', ...at });
-    await ctx.settle();
-  };
-
-  const looks = () =>
-    ctx
-      .evaluate(
-        `(w => JSON.stringify({ more: getComputedStyle(w.querySelector('.tmore')).color, tile: getComputedStyle(w.querySelector('.tshot')).outlineColor, accent: getComputedStyle(document.querySelector('#themegrid .tt.sel .tshot')).outlineColor }))(${tile('Tokyo Night')})`,
-      )
-      .then(JSON.parse);
-
-  await hover(`${tile('Tokyo Night')}.querySelector('.tshot')`);
-  const onTile = await looks();
-
-  await hover(`${tile('Tokyo Night')}.querySelector('.tmore')`);
-  const onMore = await looks();
-
-  ctx.assert.notEqual(onTile.more, onTile.accent, 'the ⋯ at rest is the ink');
-  ctx.assert.equal(onMore.more, onMore.accent, 'the ⋯ under the pointer is the accent');
-  ctx.assert.equal(onMore.tile, onTile.tile, 'the tile still lit with the pointer on its ⋯');
-  await ctx.shot('more-hover');
 
   // Tokyo Night's ⋯: its menu, the selection and the board behind as they were; Esc puts the menu away, the grid stays
   const shown = await skin();

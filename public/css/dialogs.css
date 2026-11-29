@@ -121,8 +121,7 @@ dialog:not([open])::backdrop {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
-#themegrid .tw:hover .tt:not(.sel) .tshot {
-  /* the tile and its ⋯ one hover (2026-11-29): the pointer on the ⋯ still lights the tile it acts on */
+#themegrid .tt:hover:not(.sel) .tshot {
   outline-color: color-mix(in srgb, var(--ink) 30%, transparent);
 }
 #themegrid .ml {

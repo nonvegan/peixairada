@@ -635,14 +635,8 @@
 #themegrid .tmore:is([aria-expanded='true'], :focus-visible) {
   opacity: 1;
 }
-/* under the pointer, or its menu up, it lights as a small action does (2026-11-29): the accent's wash, glyph and ring —
-     the panel's own a shade off was no change to see */
-#themegrid .tmore:is(:hover, [aria-expanded='true']) {
-  background: color-mix(in srgb, var(--accent) 22%, var(--panel));
-  box-shadow:
-    0 0 0 1px color-mix(in srgb, var(--accent) 60%, transparent),
-    0 2px 6px rgb(0 0 0 / 0.22);
-  color: var(--accent);
+#themegrid .tmore:hover {
+  background: var(--panel);
 }
 #themegrid .tmore .ic {
   width: 15px;

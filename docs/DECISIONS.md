@@ -5,6 +5,17 @@ Newest at the top of each list. `CLAUDE.md` is the working notes (how things are
 this file is the *why* and the *state*. Last updated 2026-11-29. The company, its repos and the people on its PRs go
 by stand-ins here — `acme`, made-up repo names and PR numbers — since 2026-10-01; keep it so.
 
+## Decisions of 2026-11-29, after the Font row — the ⋯'s hover reverted
+
+Pedro: *"revert the commit changing the button hover effect."*
+
+* **The ⋯ on a theme tile is back as it was before *later*'s entry** (1efed52 reverted): its hover the panel at 100 %
+  instead of 84 %, the tile's outline `.tt:hover`'s again, not in the shared hover ease or the 97 % press. Its hover
+  check in `theme-edit.mjs` goes with it. That entry stays below as what was tried.
+* **Checked**: `theme-edit.mjs` and `npm run check` pass.
+
+**Open:** the ⋯'s hover is still hard to see, which is what that commit answered.
+
 ## Decisions of 2026-11-29, after Themes — the Font row names no glyphs
 
 Pedro: *"remove the powerline mention from the subtitle."*
