@@ -5,22 +5,6 @@ Newest at the top of each list. `CLAUDE.md` is the working notes (how things are
 this file is the *why* and the *state*. Last updated 2026-11-29. The company, its repos and the people on its PRs go
 by stand-ins here — `acme`, made-up repo names and PR numbers — since 2026-10-01; keep it so.
 
-## Decisions of 2026-11-29, after the import over the board's — no prompt drawn under the Font row
-
-Pedro: *"Add an option to Use builtin glyphs. If not enabled it should use the fonts glyphs. turn on by default."*, then,
-told what it takes: *"just remove the glyphs pre rendering."*
-
-* **No built-in glyphs**: xterm draws its own box drawing, block elements and Powerline arrows (U+E0B0–E0B7) only in its
-  WebGL or canvas renderer (`customGlyphs`, `@xterm/addon-webgl` 0.18.0 or `addon-canvas` 0.7.0 for xterm 5.5); the
-  drawers use the DOM renderer, which draws every character from the font. On by default would have moved every drawer
-  to another renderer — WebGL's contexts capped near sixteen a page, canvas gone in xterm 6. Not done; the font picked
-  still draws them, as it does today.
-* **The prompt under Settings › Terminal › Font is gone** (`#termFontPrev`, its Powerline arrows and branch in the
-  theme's colours, `PL_ARROW`, `PL_BRANCH`, `.tfprev`): `termFontSay` writes the line alone — the stack, or a font not
-  here. The row's keywords keep *powerline* and *glyphs* (a Powerline font is picked there), not *prompt*.
-* **Checked**: `term-font.mjs` passes; no reader of the preview is left (`npm run check`, the page loaded).
-* **No CLAUDE.md line**: the font bullet never named the preview.
-
 ## Decisions of 2026-11-29, after Paint on the board — a file imported over one of the board's is your edit of it
 
 Pedro: *"Also seems like editing a theme (built in in my case) doesnt work via import. saving does nothing."*

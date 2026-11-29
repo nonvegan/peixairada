@@ -68,7 +68,11 @@ export default async function (ctx) {
 
   ctx.assert.equal(await ctx.evaluate(`window.peix.prefs().termFont`), 'Adwaita Mono', 'kept');
 
-  ctx.assert.equal(await say(), '', 'a font that is here: its line names no glyphs (2026-11-29)');
+  ctx.assert.equal(
+    await say(),
+    '',
+    'a font that is here: its line names no glyphs (2026-11-29), the prompt shows them',
+  );
 
   const adwaita = await fits('Adwaita Mono');
 
