@@ -5,6 +5,18 @@ Newest at the top of each list. `CLAUDE.md` is the working notes (how things are
 this file is the *why* and the *state*. Last updated 2026-11-29. The company, its repos and the people on its PRs go
 by stand-ins here — `acme`, made-up repo names and PR numbers — since 2026-10-01; keep it so.
 
+## Decisions of 2026-11-29, after Themes — the Font row names no glyphs
+
+Pedro: *"remove the powerline mention from the subtitle."*
+
+* **Settings › Terminal › Font's line no longer talks about Powerline glyphs**: Default says *SF Mono or Menlo, else the
+  browser's monospace*; a font that is not here, that it is not and the default is worn; a font that is here, nothing.
+  The prompt drawn under the row (`#termFontPrev`) still shows, by sight, whether a prompt's arrows and branch draw.
+* **`glyphsShow` is gone with it**: the line was its only reader. The search keeps *powerline* among the row's
+  keywords, so typing it still finds the row.
+* **Checked**: `term-font.mjs` reads the line empty for Adwaita Mono and the stack's names for Default.
+* **No CLAUDE.md line**: the font row has none, and the file is at its limit.
+
 ## Decisions of 2026-11-29, after Keep — "Themes", where it names the grid
 
 Pedro: *"rename the "Theme" to "Themes""*
