@@ -5,6 +5,34 @@ Newest at the top of each list. `CLAUDE.md` is the working notes (how things are
 this file is the *why* and the *state*. Last updated 2026-11-29. The company, its repos and the people on its PRs go
 by stand-ins here — `acme`, made-up repo names and PR numbers — since 2026-10-01; keep it so.
 
+## Decisions of 2026-11-29, after the half's name — Monokai Classic has a light half: Monokai Pro Light
+
+Pedro, of his light Monokai (an import of Monokai Pro Light over the board's own light half): *"why does the light
+monokai mode look so ass for example strings are yellow but on vscode they are orange"* — told why (its text `#91918d`,
+3:1; an import reads a theme's terminal colours alone, so code colours are guessed from the ANSI slots: strings green,
+functions orange) — *"just fix the built in theme for now."* with monokai.pro's picture of Monokai Pro Light in VS Code.
+
+* **Monokai Classic's light half is `monokai-light`, *Monokai Pro Light*** (`SKINS`, `FAMILIES.monokai`; the board's own
+  light before). The grounds from the picture: the editor's `#faf4f2` the chat's, the current line's `#f1eaea` a step on
+  and the code blocks', the sidebar's and the bars' `#eee7e7` the frame, the activity bar's `#dfd8d8` the lines. The text
+  `#29242a`, muted the dimmed1 `#706b6e`, the six accents (`#e14775` `#e16032` `#cc7a0a` `#269d69` `#1c8ca8`
+  `#7058be`) in the dark half's roles, which are Monokai's: strings yellow, keywords red, functions green, numbers
+  purple, types blue, parameters orange, comments the dimmed3 — as the picture draws `'glyphs'`, `return`,
+  `forEach`, `0`, `colors`. Accent yellow, as the dark half's. The terminal as Monokai Pro Light's own: black the dimmed5,
+  white the text.
+* **Named for where it is from**, not *Monokai Classic Light* (there is none): Settings says *Monokai Pro Light, its
+  light half*.
+* **Its yellow is darker on the board**: `#cc7a0a` is 3.2:1 on the ground, so `themeInks` fits strings to `#9a5a01` on
+  the code block, the accent likewise where it is text — the board's 4.5:1, kept. The other inks move less.
+* **An edit of the old light half stays over it**: Pedro's setup edits every colour of Monokai's light half, so it still
+  wears his import till *Reset to the original*.
+* Checked: `theme-edit.mjs` wears Monokai Classic in Light — `monokai-light`, *Monokai Pro Light, its light half*, its
+  ground and text, strings orange, functions green, keywords red by their channels' order. Fails on the code before
+  (*Monokai Pro Light worn*), passes; the borrowed-half case moved to Matte Black. `inks.test.mjs` holds the new half
+  at 4.5:1; `themes.mjs`, `theme-maker.mjs`, `frame-themes.mjs` pass. A render with a code block and a drawer beside
+  the picture. The guide's line on the themes moves Monokai Classic among those with both halves. No CLAUDE.md line:
+  no rule changed.
+
 ## Decisions of 2026-11-29, after ＋'s arrows — a half changed from the board's own is the family's
 
 Pedro: *"Once you edit a theme without a half it should stop saying peixAIrada light: Monokai Classic has no light
