@@ -5,6 +5,19 @@ Newest at the top of each list. `CLAUDE.md` is the working notes (how things are
 this file is the *why* and the *state*. Last updated 2026-11-29. The company, its repos and the people on its PRs go
 by stand-ins here — `acme`, made-up repo names and PR numbers — since 2026-10-01; keep it so.
 
+## Decisions of 2026-11-29, after the Font row — a double-click on You or Claude is them alone
+
+Pedro: *"double clicking either pill should do the "only these" action."* — the timeline tab's two chips.
+
+* **A double-click is ⌥-click's, the menu's *Only these*** (`#tv`'s click handler, by `event.detail`): You or Claude
+  alone, and on a chip alone already everything in play again. The chip keeps its click — in or out at once, not
+  held back to see whether a second comes — so the double-click's first click has already moved it: the second
+  undoes that (`tvSide`) before `tvSolo`, which then reads the chips as they stood. The first click's change shows
+  for the length of a double-click. ⌥ held, it is two ⌥-clicks; a third click does nothing.
+* **The chips' tooltip says it** (*double-click or ⌥-click*). A PR's chip is not changed: asked of the two.
+* Checked: `timeline-tab.mjs` double-clicks You by the mouse's own events (CDP, `clickCount` 1 then 2) — You alone,
+  then everything in play — and times out without the change. No line in `CLAUDE.md`: it is at its limit, and the
+  timeline bullet's `tvSolo` already names the action.
 ## Decisions of 2026-11-29, after Themes — the Font row names no glyphs
 
 Pedro: *"remove the powerline mention from the subtitle."*

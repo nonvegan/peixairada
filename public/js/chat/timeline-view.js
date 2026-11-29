@@ -24,7 +24,7 @@ function tvBarHtml(session, model, sc) {
   const nOn = sc.you + sc.claude + sc.on.size;
 
   const who = (side, label, tip, hue) =>
-    `<button type="button" class="tvc${sc[side] ? ' on' : ''}" data-k="${side}" aria-pressed="${sc[side]}"${hue ? ` style="--h:var(${hue})"` : ''} title="${tip} · ⌥-click: ${sc[side] && !sc[TV_WHO[side]] && !sc.on.size ? 'everything in play again' : 'them alone'} · right-click: more"><i></i>${label}</button>`;
+    `<button type="button" class="tvc${sc[side] ? ' on' : ''}" data-k="${side}" aria-pressed="${sc[side]}"${hue ? ` style="--h:var(${hue})"` : ''} title="${tip} · double-click or ⌥-click: ${sc[side] && !sc[TV_WHO[side]] && !sc.on.size ? 'everything in play again' : 'them alone'} · right-click: more"><i></i>${label}</button>`;
 
   const seg = (key, value, label) =>
     `<button type="button" data-${key}="${value}" aria-pressed="${sc[key] === value}">${label}</button>`;
@@ -795,7 +795,20 @@ $('#tv').addEventListener('click', event => {
   const chip = event.target.closest('.tvc');
 
   if (chip?.dataset.url) return event.altKey ? tvSolo(session, chip.dataset.url) : tvToggle(session, chip.dataset.url);
-  if (TV_WHO[chip?.dataset.k]) return event.altKey ? tvSolo(session, chip.dataset.k) : tvSide(session, chip.dataset.k);
+
+  if (TV_WHO[chip?.dataset.k]) {
+    const who = chip.dataset.k;
+
+    // a double-click is them alone, as ⌥-click (2026-11-29): its first click put them in or out, so its second undoes
+    // that before going alone — from where the chips stood, as the menu's Only these
+    if (event.detail === 2 && !event.altKey) {
+      tvSide(session, who);
+      return tvSolo(session, who);
+    }
+
+    if (event.detail > 2) return;
+    return event.altKey ? tvSolo(session, who) : tvSide(session, who);
+  }
 
   if (chip?.dataset.k === 'more' || event.target.closest('.tvscope')) {
     return tvMenu(session, chip || event.target.closest('.tvscope'), !chip);

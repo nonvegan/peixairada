@@ -634,6 +634,30 @@ export default async function (ctx) {
   assert.deepEqual(out.ctxWho, ['Everything in play again', 'Leave them out'], `Claude's chip's menu: ${out.ctxWho}`);
   await ctx.evaluate(`document.querySelector('#ctxm button').click()`);
   await until(`location.hash === '#${id}'`, 'everything in play from the menu');
+
+  // a double-click, the mouse's own (2026-11-29): You alone, as ⌥-click — its first click's out-and-back unseen in the
+  // end — and again everything in play
+  const doubleClick = async sel => {
+    const at = await ctx.evaluate(
+      `(b => ({ x: b.left + b.width / 2, y: b.top + b.height / 2 }))(document.querySelector(${JSON.stringify(sel)}).getBoundingClientRect())`,
+    );
+
+    for (const clickCount of [1, 2]) {
+      for (const type of ['mousePressed', 'mouseReleased']) {
+        await ctx.send('Input.dispatchMouseEvent', { type, x: at.x, y: at.y, button: 'left', clickCount });
+      }
+    }
+  };
+
+  await doubleClick('#tv .tvc[data-k="you"]');
+
+  await until(
+    `location.hash.endsWith('/tl:p=&claude=0') && document.querySelectorAll('#tv .tvc.on').length === 1 && document.querySelector('#tv .tvc.on').dataset.k === 'you'`,
+    'You alone by a double-click',
+  );
+
+  await doubleClick('#tv .tvc[data-k="you"]');
+  await until(`location.hash === '#${id}'`, 'everything in play by a double-click');
   // the mentioned one in: its merge
   await click(chip(470));
 
