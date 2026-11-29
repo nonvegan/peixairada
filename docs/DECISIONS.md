@@ -5,6 +5,24 @@ Newest at the top of each list. `CLAUDE.md` is the working notes (how things are
 this file is the *why* and the *state*. Last updated 2026-11-29. The company, its repos and the people on its PRs go
 by stand-ins here — `acme`, made-up repo names and PR numbers — since 2026-10-01; keep it so.
 
+## Decisions of 2026-11-29, after the Font row's terminal — ＋ New theme is one of the arrows' stops
+
+Pedro, of ⌥⌘Y's grid: *"The keys should be able to move to the yours sections such as the make your own."*
+
+* **＋ is in the arrows' order** (`public/js/themes.js`, `NEW_AT`): `themeSections` puts it at the end of Yours'
+  `list` while nothing is typed, so ←→ step onto it from your last theme (or the board's last, with none of yours), ↑↓
+  reach it by place (its tile is `.tt[data-i]` like the rest, `newTile`), and ⏎ on it is the click: the grid away, the
+  maker open (`themeNew`, `themeKeep`). The arrows never reached it before — with none of yours, Yours was out of reach
+  by keys.
+* **Selected, it shows no theme**: the board behind is what is worn (`skinPreview` undefined) and the foot says *New theme
+  — ⏎ or a click opens the maker*. Its menu keys (⇧F10, ⌘E) do nothing on it: it has no family. Its ring is the
+  selection's (`.tt.new.sel`), over its dashed edge.
+* Checked: `theme-edit.mjs` — ↓ to the grid's foot selects ＋ and the foot says so, ← to the board's last and → back,
+  ⏎ opens the maker; with Harbour of yours, → from it is ＋ and the board behind goes back to the worn, ← Harbour again.
+  Fails on the code before (*↓ to the foot: ＋ selected*), passes; `themes.mjs` and `theme-maker.mjs` count families as
+  `.tt[data-i]:not(.new)` and ＋ as the last stop. No CLAUDE.md line: the arrows' order is `themeSections`' `list`,
+  named there already.
+
 ## Decisions of 2026-11-29, after the import over the board's — the Font row's preview is a terminal
 
 Pedro, told the preview always drew a Powerline prompt: *"ok remove the powerline glyphs from the preview and improve it
