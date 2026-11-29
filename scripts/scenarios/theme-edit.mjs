@@ -7,7 +7,8 @@
 // Reset ask in it, the question staying up under the mouse (2026-11-28: it vanished), Keep closing the menu (2026-11-29); one of yours
 // deleted, the board's edit dropped, the selection where it was. Nothing typed for matches: *no theme matches*, no ＋.
 // A file imported over one of the board's (2026-11-29: saving did nothing) is saved as your edit of it, the half with no
-// file as the board has it. A half the family has from the board's own, changed, is the family's (2026-11-29). The grid
+// file as the board has it. Monokai Classic's light half is Monokai Pro Light, in Monokai's roles (2026-11-29); a half
+// the family has from the board's own, changed, is the family's (2026-11-29). The grid
 // closed before a Duplicate is answered leaves the board on what is worn (2026-12-02). A name of forty letters
 // duplicated twice: each copy's name cut to leave its suffix room (2026-12-03).
 export const meta = { server: true, fixture: 'auto', prefs: { skinFollow: false, look: 'dark' } };
@@ -315,7 +316,7 @@ export default async function (ctx) {
   ctx.assert.equal(await ctx.evaluate(`document.querySelector('#themenote').textContent`), '', 'the foot says nothing');
   await ctx.fill('#themeq', '');
 
-  await ctx.waitFor(`document.querySelectorAll('#themegrid .tt[data-i]:not(.new)').length === 13`, {
+  await ctx.waitFor(`document.querySelectorAll('#themegrid .tt[data-i]:not(.new)').length === 14`, {
     what: 'every theme back',
   });
 
@@ -393,29 +394,66 @@ export default async function (ctx) {
     'the file’s ground on the board',
   );
 
-  // a half the family has from the board's own (2026-11-29): Matte Black's light half is peixAIrada light, and
-  // Settings says it has none of its own — till it is changed: then it is the family's, *its light half*
+  // a family's light half (2026-11-29): Monokai Classic's is Monokai Pro Light, its code in Monokai's roles — strings
+  // yellow-orange, keywords red, functions green. Matte Black's is the board's own, and Settings says it has none —
+  // till it is changed: then it is the family's, *its light half*
   const look = async mode => {
     await ctx.evaluate(`document.querySelector('#lookPick [data-look="${mode}"]').click()`);
     await ctx.waitFor(`window.peix.prefs().look === '${mode}'`, { what: `Appearance › ${mode}` });
   };
 
   const says = () => ctx.evaluate(`document.querySelector('#themeSay').textContent`);
+  const token = name => ctx.evaluate(`getComputedStyle(document.documentElement).getPropertyValue('${name}').trim()`);
 
-  await open(0);
-  await ctx.fill('#themeq', 'matte');
+  /** A family worn from the grid, Settings › Appearance up after it. */
+  const wear = async (query, name, family) => {
+    await open(0);
+    await ctx.fill('#themeq', query);
 
-  await ctx.waitFor(`document.querySelector('#themegrid .tt.sel .nmt')?.textContent === 'Matte Black'`, {
-    what: 'Matte Black found',
-  });
+    await ctx.waitFor(`document.querySelector('#themegrid .tt.sel .nmt')?.textContent === ${JSON.stringify(name)}`, {
+      what: `${name} found`,
+    });
 
-  await hit('Enter', 'Enter', 13);
-  await ctx.waitFor(`window.peix.prefs().theme === 'matte-black'`, { what: 'Matte Black worn' });
-  await ctx.cmd('Comma');
-  await ctx.waitFor(`document.querySelector('#settings').open`, { what: 'Settings' });
-  await ctx.evaluate(`document.querySelector('.stabs [data-tab="look"]').click()`);
-  await ctx.waitFor(`!document.querySelector('#spLook').hidden`, { what: 'Appearance' });
+    await hit('Enter', 'Enter', 13);
+    await ctx.waitFor(`window.peix.prefs().theme === '${family}'`, { what: `${name} worn` });
+    await ctx.cmd('Comma');
+    await ctx.waitFor(`document.querySelector('#settings').open`, { what: 'Settings' });
+    await ctx.evaluate(`document.querySelector('.stabs [data-tab="look"]').click()`);
+    await ctx.waitFor(`!document.querySelector('#spLook').hidden`, { what: 'Appearance' });
+  };
+
+  // the channels' order of a colour: strings r > g > b, functions g > b > r, keywords r > b > g
+  const order = hex => {
+    const [red, green, blue] = [1, 3, 5].map(at => parseInt(hex.slice(at, at + 2), 16));
+
+    return Object.entries({ r: red, g: green, b: blue })
+      .sort((one, two) => two[1] - one[1])
+      .map(([channel]) => channel)
+      .join('');
+  };
+
+  await wear('monokai', 'Monokai Classic', 'monokai');
   await look('light');
+  await ctx.waitFor(`document.documentElement.dataset.skin === 'monokai-light'`, { what: 'Monokai Pro Light worn' });
+  ctx.assert.equal(await says(), 'Monokai Pro Light, its light half', 'a light half of its own');
+
+  ctx.assert.deepEqual(
+    [await token('--bg'), await token('--ink')],
+    ['#faf4f2', '#29242a'],
+    'Monokai Pro Light’s ground and text',
+  );
+
+  ctx.assert.deepEqual(
+    [order(await token('--hl-str')), order(await token('--hl-fn')), order(await token('--hl-key'))],
+    ['rgb', 'gbr', 'rbg'],
+    'strings yellow-orange, functions green, keywords red',
+  );
+
+  await ctx.settle();
+  await ctx.shot('monokai-light');
+  await hit('Escape', 'Escape', 27);
+  await ctx.waitFor(`!document.querySelector('#settings').open`, { what: 'Settings closed' });
+  await wear('matte', 'Matte Black', 'matte-black');
   ctx.assert.equal(await says(), 'peixAIrada light: Matte Black has no light half', 'unchanged: the board’s own');
   const edits = (await ctx.server.api('api/config')).body.themes.edits;
 
@@ -431,12 +469,7 @@ export default async function (ctx) {
     what: 'changed: its own light half',
   });
 
-  ctx.assert.equal(
-    await ctx.evaluate(`getComputedStyle(document.documentElement).getPropertyValue('--bg').trim()`),
-    '#f7f3e8',
-    'the light half as changed, worn',
-  );
-
+  ctx.assert.equal(await token('--bg'), '#f7f3e8', 'the light half as changed, worn');
   await ctx.settle();
   await ctx.shot('own-half');
   await look('dark');
