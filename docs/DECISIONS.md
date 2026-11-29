@@ -5,6 +5,20 @@ Newest at the top of each list. `CLAUDE.md` is the working notes (how things are
 this file is the *why* and the *state*. Last updated 2026-11-29. The company, its repos and the people on its PRs go
 by stand-ins here — `acme`, made-up repo names and PR numbers — since 2026-10-01; keep it so.
 
+## Decisions of 2026-11-29, after the maker's import — Paint on the board's popover holds its editor
+
+Pedro: *"Fix the size of the paint on board that causes clipping and a scroll bar to appear"* — with a picture of it on
+Monokai Classic's *Code and the terminal*.
+
+* **The popover is 340 px, its one column held to it, never scrolled sideways** (`#tpaint .tppop`): at 300 the
+  editor's top row — swatch, hex, *Back to Monokai Classic's* — could not shrink, so the editor grew past the popover,
+  its sliders' numbers cut off and a scrollbar under them.
+* **The editor's top row wraps** (`.tmedtop`): a *Back to …* longer than the room takes a line of its own at the right,
+  cut short with an ellipsis only past the whole width — the maker's panel too.
+* **Checked**: `theme-maker.mjs` gives the button Monokai Classic's name and finds nothing of the editor past the
+  popover's edge and no sideways scroll; it fails on the CSS before (the top row, the button, the sliders' numbers).
+* **No CLAUDE.md line**: a size, and the file is at its limit.
+
 ## Decisions of 2026-11-29, after the timeline's double-click — the maker imports each half, and *The board's own* goes
 
 Pedro: *"looks like I cant do the import flow both for the dark & light, only either. fix that. also remove the use the
