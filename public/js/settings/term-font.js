@@ -3,9 +3,9 @@
 // of which has the Powerline glyphs a prompt draws its segments with (U+E0A0–E0D7, the private-use area): boxes. A
 // font picked here goes first and the stack stays behind it, for what it lacks. The list is what this computer has of
 // the monospace fonts people use — a page cannot list them, so each is looked for (fontHere) — and, where the browser
-// lets a page ask (Chrome's queryLocalFonts, a prompt the first time), every family it has; else a name typed. Under the
-// row a prompt as a Powerline theme draws one, in the font, says by sight whether its glyphs show; its line names no
-// glyphs (2026-11-29). Every drawer and tile takes a change at once, refitted.
+// lets a page ask (Chrome's queryLocalFonts, a prompt the first time), every family it has; else a name typed. Its line
+// names no glyphs (2026-11-29), and no prompt is drawn under it (2026-11-29). Every drawer and tile takes a change at
+// once, refitted.
 const TERM_STACK = 'ui-monospace, SFMono-Regular, Menlo, monospace';
 
 // The usual suspects: the Nerd Fonts' and the Powerline-patched first (they carry the glyphs), then the plain ones.
@@ -60,11 +60,6 @@ const TERM_FONTS = [
 ];
 
 const tf = { found: null, all: null, canvas: null };
-
-// Powerline's arrow and branch, for the preview (the private-use area, by number: as characters they are invisible in
-// the source)
-const PL_ARROW = String.fromCodePoint(0xe0b0);
-const PL_BRANCH = String.fromCodePoint(0xe0a0);
 
 /** A family's name as it may stand in a stack: letters, digits, spaces and the few marks names carry, nothing that
  *  would end its quotes. */
@@ -123,39 +118,15 @@ function termFontFill(look = true) {
   $('#termFont').value = worn;
 }
 
-/** The line under Font, and the prompt drawn in it, in the theme's terminal colours. The line names no glyphs
- *  (2026-11-29): the prompt shows whether they draw. */
+/** The line under Font: the stack, or a font picked that is not here. */
 function termFontSay() {
   const worn = fontName(prefs.termFont);
-  const stack = termFontFamily();
 
   $('#termFontSay').textContent = !worn
     ? 'SF Mono or Menlo, else the browser’s monospace'
     : fontHere(worn)
       ? ''
       : `${worn} is not on this computer — the drawer wears its default`;
-
-  // the theme's own three, else xterm's (the board's own themes leave the sixteen to it); dark words on a light one
-  const theme = xtTheme();
-  const [blue, yellow, green] = [theme.blue || '#2472c8', theme.yellow || '#e5e510', theme.green || '#0dbc79'];
-  const light = bg => rgbOf(bg).reduce((sum, value, index) => sum + value * [0.3, 0.59, 0.11][index], 0) > 140;
-
-  const seg = (bg, text) =>
-    `<span style="background:${bg};color:${light(bg) ? '#161616' : '#ffffff'}">${esc(text)}</span>`;
-
-  const arrow = (from, to) => `<span style="background:${to};color:${from}">${PL_ARROW}</span>`;
-
-  $('#termFontPrev').style.fontFamily = stack;
-  $('#termFontPrev').style.background = theme.background;
-
-  $('#termFontPrev').innerHTML = `${
-    seg(blue, ' you@here ') +
-    arrow(blue, yellow) +
-    seg(yellow, ' ~/Projects/peixairada ') +
-    arrow(yellow, green) +
-    seg(green, ` ${PL_BRANCH} main `) +
-    arrow(green, theme.background)
-  }<span style="color:${theme.foreground}"> ❯</span>`;
 }
 
 /** Every drawer and tile in the font now — refitted, its cells another size — once the browser has it. */
@@ -230,4 +201,4 @@ $('#termFontOther').addEventListener('keydown', event => {
 queueMicrotask(() => {
   termFontFill(false);
   termFontSay();
-}); // xtTheme and the theme's colours are declared further down
+}); // once every part of the page has run

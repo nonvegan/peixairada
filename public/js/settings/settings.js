@@ -99,7 +99,7 @@ function settingsTab(tab) {
   if (sset.tab === 'term') {
     termFontFill();
     termFontSay();
-  } // what this computer has, looked for once; the prompt in the theme worn now
+  } // what this computer has, looked for once
 }
 
 $('#settings .stabs').addEventListener('click', event => {
