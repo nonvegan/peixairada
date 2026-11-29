@@ -5,17 +5,6 @@ Newest at the top of each list. `CLAUDE.md` is the working notes (how things are
 this file is the *why* and the *state*. Last updated 2026-11-29. The company, its repos and the people on its PRs go
 by stand-ins here — `acme`, made-up repo names and PR numbers — since 2026-10-01; keep it so.
 
-## Decisions of 2026-11-29, after the Font row — the ⋯'s hover reverted
-
-Pedro: *"revert the commit changing the button hover effect."*
-
-* **The ⋯ on a theme tile is back as it was before *later*'s entry** (1efed52 reverted): its hover the panel at 100 %
-  instead of 84 %, the tile's outline `.tt:hover`'s again, not in the shared hover ease or the 97 % press. Its hover
-  check in `theme-edit.mjs` goes with it. That entry stays below as what was tried.
-* **Checked**: `theme-edit.mjs` and `npm run check` pass.
-
-**Open:** the ⋯'s hover is still hard to see, which is what that commit answered.
-
 ## Decisions of 2026-11-29, after Themes — the Font row names no glyphs
 
 Pedro: *"remove the powerline mention from the subtitle."*
@@ -43,7 +32,7 @@ Pedro: *"rename the "Theme" to "Themes""*
   passes.
 * **No CLAUDE.md line**: a label, and the file is at its limit.
 
-## Decisions of 2026-11-29, latest — Keep closes the theme's menu
+## Decisions of 2026-11-29, later — Keep closes the theme's menu
 
 Pedro: *"the keep should close the menu"*
 
@@ -53,27 +42,6 @@ Pedro: *"the keep should close the menu"*
 * **Checked**: `theme-edit.mjs` presses Keep with the real mouse under Tokyo Night's Reset: the menu closed, the grid up,
   the box with the keys, Tokyo Night still selected, the edit kept. It fails on the code before.
 * **No CLAUDE.md line**: the menu's rows are not an invariant there, and the file is at its limit.
-
-## Decisions of 2026-11-29, later — the ⋯ on a theme lights under the pointer
-
-Pedro: *"its a bit hard to tell that the ... thingy is clickable on hover"*
-
-* **The ⋯ lights as a small action does**: under the pointer, or while its menu is up (`aria-expanded`), the accent's
-  wash, glyph and ring and a slight shadow — the board's `.act:hover` language. Its hover before was the panel at 100 %
-  instead of 84 %, no change to see.
-* **The tile and its ⋯ are one hover**: the tile's lit outline is `.tw:hover`'s, so moving onto the ⋯ no longer turns
-  the tile it acts on off.
-* **It eases and dips as the other small controls**: in the shared hover ease and the 97 % press (and the
-  reduced-motion block's no-dip list).
-* **The glyph holds 3:1 on its wash in every theme**, both halves (3.35 the least, Nord's dark), measured with the
-  pointer on the ⋯ under each theme's preview.
-* **Checked**: `theme-edit.mjs` moves the real mouse onto Tokyo Night's tile and then its ⋯: at rest the ink, under the
-  pointer the accent (the selected tile's outline), the tile's outline unchanged. It fails on the CSS before.
-  `small-motions.mjs` fails at its title-fade step (*the long one fades*) with or without this change: not this; its
-  press-dip steps, before it, pass.
-* **No CLAUDE.md line**: a control joining the shared lists is the rule as written, and the file is at its limit.
-
-**Open:** `small-motions.mjs`'s fade step fails on this Linux box — not looked into.
 
 ## Decisions of 2026-11-29 — a double-click wears a theme
 
