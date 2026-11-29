@@ -344,7 +344,8 @@
     .pked,
     .pkdone,
     .sedge button,
-    .pedge button
+    .pedge button,
+    #themegrid .tmore
   ):active {
     scale: none;
   } /* a press does not dip */
