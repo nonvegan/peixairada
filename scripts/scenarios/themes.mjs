@@ -351,6 +351,34 @@ export default async function (ctx) {
     what: 'Rosé Pine Dawn in the light',
   });
 
+  // Monokai Classic's light half (2026-11-29; the board's own before): Monokai Pro Light, its code in Monokai's roles —
+  // strings yellow-orange, functions green, keywords red, read by the order of their channels
+  await ctx.evaluate(`document.querySelector('#themePick [data-fam="monokai"]').click()`);
+
+  await ctx.waitFor(`document.documentElement.dataset.skin === 'monokai-light'`, {
+    what: 'Monokai Pro Light in the light',
+  });
+
+  const token = name => ctx.evaluate(`getComputedStyle(document.documentElement).getPropertyValue('${name}').trim()`);
+
+  const order = hex =>
+    Object.entries({ r: 1, g: 3, b: 5 })
+      .map(([channel, at]) => [channel, parseInt(hex.slice(at, at + 2), 16)])
+      .sort((one, two) => two[1] - one[1])
+      .map(([channel]) => channel)
+      .join('');
+
+  ctx.assert.deepEqual([await token('--bg'), await token('--ink')], ['#faf4f2', '#29242a'], 'its ground and text');
+
+  ctx.assert.deepEqual(
+    [order(await token('--hl-str')), order(await token('--hl-fn')), order(await token('--hl-key'))],
+    ['rgb', 'gbr', 'rbg'],
+    'strings yellow-orange, functions green, keywords red',
+  );
+
+  out.monokaiLight = (await pane()).say;
+  ctx.assert.match(out.monokaiLight, /Monokai Pro Light/, 'Settings names its light half');
+
   // a family of one half: Black's light is the board's own
   await ctx.evaluate(`document.querySelector('#themePick [data-fam="black"]').click()`);
 
