@@ -5,6 +5,17 @@ Newest at the top of each list. `CLAUDE.md` is the working notes (how things are
 this file is the *why* and the *state*. Last updated 2026-11-29. The company, its repos and the people on its PRs go
 by stand-ins here — `acme`, made-up repo names and PR numbers — since 2026-10-01; keep it so.
 
+## Decisions of 2026-11-29, latest — Keep closes the theme's menu
+
+Pedro: *"the keep should close the menu"*
+
+* **Keep, under Delete… or Reset to the original…, closes the menu**: nothing done, the grid still up, the keys back in
+  the box, the selection as it was (`themeMenuClose`). It took you back to the menu's rows before, a second step to
+  leave; having said no, you are done with the menu.
+* **Checked**: `theme-edit.mjs` presses Keep with the real mouse under Tokyo Night's Reset: the menu closed, the grid up,
+  the box with the keys, Tokyo Night still selected, the edit kept. It fails on the code before.
+* **No CLAUDE.md line**: the menu's rows are not an invariant there, and the file is at its limit.
+
 ## Decisions of 2026-11-29, later — the ⋯ on a theme lights under the pointer
 
 Pedro: *"its a bit hard to tell that the ... thingy is clickable on hover"*
