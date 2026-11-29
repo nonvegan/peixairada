@@ -241,24 +241,24 @@ function fitInk(hex, grounds, dark) {
 }
 
 const monokaiDark = {
-  'bg': '#272822',
-  'panel': '#3b3c35',
-  'crust': '#1d1e19',
-  'ink': '#fdfff1',
-  'muted': '#919288',
-  'line': '#3b3c35',
-  'accent': '#e6db74',
-  'working': '#fd971f',
-  'idle': '#a6e22e',
-  'needs': '#f92672',
-  'watch': '#66d9ef',
-  'spend': '#ae81ff',
+  bg: '#272822',
+  panel: '#3b3c35',
+  crust: '#1d1e19',
+  ink: '#fdfff1',
+  muted: '#919288',
+  line: '#3b3c35',
+  accent: '#e6db74',
+  working: '#fd971f',
+  idle: '#a6e22e',
+  needs: '#f92672',
+  watch: '#66d9ef',
+  spend: '#ae81ff',
   'user-bg': '#272822',
-  'frame': '#1d1e19',
-  'bar': '#1d1e19',
+  frame: '#1d1e19',
+  bar: '#1d1e19',
   'code-bg': '#272822',
   'code-ink': '#fdfff1',
-  'you': '#66d9ef',
+  you: '#66d9ef',
   'working-ink': '#fd971f',
   'hl-com': '#6e7066',
   'hl-key': '#f92672',
@@ -285,7 +285,53 @@ const monokaiDark = {
   'ansi-14': '#66d9ef',
   'ansi-15': '#fdfff1',
 };
-const monokaiLight = {};
+
+const monokaiLight = {
+  bg: '#faf4f2',
+  panel: '#fffaf9',
+  crust: '#eee7e7',
+  ink: '#29242a',
+  muted: '#706b6e',
+  line: '#dfd8d8',
+  accent: '#cc7a0a',
+  working: '#e16032',
+  idle: '#269d69',
+  needs: '#e14775',
+  watch: '#1c8ca8',
+  spend: '#7058be',
+  'user-bg': '#f1eaea',
+  frame: '#eee7e7',
+  bar: '#eee7e7',
+  'code-bg': '#f1eaea',
+  'code-ink': '#29242a',
+  you: '#1c8ca8',
+  'working-ink': '#e16032',
+  'hl-com': '#a59fa0',
+  'hl-key': '#e14775',
+  'hl-str': '#cc7a0a',
+  'hl-num': '#7058be',
+  'hl-fn': '#269d69',
+  'hl-cls': '#1c8ca8',
+  'hl-var': '#e16032',
+  'hl-meta': '#7058be',
+  'ansi-0': '#d3cdcc',
+  'ansi-1': '#e14775',
+  'ansi-2': '#269d69',
+  'ansi-3': '#cc7a0a',
+  'ansi-4': '#e16032',
+  'ansi-5': '#7058be',
+  'ansi-6': '#1c8ca8',
+  'ansi-7': '#29242a',
+  'ansi-8': '#a59fa0',
+  'ansi-9': '#e14775',
+  'ansi-10': '#269d69',
+  'ansi-11': '#cc7a0a',
+  'ansi-12': '#e16032',
+  'ansi-13': '#7058be',
+  'ansi-14': '#1c8ca8',
+  'ansi-15': '#29242a',
+};
+
 const palettes = {};
 
 /** A half's palette as tokens.css has it, read once off its `.palette-dark` or `.palette-light`. */
@@ -380,8 +426,7 @@ function colorsCss(colors) {
   // as xterm reads a colour: it parses no color-mix()
   const sel = colors.accent ? ` --term-sel: rgba(${rgbOf(colors.accent).join(', ')}, 0.3);` : '';
 
-  const palette = half =>
-    `${declsOf(half)}${sel}`;
+  const palette = half => `${declsOf(half)}${sel}`;
 
   return [
     `${at('dark')} { ${palette(dark)} }`,
@@ -437,8 +482,18 @@ function showColors() {
   const held = colorsHeld();
 
   const rows = /** @type {[string, string[], string, string][]} */ ([
-    ['accent', [dark.accent, light.accent], prefs.monokai ? 'Monokai' : 'Graphite’s terracotta', 'Yours, fitted to read in each half'],
-    ['ground', [tint, tint], prefs.monokai ? 'Monokai' : 'Graphite’s warm greys', 'Your tint over the greys, each as light or as dark as it was'],
+    [
+      'accent',
+      [dark.accent, light.accent],
+      prefs.monokai ? 'Monokai' : 'Graphite’s terracotta',
+      'Yours, fitted to read in each half',
+    ],
+    [
+      'ground',
+      [tint, tint],
+      prefs.monokai ? 'Monokai' : 'Graphite’s warm greys',
+      'Your tint over the greys, each as light or as dark as it was',
+    ],
   ]);
 
   for (const [key, halves, own, yours] of rows) {
