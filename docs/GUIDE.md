@@ -163,9 +163,9 @@ and a click on one flips it. The PR list under the header is as tall as you drag
 Every look is in Settings › Appearance and Chat list (⌘,), or a key: the chat list hidden and the chat the whole width
 (⌥⌘B, or the first button in the status bar, whose mark says which). A theme comes in two halves, dark and light, and
 *Appearance* — Auto (following macOS), Dark or Light — picks the half: pick Tokyo Night and it is Night after dark and
-Day by day. Beside the board's own are Tokyo Night, Catppuccin, Gruvbox, Rosé Pine, Everforest, Kanagawa, Flexoki and
-Nord, each with both halves, and five with one — Monokai Classic, Monokai Pro's VS Code theme in its Classic filter;
-Black, the board's own colours on true black; Matte Black;
+Day by day. Beside the board's own are Tokyo Night, Catppuccin, Gruvbox, Rosé Pine, Everforest, Kanagawa, Flexoki,
+Nord and Monokai Classic — Monokai Pro's VS Code theme, its Classic filter by night and its Light by day —, each with
+both halves, and four with one — Black, the board's own colours on true black; Matte Black;
 Softened, the board's light with no white in it; and Flashbang, every ground white, the drawer in iTerm's Light colours —, the board's own wearing the other half (⌥⌘Y shows them all on the
 board as you move, by an arrow or a click, and ⏎ or a double-click wears one; your own themes are a section of their own, first once you
 have one, the + at its end making another). A theme's ⋯, or a right-click on it, edits it — the board's own too: only

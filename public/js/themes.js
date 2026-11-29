@@ -318,8 +318,8 @@ const SKINS = {
   },
   // Monokai Classic (2026-11-28): Monokai Pro's Classic filter, its VS Code theme's own values — the editor's ground the
   // chat's, and the terminal's, code blocks' and your words' too, the sidebar's darker one the frame, its widgets'
-  // lighter #3b3c35 the panel; no light half (the board's own by day). Its terminal's eight from six accents: blue is
-  // the orange, cyan the blue, black the terminal's own ground.
+  // lighter #3b3c35 the panel; its light half Monokai Pro's Light filter (2026-11-29, below). Its terminal's eight from
+  // six accents: blue is the orange, cyan the blue, black the terminal's own ground.
   monokai: {
     name: 'Monokai Classic',
     dark: true,
@@ -356,6 +356,49 @@ const SKINS = {
       '#ae81ff',
       '#66d9ef',
       '#fdfff1',
+    ],
+  },
+  // Monokai Classic's light half (2026-11-29; the board's own light before): Monokai Pro's Light filter as its VS Code
+  // theme shows it on monokai.pro — the editor's #faf4f2 the chat's ground, the current line's #f1eaea a step on and the
+  // code blocks', the sidebar's and the bars' #eee7e7 the frame, the activity bar's #dfd8d8 the lines. Its six accents in
+  // the dark half's roles, Monokai's: strings yellow, keywords red, functions green, numbers purple, types blue,
+  // parameters orange, comments dimmed. Its terminal as Monokai Pro Light's: black the dimmed5, white the text.
+  'monokai-light': {
+    name: 'Monokai Pro Light',
+    dark: false,
+    bg: '#faf4f2',
+    panel: '#fffaf9',
+    raise: '#f1eaea',
+    crust: '#eee7e7',
+    ink: '#29242a',
+    muted: '#706b6e',
+    line: '#dfd8d8',
+    accent: '#cc7a0a',
+    working: '#e16032',
+    idle: '#269d69',
+    needs: '#e14775',
+    watch: '#1c8ca8',
+    spend: '#7058be',
+    code: '#f1eaea',
+    hl: ['#a59fa0', '#e14775', '#cc7a0a', '#7058be', '#269d69', '#1c8ca8', '#e16032', '#7058be'],
+    proj: ['#1c8ca8', '#7058be', '#269d69', '#e16032', '#e14775', '#cc7a0a'],
+    ansi: [
+      '#d3cdcc',
+      '#e14775',
+      '#269d69',
+      '#cc7a0a',
+      '#e16032',
+      '#7058be',
+      '#1c8ca8',
+      '#29242a',
+      '#a59fa0',
+      '#e14775',
+      '#269d69',
+      '#cc7a0a',
+      '#e16032',
+      '#7058be',
+      '#1c8ca8',
+      '#29242a',
     ],
   },
   'matte-black': {
@@ -858,8 +901,9 @@ const OWN_SKINS = {
 // A theme is a family of two halves (2026-11-01, round XVII's A1; two slots, a dark theme and a light one picked apart,
 // before — Auto paired strangers): the appearance (Auto · Dark · Light) picks the half, the family the same day and
 // night (prefs.theme). The halves a palette lacked are its own published variant (Tokyo Night Day, Gruvbox Light, Rosé
-// Pine Dawn, Everforest Light, Kanagawa Lotus, Flexoki Dark; Nord Light Nord's Snow Storm); Monokai Classic (none
-// published), Black, Matte Black, Softened and Flashbang have one half, the other the board's own. In the picker's order.
+// Pine Dawn, Everforest Light, Kanagawa Lotus, Flexoki Dark; Nord Light Nord's Snow Storm; Monokai Classic Monokai Pro
+// Light, 2026-11-29); Black, Matte Black, Softened and Flashbang have one half, the other the board's own. In the
+// picker's order.
 const FAMILIES = {
   own: { name: 'peixAIrada', dark: 'own-dark', light: 'own-light' },
   'tokyo-night': { name: 'Tokyo Night', dark: 'tokyo-night', light: 'tokyo-day' },
@@ -870,7 +914,7 @@ const FAMILIES = {
   kanagawa: { name: 'Kanagawa', dark: 'kanagawa', light: 'kanagawa-lotus' },
   flexoki: { name: 'Flexoki', dark: 'flexoki-dark', light: 'flexoki-light' },
   nord: { name: 'Nord', dark: 'nord', light: 'nord-light' },
-  monokai: { name: 'Monokai Classic', dark: 'monokai', light: 'own-light' },
+  monokai: { name: 'Monokai Classic', dark: 'monokai', light: 'monokai-light' },
   black: { name: 'Black', dark: 'black', light: 'own-light' },
   'matte-black': { name: 'Matte Black', dark: 'matte-black', light: 'own-light' },
   softened: { name: 'Softened', dark: 'own-dark', light: 'softened' },
