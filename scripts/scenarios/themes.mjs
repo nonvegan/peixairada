@@ -9,7 +9,7 @@
 // family typed for by its light half's name is found; a family with one half wears the board's own for the other.
 // Settings names the theme worn, a click on it the grid in its place, and Settings back once the grid closes
 // (2026-11-28). A tile clicked is an arrow's move, previewed with the grid still up, and only ⏎ wears it (2026-11-28),
-// or a double-click on it (2026-11-29);
+// or a double-click on it (2026-11-29), the grid going in a circle from the tile (2026-11-30), from Settings too;
 // a look picked in Settings spreads from where it was. A board saved with the two slots, a frame or a theme gone comes
 // over to a family.
 import { mkdirSync } from 'node:fs';
@@ -397,8 +397,19 @@ export default async function (ctx) {
   await toGrid('Catppuccin');
   await ctx.fill('#themeq', 'rose');
   await ctx.waitFor(`document.documentElement.dataset.skin === 'rose-pine'`, { what: 'Rosé Pine shown' });
+  const spreads = () => ctx.evaluate(`window.peix.motion().filter(m => m.kind === 'look').length`);
+  const beforeWorn = await spreads();
+
   await hit('Enter', 'Enter', 13);
   await backIn('Rosé Pine worn');
+
+  // worn, the grid goes in a circle from the tile and Settings is back in it (2026-11-30: Settings' swatches spread
+  // their theme so before the one row took their place)
+  await ctx.waitFor(`window.peix.motion().filter(m => m.kind === 'look').length > ${beforeWorn}`, {
+    what: 'Rosé Pine worn in a circle from its tile',
+    timeout: 3000,
+  });
+
   await ctx.waitFor(`document.documentElement.dataset.skin === 'rose-pine'`, { what: 'Rosé Pine on the board' });
   ctx.assert.equal((await prefs('theme')).theme, 'rose-pine', 'kept');
   ctx.assert.equal((await pane()).name, 'Rosé Pine', 'the row names it');
@@ -457,8 +468,6 @@ export default async function (ctx) {
 
   // a tile clicked is the arrows' move (2026-11-28): selected and shown behind, the grid still up, the keys back in the
   // box — an arrow walks on from it, ⏎ wears it. A real press, the mouse's and the keyboard's, so the focus is the page's.
-  // Another tile clicked spreads in a circle from the pointer (2026-11-30), and a click while it spreads reaches its
-  // tile; the arrows and ⏎ spread nothing.
   const looks = () => ctx.evaluate(`window.peix.motion().filter(m => m.kind === 'look').length`);
   const looked = await looks();
 
@@ -481,12 +490,6 @@ export default async function (ctx) {
   ctx.assert.equal(await selName(), 'Tokyo Night', 'the tile clicked selected');
   ctx.assert.equal((await prefs('theme')).theme, 'black', 'not worn yet');
   ctx.assert.equal(await ctx.evaluate(`document.activeElement?.id`), 'themeq', 'the keys still in the box');
-
-  await ctx.waitFor(`window.peix.motion().filter(m => m.kind === 'look').length > ${looked}`, {
-    what: 'Tokyo Night spread from the pointer in a circle',
-    timeout: 3000,
-  });
-
   await ctx.settle();
   await ctx.shot('clicked');
 
@@ -494,16 +497,6 @@ export default async function (ctx) {
   await press(tile('Gruvbox'));
   await ctx.waitFor(`document.documentElement.dataset.skin === 'gruvbox'`, { what: 'Gruvbox shown instead' });
   ctx.assert.equal((await prefs('theme')).theme, 'black', 'still not worn');
-
-  // a click while Gruvbox still spreads: its tile, not the transition's root
-  await press(tile('Everforest'));
-
-  await ctx.waitFor(`document.querySelector('#themegrid .tt.sel .nmt').textContent === 'Everforest'`, {
-    what: 'Everforest, clicked while Gruvbox spread',
-  });
-
-  await ctx.settle();
-  const spread = await looks();
 
   // the arrows walk on from the tile clicked
   const after = await ctx.evaluate(
@@ -513,15 +506,11 @@ export default async function (ctx) {
   await hit('ArrowLeft', 'ArrowLeft', 37);
 
   await ctx.waitFor(`document.querySelector('#themegrid .tt.sel .nmt').textContent === ${JSON.stringify(after)}`, {
-    what: `← from Everforest to ${after}`,
+    what: `← from Gruvbox to ${after}`,
   });
 
-  ctx.assert.equal(await looks(), spread, 'an arrow spreads nothing');
   await press(tile('Tokyo Night'));
   await ctx.waitFor(`document.documentElement.dataset.skin === 'tokyo-night'`, { what: 'Tokyo Night again' });
-  await ctx.settle();
-  const shown = await looks();
-
   await hit('Enter', 'Enter', 13);
 
   await ctx.waitFor(
@@ -530,7 +519,12 @@ export default async function (ctx) {
   );
 
   ctx.assert.equal((await prefs('theme')).theme, 'tokyo-night', 'kept');
-  ctx.assert.equal(await looks(), shown, '⏎ spreads nothing: the board already showed it');
+
+  // the clicks only showed; ⏎ wore it, the grid going in a circle from the tile (2026-11-30)
+  await ctx.waitFor(`window.peix.motion().filter(m => m.kind === 'look').length === ${looked + 1}`, {
+    what: 'one circle: ⏎’s, none from the clicks',
+    timeout: 3000,
+  });
 
   // a tile double-clicked is ⏎ on it (2026-11-29): the real mouse's two presses, the second a double click
   await ctx.key('KeyY');
@@ -542,7 +536,6 @@ export default async function (ctx) {
   );
 
   await ctx.send('Input.dispatchMouseEvent', { type: 'mouseMoved', ...gruvbox });
-  const twice = await looks();
 
   for (const clickCount of [1, 2]) {
     for (const type of ['mousePressed', 'mouseReleased']) {
@@ -561,15 +554,18 @@ export default async function (ctx) {
   });
 
   ctx.assert.equal((await prefs('theme')).theme, 'gruvbox', 'kept by the double-click');
-  await ctx.settle();
-  ctx.assert.equal(await looks(), twice + 1, 'one circle, the first click’s: the second, within it, wore the theme');
+
+  await ctx.waitFor(`window.peix.motion().filter(m => m.kind === 'look').length === ${looked + 2}`, {
+    what: 'the double-click’s circle, its second click’s',
+    timeout: 3000,
+  });
 
   // a look picked in Settings spreads in a circle from where it was (2026-10-11): a view transition
   await settingsUp();
   await press(`document.querySelector('#lookPick [data-look="light"]')`);
   await ctx.waitFor(`document.documentElement.dataset.theme === 'light'`, { what: 'Light from its button' });
 
-  await ctx.waitFor(`window.peix.motion().filter(m => m.kind === 'look').length > ${looked}`, {
+  await ctx.waitFor(`window.peix.motion().filter(m => m.kind === 'look').length > ${looked + 2}`, {
     what: 'spread from the button (the transition is ready a frame after its change)',
     timeout: 3000,
   });

@@ -5,30 +5,27 @@ Newest at the top of each list. `CLAUDE.md` is the working notes (how things are
 this file is the *why* and the *state*. Last updated 2026-11-30. The company, its repos and the people on its PRs go
 by stand-ins here — `acme`, made-up repo names and PR numbers — since 2026-10-01; keep it so.
 
-## Decisions of 2026-11-30 — a tile clicked in ⌥⌘Y spreads its theme again
+## Decisions of 2026-11-30 — a theme worn from ⌥⌘Y spreads in a circle again, from Settings too
 
-Pedro: *"Looks like you removed the characteristic effect when changing the theme from the themes screen"*
+Pedro: *"Looks like you removed the characteristic effect when changing the theme from the themes screen"* — and, the
+circle put on a click's preview: *"no it was a special effect kind of like a wave waving out"*, *"it was whenvever
+changiong themes from the settings tab maybe"*.
 
-* **The circle went with the click that wore a theme** (2026-11-28, *A click in ⌥⌘Y shows a theme*): a click became the
-  arrows' preview and ⏎ alone wears, so nothing was left to reveal at ⏎ (*No circle from a tile any more*); Settings'
-  swatches kept it till the one Themes row took their place, and with them the last circle a theme picked made.
-  **Now another tile clicked spreads its theme from the pointer** (`themeTileClick`, `revealFrom`), the preview changing
-  inside the view transition, as a look picked in Settings does. The tile already selected, the arrows and ⏎ change the
-  board at once, as before — the arrows never spread, and ⏎ wears what is already on the board.
-* **A click within the circle reaches its tile**: while the transition runs (460 ms) Chrome hit-tests its root, so the
-  next tile's click, or a double-click's second, landed on `<html>` and was lost — the double-click no longer wore the
-  theme. `pointer-events: none` on `::view-transition` changes nothing (measured). A click on the root while a tile's
-  circle spreads (`themePick.spreading`, the transition `revealFrom` now returns) is given to what is under the pointer
-  by its box — a ⋯ first, it lies over its tile; the ＋ tile; a tile (`themeTileClick` with the click's count and
-  point). The transition's change draws the grid only while it is up: a double-click's ⏎ may close it first.
-* Checked: `themes.mjs` — a tile clicked spreads (a `look` motion), a click while Gruvbox spreads selects Everforest, an
-  arrow spreads nothing, ⏎ spreads nothing, a double-click on another tile wears it with one circle, the first click's.
-  Fails on the code before (*Tokyo Night spread from the pointer in a circle*), passes; `theme-edit.mjs`,
-  `theme-maker.mjs`, `frame-themes.mjs`, `paint-sources.mjs`, `reduced-motion.mjs` pass. No CLAUDE.md line: the theme
-  bullet does not describe the grid's click.
-
-**Open:** WebKit's hit-testing during a view transition is not checked here (no Mac); the hand-off is by box, so it
-holds either way.
+* **The wave was the circle a theme was worn in** (`revealFrom`, 2026-10-11): on main a Settings swatch, or a tile
+  clicked, wore its family inside a view transition, the new board uncovered in a circle growing from it — the
+  swatch's, over Settings; the tile's, the grid closing in it. A click became a preview (2026-11-28) and ⏎ wore what
+  was already shown, with no circle; Settings' swatches gave way to the one Themes row, which opens the grid. Nothing
+  spread when a theme was picked any more.
+* **⏎ wears in the circle again** (`themeKeep`, `from`): the grid goes in a circle growing from the tile selected, the
+  board in the theme under it — and, opened from Settings' Themes row, Settings back inside it. A double-click spreads
+  from its point. A click only shows a theme, at once, as the arrows do.
+* **Not on the click's preview**: tried first — a circle behind a grid that stays up hardly shows, and while one runs
+  Chrome hit-tests the transition's root, so the next click, a double-click's second, was lost.
+* Checked: `themes.mjs` — Rosé Pine worn from Settings' row spreads; in ⌥⌘Y three clicks spread nothing and ⏎ one
+  circle; a double-click one more. Fails on the code before (*Rosé Pine worn in a circle from its tile*), passes;
+  `theme-edit.mjs`, `theme-maker.mjs`, `frame-themes.mjs`, `paint-sources.mjs`, `reduced-motion.mjs`,
+  `titlebar-posts.mjs` pass. A headless screenshot shows no frame of a view transition: counted by its `look` motion.
+  No CLAUDE.md line: the theme bullet does not describe the grid's keys.
 
 ## Decisions of 2026-11-29, after Paint's names — the plan usage: the session back, a glyph and a panel, a chat's tokens
 
