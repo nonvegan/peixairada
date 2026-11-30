@@ -457,6 +457,8 @@ export default async function (ctx) {
 
   // a tile clicked is the arrows' move (2026-11-28): selected and shown behind, the grid still up, the keys back in the
   // box — an arrow walks on from it, ⏎ wears it. A real press, the mouse's and the keyboard's, so the focus is the page's.
+  // Another tile clicked spreads in a circle from the pointer (2026-11-30), and a click while it spreads reaches its
+  // tile; the arrows and ⏎ spread nothing.
   const looks = () => ctx.evaluate(`window.peix.motion().filter(m => m.kind === 'look').length`);
   const looked = await looks();
 
@@ -479,6 +481,12 @@ export default async function (ctx) {
   ctx.assert.equal(await selName(), 'Tokyo Night', 'the tile clicked selected');
   ctx.assert.equal((await prefs('theme')).theme, 'black', 'not worn yet');
   ctx.assert.equal(await ctx.evaluate(`document.activeElement?.id`), 'themeq', 'the keys still in the box');
+
+  await ctx.waitFor(`window.peix.motion().filter(m => m.kind === 'look').length > ${looked}`, {
+    what: 'Tokyo Night spread from the pointer in a circle',
+    timeout: 3000,
+  });
+
   await ctx.settle();
   await ctx.shot('clicked');
 
@@ -486,6 +494,16 @@ export default async function (ctx) {
   await press(tile('Gruvbox'));
   await ctx.waitFor(`document.documentElement.dataset.skin === 'gruvbox'`, { what: 'Gruvbox shown instead' });
   ctx.assert.equal((await prefs('theme')).theme, 'black', 'still not worn');
+
+  // a click while Gruvbox still spreads: its tile, not the transition's root
+  await press(tile('Everforest'));
+
+  await ctx.waitFor(`document.querySelector('#themegrid .tt.sel .nmt').textContent === 'Everforest'`, {
+    what: 'Everforest, clicked while Gruvbox spread',
+  });
+
+  await ctx.settle();
+  const spread = await looks();
 
   // the arrows walk on from the tile clicked
   const after = await ctx.evaluate(
@@ -495,11 +513,15 @@ export default async function (ctx) {
   await hit('ArrowLeft', 'ArrowLeft', 37);
 
   await ctx.waitFor(`document.querySelector('#themegrid .tt.sel .nmt').textContent === ${JSON.stringify(after)}`, {
-    what: `← from Gruvbox to ${after}`,
+    what: `← from Everforest to ${after}`,
   });
 
+  ctx.assert.equal(await looks(), spread, 'an arrow spreads nothing');
   await press(tile('Tokyo Night'));
   await ctx.waitFor(`document.documentElement.dataset.skin === 'tokyo-night'`, { what: 'Tokyo Night again' });
+  await ctx.settle();
+  const shown = await looks();
+
   await hit('Enter', 'Enter', 13);
 
   await ctx.waitFor(
@@ -508,7 +530,7 @@ export default async function (ctx) {
   );
 
   ctx.assert.equal((await prefs('theme')).theme, 'tokyo-night', 'kept');
-  ctx.assert.equal(await looks(), looked, 'nothing spread in a circle: the board already showed it');
+  ctx.assert.equal(await looks(), shown, '⏎ spreads nothing: the board already showed it');
 
   // a tile double-clicked is ⏎ on it (2026-11-29): the real mouse's two presses, the second a double click
   await ctx.key('KeyY');
@@ -520,6 +542,7 @@ export default async function (ctx) {
   );
 
   await ctx.send('Input.dispatchMouseEvent', { type: 'mouseMoved', ...gruvbox });
+  const twice = await looks();
 
   for (const clickCount of [1, 2]) {
     for (const type of ['mousePressed', 'mouseReleased']) {
@@ -538,7 +561,8 @@ export default async function (ctx) {
   });
 
   ctx.assert.equal((await prefs('theme')).theme, 'gruvbox', 'kept by the double-click');
-  ctx.assert.equal(await looks(), looked, 'nothing spread in a circle here either');
+  await ctx.settle();
+  ctx.assert.equal(await looks(), twice + 1, 'one circle, the first click’s: the second, within it, wore the theme');
 
   // a look picked in Settings spreads in a circle from where it was (2026-10-11): a view transition
   await settingsUp();
