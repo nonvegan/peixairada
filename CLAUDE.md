@@ -923,8 +923,9 @@ CLAUDE_DIR or above). A chat's folder in it is refused where the board would wri
   same pid) claude asks. Built by `cc` into
   `<state dir>/bin` per source (no cc, none); never a zsh, vim or launcher; `DISCLAIM=off`. → `disclaim.test.mjs`.
 * **`termEnv()` strips `CLAUDECODE` and `CLAUDE_CODE_*`** and keeps `CLAUDE_DIR`; a drawer's and
-  serve-web's is `drawerEnv()`, without every name the server reads (`BOARD_ENV`: `PORT`… — terminals.test holds it).
-  `exit code 129` in a drawer is SIGHUP from its holder ending, not a crash.
+  serve-web's, `drawerEnv()`, drops every name the server reads (`BOARD_ENV`; terminals.test); on Linux a
+  missing `DISPLAY`/`WAYLAND_DISPLAY` is its socket's (`displayEnv`). Exit 129 in a drawer: SIGHUP, its
+  holder ended.
 * **Take-over**: a chat live in iTerm or VS Code resumed here — SIGTERM the others, wait, spawn; VS Code's tab dies. → Findings: *VS Code chats can be taken over*.
 * **Live chats are never written to** (a second writer on one transcript); a stale one is resumed in a drawer.
 * **A chat whose claude has ended is its transcript with the resume bar under it** (2026-10-07; `#resume`, row 5,
