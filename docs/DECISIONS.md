@@ -20,6 +20,9 @@ chromium does"*; then, of a fix in the board for every drawer, *"add it."*
 * Checked: `display-env.test.mjs` (both filled, a set one kept, X alone, no socket nothing, a Mac nothing); on this
   machine `termEnv()` gives `DISPLAY=:0`, `WAYLAND_DISPLAY=wayland-0`. A drawer started before the restart keeps the
   environment it had.
+* **No line in CLAUDE.md** (Pedro: *"why are you adding stuff related to my wsl problems to the claude.md?"*, then
+  *"yes and make sure local.md is used next time"*): CLAUDE.md is the board's shared rules, and this is one machine's
+  quirk. The code's comment and this entry carry it; what is about his machine goes in his CLAUDE.local.md.
 * **Open:** X's authority on a desktop Linux that wants an `XAUTHORITY` cookie — WSLg wants none.
 
 ## Decisions of 2026-12-01, after Settings' search box — a chat's usage and its project, kept
