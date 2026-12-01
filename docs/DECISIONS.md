@@ -5,6 +5,25 @@ Newest at the top of each list. `CLAUDE.md` is the working notes (how things are
 this file is the *why* and the *state*. Last updated 2026-12-01. The company, its repos and the people on its PRs go
 by stand-ins here — `acme`, made-up repo names and PR numbers — since 2026-10-01; keep it so.
 
+## Decisions of 2026-12-01, after the board's database — ↓ out of Settings' search box
+
+Pedro: *"Up and down should travel when options are opened."* — then *"when I open options, it focuses search and it
+doesnt let me leave with up & down arrow"*
+
+* **Settings opens with the keys in its search box** (`#sq`, 2026-10-16), and ↑ ↓ there only moved its caret: the keys
+  could leave it by Tab alone. **↓ now goes to the sidebar**, on the pane in front's tab, focused and not clicked — a
+  search typed stays, its results with it, till a pane is picked; from there ↑ ↓ walk the panes as before. **↑ on the
+  first tab goes back up to the box** (it wrapped round to the last before), so the box sits at the top of the list the
+  arrows walk. A ↓ with a modifier, or one composing text, is left to the box.
+* Measured first, in the menus a click opens: a theme's menu in ⌥⌘Y, the right-click menu and the funnel's (`#ctxm`)
+  walk ↑ ↓ already; the chat header's ··· (`#hmenu`) does not — **Open**, not asked here.
+* Checked: `settings-panes.mjs` with the real keys — ↓ from the box to the pane in front's tab, ↓ again the next pane, ↑
+  on the first tab the box; with *notif* typed, ↓ to a tab with the search and its results kept. Fails on the code
+  before (*↓ from the box: the pane in front's tab*), passes; `themes.mjs`, `term-font.mjs`, `card-parts.mjs` pass.
+  CLAUDE.md's settings bullet says it, pared (`#noChatMore`'s reason) to keep the file under its limit.
+
+**Open:** ↑ ↓ in the chat header's ··· menu (`#hmenu`): its first row has the keys on open, the arrows move nothing.
+
 ## Decisions of 2026-12-01, after the circle — the board's database, and the plan usage its first tenant
 
 Pedro, after *"so we save it in a json file?"*, *"does the server have any bd?"* and *"what would be needed for an sql

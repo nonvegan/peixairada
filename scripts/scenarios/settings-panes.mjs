@@ -84,6 +84,26 @@ export default async function (ctx) {
   out.down = await look();
   ctx.assert.deepEqual([out.down.panes, out.down.focus], [['space'], 'stSpace'], '↓ is the next pane, with the keys');
 
+  // the search box has the keys as Settings opens: ↓ leaves it for the sidebar, on the pane in front's tab; ↓ walks on;
+  // ↑ on the first tab is the box again (2026-12-01: ↑ ↓ only moved its caret). The real keys, so the caret has its say
+  const press = async (key, vk) => {
+    for (const type of ['rawKeyDown', 'keyUp']) {
+      await ctx.send('Input.dispatchKeyEvent', { type, key, code: key, windowsVirtualKeyCode: vk });
+    }
+  };
+
+  await ctx.evaluate(`document.querySelector('#sq').focus()`);
+  await press('ArrowDown', 40);
+  ctx.assert.equal((await look()).focus, 'stSpace', '↓ from the box: the pane in front’s tab');
+  await press('ArrowDown', 40);
+  out.fromBox = await look();
+  ctx.assert.deepEqual([out.fromBox.panes, out.fromBox.focus], [['term'], 'stTerm'], '↓ again: the next pane');
+  await ctx.evaluate(`document.querySelector('#settings .stabs [data-tab]').click()`);
+  await ctx.evaluate(`document.querySelector('#settings .stabs [data-tab]').focus()`);
+  await press('ArrowUp', 38);
+  ctx.assert.equal((await look()).focus, 'sq', '↑ from the first tab: the box again');
+  await ctx.evaluate(`document.querySelector('#settings .stabs [data-tab="space"]').click()`); // Space in front, as before
+
   ctx.assert.equal(
     await ctx.evaluate(`document.querySelector('#hiddenGrp').hidden`),
     true,
@@ -119,6 +139,18 @@ export default async function (ctx) {
   );
 
   ctx.assert.ok(out.notif.marks > 0, `the words marked: ${out.notif.marks}`);
+
+  // ↓ with a search typed: the sidebar, the search kept (2026-12-01)
+  await press('ArrowDown', 40);
+  const kept = await look();
+
+  ctx.assert.deepEqual(
+    [kept.focus.startsWith('st'), await ctx.evaluate(`document.querySelector('#sq').value`), kept.title],
+    [true, 'notif', 'Results for “notif”'],
+    '↓ out of a search: on a tab, the search kept',
+  );
+
+  await ctx.evaluate(`document.querySelector('#sq').focus()`);
   await find('same height');
   out.dependent = await look();
 

@@ -653,13 +653,13 @@ CLAUDE_DIR or above). A chat's folder in it is refused where the board would wri
   at its path, the repo there, on the chat's `gitBranch` — here, else origin's, else anew from the main ahead —; a
   branch out in another tree is that tree. Any other folder gone in a checkout starts in the nearest one left. → `worktrees.test.mjs`, `folders.test.mjs`, `resume-worktree.mjs`.
 * **The settings are one modal dialog** (`#settings`): ⌘, (`CMDKEYS.Comma`; in the app the menu's *Settings…* asks
-  `peixKey`), the header's ··· row (`#settingsBtn`), the empty header's ··· (`#noChatMore`, delegated — `leaveChat`
-  rewrites the header). **A sidebar of panes and a search box** (2026-10-16; `settingsTab`, `prefs.settingsPane`;
-  `settingsAt(pane, row)` opens on a row, lit): `#sq` has the keys on open, `settingsFind` hides what does not match
-  (`.nomatch`) and marks it (`::highlight(sfind)`), Esc lets a search go first. **A setting is a `.srow.set`** (`.sl`
-  and its control) in a `.sgrp` (`.sgh`, `.slist`, `.sgf`); a dependent `.sub`, `.off` with the reason, never hidden;
-  `data-kw` feeds search. → `settings-panes.mjs`. The class is `pop`. Close it before a hotkey (the scenarios do);
-  `close` drops a setup row half typed.
+  `peixKey`), the header's ··· row (`#settingsBtn`), the empty header's ··· (`#noChatMore`, delegated). **A sidebar of
+  panes and a search box** (2026-10-16; `settingsTab`, `prefs.settingsPane`; `settingsAt(pane, row)` opens on a row,
+  lit): `#sq` has the keys on open, ↓ to the tabs (2026-12-01), `settingsFind` hides what does not match (`.nomatch`),
+  marks it (`::highlight(sfind)`), Esc lets a search go first. **A setting is a `.srow.set`** (`.sl` and its control)
+  in a `.sgrp` (`.sgh`, `.slist`, `.sgf`); a dependent `.sub`, `.off` with the reason, never hidden; `data-kw` feeds
+  search. → `settings-panes.mjs`. The class is `pop`. Close it before a hotkey (scenarios do); `close` drops a setup
+  row half typed.
 * **Every `pre` in the transcript is inside a `.codebox`** (`md()`): the bar (language, copy) is its first child; a
   block over six lines is always folded, `details.codefold > summary + .codebox`. A rule that reaches a `pre` goes
   through the box; the copy click is delegated on `#log`.
