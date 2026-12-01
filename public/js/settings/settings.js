@@ -130,7 +130,8 @@ $('#sbody').addEventListener('click', event => {
   if (paneHead && $('#settings').classList.contains('finding')) settingsTab(paneHead.closest('.spane').dataset.tab);
 });
 
-// ↑ ↓ (and ← →) between the panes, as a tab list is walked (2026-10-12; down the sidebar since 2026-10-16)
+// ↑ ↓ (and ← →) between the panes, as a tab list is walked (2026-10-12; down the sidebar since 2026-10-16); ↑ on the
+// first, up to the search box over them (2026-12-01)
 $('#settings .stabs').addEventListener('keydown', event => {
   const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[event.key];
 
@@ -139,6 +140,8 @@ $('#settings .stabs').addEventListener('keydown', event => {
 
   const bs = [...$('#settings .stabs').querySelectorAll('[data-tab]')];
   const index = bs.indexOf(document.activeElement);
+
+  if (index === 0 && event.key === 'ArrowUp') return $('#sq').focus();
   const next = bs[(index + step + bs.length) % bs.length];
 
   next.click();
@@ -224,6 +227,25 @@ function settingsFind() {
 $('#sq').addEventListener('input', () => {
   settingsFind();
   $('#sbody').scrollTop = 0;
+});
+
+// ↓ out of the search box, which has the keys as Settings opens (2026-12-01: ↑ ↓ only moved its caret, so the keys
+// could not leave it but by Tab): to the sidebar, on the pane in front's tab — focused, not clicked, so a search typed
+// stays till a pane is picked
+$('#sq').addEventListener('keydown', event => {
+  if (
+    event.key !== 'ArrowDown' ||
+    event.altKey ||
+    event.metaKey ||
+    event.ctrlKey ||
+    event.shiftKey ||
+    event.isComposing
+  ) {
+    return;
+  }
+
+  event.preventDefault();
+  ($('#settings .stabs [aria-selected="true"]') || $('#settings .stabs [data-tab]')).focus();
 });
 
 // the sidebar's foot: the key sheet and the tour, the settings closed first
