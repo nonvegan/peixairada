@@ -2,8 +2,29 @@
 
 What was decided, why, and what is still open, so the work can be picked up in another session.
 Newest at the top of each list. `CLAUDE.md` is the working notes (how things are built, what bit us);
-this file is the *why* and the *state*. Last updated 2026-11-30. The company, its repos and the people on its PRs go
+this file is the *why* and the *state*. Last updated 2026-12-01. The company, its repos and the people on its PRs go
 by stand-ins here — `acme`, made-up repo names and PR numbers — since 2026-10-01; keep it so.
+
+## Decisions of 2026-12-01 — the circle a theme is worn in, as main had it
+
+Pedro, the circle back on ⏎: *"make sure the animation is the same as before"*
+
+* **The animation was already main's**: `revealFrom` and the view transition's CSS are byte for byte main's (460 ms,
+  the same easing, the new page clipped to a growing circle). What differed was where it grows from and what it
+  uncovers.
+* **From the tile's centre, a double-click too** (`themeKeep(centreOf(button))`): main grew every circle from the centre
+  of what was clicked — a swatch, a tile —, never the pointer; ⏎ already did, the double-click used its point.
+* **From Settings, Settings is there at once under the circle** (`dlgswap`, `dialogs.css`): main's swatch spread over
+  Settings standing open. Here the grid closed inside the transition, fading out 140 ms, and Settings came back a task
+  later, fading in, both under the circle. Now, come from Settings, the transition's change closes the grid and opens
+  Settings itself (`themePick.back` taken from the close event), with both dialogs' and their backdrops' fades held two
+  frames: the circle uncovers Settings over the board in the theme. From ⌥⌘Y the grid still fades in it, as main's tile
+  click did.
+* Checked: `themes.mjs` reads the circle's own keyframes while it runs — its centre at the tile's for ⏎ from Settings,
+  and for a double-click pressed 14 px into the tile's corner; under it Settings open and no fade of either dialog. It
+  fails on the code before, at each (*Settings back at once…*; with the double-click's point, *from the tile's
+  centre: 1099,181 for 1196.875,231.6*), passes; `theme-edit`, `theme-maker`, `frame-themes`, `settings-panes`,
+  `reduced-motion`, `titlebar-posts` pass. No CLAUDE.md line: the dialogs' bullet holds, the class is the grid's own.
 
 ## Decisions of 2026-11-30 — a theme worn from ⌥⌘Y spreads in a circle again, from Settings too
 

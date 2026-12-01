@@ -400,7 +400,45 @@ export default async function (ctx) {
   const spreads = () => ctx.evaluate(`window.peix.motion().filter(m => m.kind === 'look').length`);
   const beforeWorn = await spreads();
 
+  /** The tile selected's centre, and the circle a theme spreads in while it runs: its centre, Settings open under it,
+   *  and how many of the two dialogs' fades run under it. */
+  const centre = () =>
+    ctx.evaluate(
+      `(r => [r.left + r.width / 2, r.top + r.height / 2])(document.querySelector('#themegrid .tt.sel').getBoundingClientRect())`,
+    );
+
+  const circle = async () => {
+    await ctx.waitFor(`document.getAnimations().some(a => a.id === 'reveal-look')`, {
+      what: 'the circle',
+      timeout: 3000,
+    });
+
+    return JSON.parse(
+      await ctx.evaluate(
+        `JSON.stringify((a => ({ at: /at ([\\d.]+)px ([\\d.]+)px/.exec(a.effect.getKeyframes()[0].clipPath).slice(1).map(Number),
+          settings: document.querySelector('#settings').open,
+          eased: document.getAnimations().filter(t => t instanceof CSSTransition && ['settings', 'themes'].includes(t.effect?.target?.id)).length,
+        }))(document.getAnimations().find(a => a.id === 'reveal-look')))`,
+      ),
+    );
+  };
+
+  const near = (one, two) => Math.hypot(one[0] - two[0], one[1] - two[1]) < 1;
+  const tileAt = await centre();
+
   await hit('Enter', 'Enter', 13);
+  const worn = await circle();
+
+  // the circle grows from the tile's centre (2026-12-01: as a swatch's and a tile's did), and Settings is there already
+  // under it, neither dialog fading
+  ctx.assert.ok(near(worn.at, tileAt), `the circle from the tile's centre: ${worn.at} for ${tileAt}`);
+
+  ctx.assert.deepEqual(
+    [worn.settings, worn.eased],
+    [true, 0],
+    'Settings back at once under the circle, nothing fading',
+  );
+
   await backIn('Rosé Pine worn');
 
   // worn, the grid goes in a circle from the tile and Settings is back in it (2026-11-30: Settings' swatches spread
@@ -531,8 +569,13 @@ export default async function (ctx) {
   await ctx.waitFor(`document.querySelector('#themes').open`, { what: 'the grid, to double-click in' });
   await ctx.settle();
 
+  // pressed off its centre: the circle still grows from the centre (2026-12-01), as a tile's always did
   const gruvbox = await ctx.evaluate(
-    `(b => (r => ({ x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) }))(b.getBoundingClientRect()))(${tile('Gruvbox')})`,
+    `(b => (r => ({ x: Math.round(r.left + 14), y: Math.round(r.top + 14) }))(b.getBoundingClientRect()))(${tile('Gruvbox')})`,
+  );
+
+  const gruvboxAt = await ctx.evaluate(
+    `(r => [r.left + r.width / 2, r.top + r.height / 2])((${tile('Gruvbox')}).getBoundingClientRect())`,
   );
 
   await ctx.send('Input.dispatchMouseEvent', { type: 'mouseMoved', ...gruvbox });
@@ -548,6 +591,13 @@ export default async function (ctx) {
       });
     }
   }
+
+  const twice = await circle();
+
+  ctx.assert.ok(
+    near(twice.at, gruvboxAt),
+    `the double-click's circle from the tile's centre: ${twice.at} for ${gruvboxAt}`,
+  );
 
   await ctx.waitFor(`!document.querySelector('#themes').open && document.documentElement.dataset.skin === 'gruvbox'`, {
     what: 'Gruvbox worn by a double-click, the grid gone',

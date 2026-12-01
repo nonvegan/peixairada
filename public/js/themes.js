@@ -1740,9 +1740,10 @@ function themesOpen({ back = false } = {}) {
   $('#themeq').focus();
 }
 
-// ⏎ wears what the grid is showing, and the grid goes in a circle growing from the tile (2026-11-30; nothing spread
-// since a click only shows a theme, 2026-11-28): the board in it uncovered, and Settings back if it came from there,
-// as a swatch of Settings spread its theme before the one Themes row took their place. `from`: a double-click's point.
+// ⏎ wears what the grid is showing, and the grid goes in a circle growing from the tile's centre (2026-11-30; nothing
+// spread since a click only shows a theme, 2026-11-28), as a swatch of Settings spread its theme before the one Themes
+// row took their place. Come from Settings, the grid goes and Settings is back at once inside the circle, neither
+// easing (`dlgswap`, 2026-12-01): the circle uncovers Settings over the board in the theme, as the swatch's did.
 function themeKeep(from = centreOf($('#themegrid .tt.sel'))) {
   const [family] = themePick.list[themePick.sel] || [];
 
@@ -1753,9 +1754,16 @@ function themeKeep(from = centreOf($('#themegrid .tt.sel'))) {
   themePick.kept = true;
 
   revealFrom(from, () => {
+    const back = themePick.back;
+    const root = document.documentElement;
+
     skinPreview = undefined;
+    themePick.back = false; // the close event's to do, done here
+    root.classList.toggle('dlgswap', back);
     $('#themes').close();
+    if (back) settingsOpen();
     reskin();
+    if (back) requestAnimationFrame(() => requestAnimationFrame(() => root.classList.remove('dlgswap')));
   }); // the close event comes a task later
 }
 
@@ -1788,9 +1796,7 @@ $('#themes').addEventListener('click', event => {
 
   // a double-click is ⏎ on it (2026-11-29): the first click selected and showed it, the second wears it. By the click's
   // count, not dblclick: each click redraws the grid, so dblclick's tile is out of it and never bubbles here
-  if (event.detail === 2 && +button.dataset.i === themePick.sel) {
-    return themeKeep({ x: event.clientX, y: event.clientY });
-  }
+  if (event.detail === 2 && +button.dataset.i === themePick.sel) return themeKeep(centreOf(button)); // its centre, as ever
 
   // a click is the arrows' move: selected and shown behind, the keys back in the box for ⏎ (2026-11-28)
   themePick.sel = +button.dataset.i;

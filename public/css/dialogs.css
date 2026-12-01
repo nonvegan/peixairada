@@ -50,6 +50,12 @@ dialog::backdrop {
 dialog:not([open])::backdrop {
   background-color: rgba(0, 0, 0, 0);
 }
+/* A theme worn from the grid opened by Settings (themeKeep, 2026-12-01): the grid goes and Settings comes back at once,
+     inside the circle the theme spreads in, so it uncovers Settings already there — no fade of either under it. */
+:root.dlgswap :is(#themes, #settings),
+:root.dlgswap :is(#themes, #settings)::backdrop {
+  transition: none;
+}
 /* The ··· menu is anchored to its button, so it fades in place — a menu that slides off its anchor reads as loose. */
 #hmenu,
 #hmenu:not([open]) {
