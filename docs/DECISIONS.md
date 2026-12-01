@@ -5,6 +5,23 @@ Newest at the top of each list. `CLAUDE.md` is the working notes (how things are
 this file is the *why* and the *state*. Last updated 2026-12-01. The company, its repos and the people on its PRs go
 by stand-ins here — `acme`, made-up repo names and PR numbers — since 2026-10-01; keep it so.
 
+## Decisions of 2026-12-01, after a chat's project — a drawer has a screen on Linux
+
+Pedro, of `sqlitebrowser` in a drawer failing with *"qt.qpa.xcb: could not connect to display"*: *"doesnt open but
+chromium does"*; then, of a fix in the board for every drawer, *"add it."*
+
+* **A missing `DISPLAY` or `WAYLAND_DISPLAY` is filled in from its socket** (`displayEnv`, in `termEnv()`, so every
+  drawer, zsh tab, VS Code Web's terminals and what else the board starts): X's `:0` when `/tmp/.X11-unix/X0` is there,
+  Wayland's `wayland-0` when `$XDG_RUNTIME_DIR/wayland-0` is. Under systemd the server has neither — the user manager
+  starts with none, WSLg's included —, so a GUI started from a drawer found no screen. Chromium managed by finding the
+  Wayland socket on its own; Qt reads `DISPLAY` alone, and this Arch had no Qt Wayland plugin.
+* **At the start of a drawer, not at the install**: the service was installed from a drawer, which had no display to
+  capture, as the unit takes PATH from the installing shell. A set one is kept; a Mac needs neither (`process.platform`).
+* Checked: `display-env.test.mjs` (both filled, a set one kept, X alone, no socket nothing, a Mac nothing); on this
+  machine `termEnv()` gives `DISPLAY=:0`, `WAYLAND_DISPLAY=wayland-0`. A drawer started before the restart keeps the
+  environment it had.
+* **Open:** X's authority on a desktop Linux that wants an `XAUTHORITY` cookie — WSLg wants none.
+
 ## Decisions of 2026-12-01, after Settings' search box — a chat's usage and its project, kept
 
 Pedro: *"Can we also track per chat usage? ultimately the goal is to track per project as well."* Then, of the

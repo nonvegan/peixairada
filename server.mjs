@@ -74,7 +74,7 @@ export {
 export { findTasks, pruneTasks, sweepTasks } from './server/tasks.mjs';
 export { AGENT_NAME, agentFront, agentsFor } from './server/terminals/chat-agents.mjs';
 export { TASK_NAME } from './server/terminals/launchers.mjs';
-export { terms, termSummary } from './server/terminals/terms.mjs';
+export { displayEnv, terms, termSummary } from './server/terminals/terms.mjs';
 export { dayOf, noteSpan } from './server/today.mjs';
 export { doingOf, fold, stopOf } from './server/transcript/fold.mjs';
 export { indexFile } from './server/transcript/read.mjs';
