@@ -5,6 +5,30 @@ Newest at the top of each list. `CLAUDE.md` is the working notes (how things are
 this file is the *why* and the *state*. Last updated 2026-12-01. The company, its repos and the people on its PRs go
 by stand-ins here — `acme`, made-up repo names and PR numbers — since 2026-10-01; keep it so.
 
+## Decisions of 2026-12-01, after Settings' search box — a chat's usage and its project, kept
+
+Pedro: *"Can we also track per chat usage? ultimately the goal is to track per project as well."* Then, of the
+migration steps: *"k remove the migration code as this is a brand new feature and only I had usage saved before."*
+
+* **A chat's usage is its replies' rows** (`replies.chat`, from the database's first day); **its project is kept beside
+  them** (`chats`: its folder, project folder and title as `summary()` shows them — the registry's folder while it
+  runs, else the transcript's —, written whenever it writes, and for every chat with replies after the boot's read). So
+  a chat still counts for its project after it has left the board, its transcript gone: the panel groups by the chat
+  on the board or else the row kept (`about`), and *not on the board* is gone.
+* **The chat's project, not the line's**: a chat that `cd`s into another repo counts for the one it runs in, as its card
+  does. Each reply keeps its own line's folder too (`replies.cwd`), a fact for another attribution later.
+* **A day each** (`GET /api/tokens/days?since=&tz=`): each chat's four counts a day in the asker's zone (minutes east of
+  UTC), the last thirty days by default, with what was kept of each chat; a project's is the page's grouping, as the
+  list's.
+* **No migration code** (Pedro's call: the feature is new, and only his board had data): each feature's schema is its
+  first step, and `usage.json`'s import is gone. His `board.db` was set aside once as `board.db.old`, the server stopped,
+  and the board started a new one.
+* Checked: `tokens.test.mjs` (a chat's folder, project and title kept; the days in UTC, UTC+10 and UTC−8 against the
+  replies' own times; after a restart with the transcript deleted, the counts and the project still there),
+  `usage.test.mjs`, `usage-bar.mjs` (a chat gone from the board under the project kept for it).
+* **Open:** where a chat's and a project's usage show beyond the panel's week — a span, a chart a day; named projects
+  in the panel's table.
+
 ## Decisions of 2026-12-01, after the board's database — ↓ out of Settings' search box
 
 Pedro: *"Up and down should travel when options are opened."* — then *"when I open options, it focuses search and it
