@@ -21,7 +21,7 @@ Found while checking the ✓'s green: `home-wants-you.mjs` failed one run in two
 * → `tick-next.mjs`, the held-POST step: a `seen` POST while the tick's is held makes the server push the old summary;
   the card stays Done, the page home, the server not yet told. Red without the hold: not done, not home.
 
-## Decisions of 2026-12-05, night — the ✓ fills green under the pointer too, and draws for 150 ms
+## Decisions of 2026-12-05, night — the ✓ fills green under the pointer too, and draws for 130 ms
 
 Asked: "Sometimes the tick green effect doesnt render", then "for example after hovering for a bit".
 
@@ -35,7 +35,8 @@ Asked: "Sometimes the tick green effect doesnt render", then "for example after 
   the ease, so the green is there on the frame after the click; `#slist .act.tk.fg` keeps the delete's red.
 * **The stroke draws for 150 ms, as long as the wait** (asked: "after that change the green animation to 150
   aswell"; `tkdraw` 0.15 s, from 0.12 that evening): the move comes as the stroke ends, its ease-out all but done by
-  then, where two frames of the whole ✓ came before it. `TICK_MS` stays 150.
+  then, where two frames of the whole ✓ came before it. `TICK_MS` stays 150. **Then 130** (asked: "after that change
+  the green animation to 130"): the whole ✓ a frame before the move.
 * → `tick-next.mjs`' last step: a real mouse rests 300 ms on Second's ✓ and clicks; on the next frame the ✓ is `.tk`,
   still hovered, its fill the theme's `--idle`, opacity 1, white — red on the old rule (the rust ink, the tint).
 
