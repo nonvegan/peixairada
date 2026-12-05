@@ -5,6 +5,22 @@ Newest at the top of each list. `CLAUDE.md` is the working notes (how things are
 this file is the *why* and the *state*. Last updated 2026-12-05. The company, its repos and the people on its PRs go
 by stand-ins here — `acme`, made-up repo names and PR numbers — since 2026-10-01; keep it so.
 
+## Decisions of 2026-12-05, late night — a push from before the tick undoes nothing
+
+Found while checking the ✓'s green: `home-wants-you.mjs` failed one run in two at its first step, on main too.
+
+* **What it was**: the page's copy (that afternoon) puts the card in Done and the column home at the click, then
+  POSTs. A `session` push the server sent before it read the POST — here the `seen` from opening the chat, 80 ms
+  batched — landed after and replaced the summary whole: `done: false` again, and home, with nothing else to do, opened
+  the chat again (`homeWatch`), the server's own push ticking it a frame later. Frame by frame: home at 180 ms, not done
+  at 219, the chat open at 247. Off home, the card would flick out of Done and back.
+* **`heldTick`** (`ticking`, beside `tickDone`): every summary that lands — the `session` event, a snapshot, a fetch's
+  answer (`takeSession`) — keeps the page's `done` till one carries it; refused, the hold goes with the copy. Kept
+  `TICK_HOLD_MS` (1 s) past the POST's answer at most: a chat ticked out of sight may never be pushed, and a later
+  word must un-tick it.
+* → `tick-next.mjs`, the held-POST step: a `seen` POST while the tick's is held makes the server push the old summary;
+  the card stays Done, the page home, the server not yet told. Red without the hold: not done, not home.
+
 ## Decisions of 2026-12-05, night — the ✓ fills green under the pointer too, and draws for 150 ms
 
 Asked: "Sometimes the tick green effect doesnt render", then "for example after hovering for a bit".

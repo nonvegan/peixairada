@@ -3,7 +3,7 @@
 // the card below it; on the last card still to do it opens the one above, stepping over the done cards under it; ✓ on a
 // card that is not open leaves the open chat alone; ↩ moves nothing; the chats step's ✓ (⌥⌘N) moves on the same
 // way; ✓ on the last chat still to do goes home (2026-12-05); the card is Done with the tick, its POST held, before the
-// server knows; a tick the server refuses puts the card back, the chat opened again from home (both 2026-12-05); and the
+// server knows, a push it sent before undoing nothing (2026-12-05, night); a tick the server refuses puts the card back, the chat opened again from home (both 2026-12-05); and the
 // ✓ clicked with the pointer resting on it fills green at once, as the hover would otherwise have it (2026-12-05).
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -206,6 +206,28 @@ export default async function (ctx) {
     out.beforeTheServer,
     { card: true, home: true, server: false },
     'Done and home before the server heard',
+  );
+
+  // a push the server sends before it reads the POST says not done; the page keeps its tick, and home does not open it
+  const { seenAt } = (await ctx.server.post(`/api/sessions/${first.id}/seen`, {})).body;
+
+  await ctx.waitFor(`window.peix.session(${JSON.stringify(first.id)}).seenAt >= ${JSON.stringify(seenAt)}`, {
+    what: 'the push from before the tick, landed',
+  });
+
+  await ctx.sleep(100); // a frame or two for home to act on it
+
+  out.stalePush = {
+    done: await ctx.evaluate(`window.peix.session(${JSON.stringify(first.id)}).done`),
+    card: await ctx.evaluate(`${byTitle('First')}.classList.contains('done')`),
+    home: await ctx.evaluate(atHome),
+    server: await serverDone(first.id),
+  };
+
+  ctx.assert.deepEqual(
+    out.stalePush,
+    { done: true, card: true, home: true, server: false },
+    'a push from before the server heard undoes nothing',
   );
 
   await ctx.shot('done-before-the-server');
