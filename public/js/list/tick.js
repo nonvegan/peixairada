@@ -31,7 +31,7 @@ function tickDone(id, done, anchor, mark = null, forGood = false) {
   mark.classList.add('tk');
   noteMotion(id, 'tick');
   lastTickAt = performance.now();
-  mark.animate([{ scale: 0.7 }, { scale: 1 }], { duration: 360, easing: SPRING, id: 'tick' });
+  mark.animate([{ scale: 0.7 }, { scale: 1 }], { duration: TICK_SPRING_MS, easing: SPRING, id: 'tick' });
   setTimeout(go, TICK_MS); // the open chat moves on with it: a move first would redraw the card, the mark with it
 }
 
@@ -94,7 +94,7 @@ function removeChat(id, anchor, mark = null) {
   if (mark.classList.contains('tk')) return; // a second click while it draws
   mark.classList.add('tk', 'fg');
   noteMotion(id, 'delete');
-  mark.animate([{ scale: 0.7 }, { scale: 1 }], { duration: 360, easing: SPRING, id: 'tick' });
+  mark.animate([{ scale: 0.7 }, { scale: 1 }], { duration: TICK_SPRING_MS, easing: SPRING, id: 'tick' });
   setTimeout(go, TICK_MS);
 }
 

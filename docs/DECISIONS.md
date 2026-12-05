@@ -5,6 +5,21 @@ Newest at the top of each list. `CLAUDE.md` is the working notes (how things are
 this file is the *why* and the *state*. Last updated 2026-12-05. The company, its repos and the people on its PRs go
 by stand-ins here — `acme`, made-up repo names and PR numbers — since 2026-10-01; keep it so.
 
+## Decisions of 2026-12-05, evening — a quicker ✓: 150 ms from the click to the move
+
+Asked, after a trial of both on the live board (Settings › Chat list › Tick timing, never landed): "do shorter", then
+"ok do 150 tick_ms".
+
+* **The ✓ draws in 120 ms and the move comes at 150** (`tkdraw` 0.12 s, `TICK_MS` 150, `TICK_SPRING_MS` 240 for the
+  mark's dip and spring, which a redraw cuts anyway): the stroke and two frames to see it whole. As shipped it was
+  200 ms, 230 and 360. Measured on a scenario's board, the next chat opens and the card is in Done 163–166 ms after the
+  click (246 before); a card not open is in Done at 164 (235). The slide (`FLIP_MS`, 220) follows unchanged.
+* **The other trial, not taken: *Hold the card*** — the next chat at the click (8 ms), the old card's node kept by
+  `drawCards` (a set, `cardHeld`) till its ✓ was drawn, then Done at 245. The wait stays the ✓'s, so its reason
+  stands (2026-10-11): the move redraws the card and would take the mark with it.
+* → nothing new to hold: `tick-next.mjs` and `reduced-motion.mjs` pass on it; `small-motions.mjs`, which watches the
+  stroke draw, fails on Linux before that step on any branch.
+
 ## Decisions of 2026-12-05, later still — a tick's card goes to Done with the click, not with the server's word
 
 Asked: "Investigate why completing a chat has noticeble delay".
@@ -21,7 +36,7 @@ Asked: "Investigate why completing a chat has noticeble delay".
   puts the page's copy back, only while no push replaced it, and says so on the card as before — on the open chat that
   means home, then `homeWatch` opens it again: the chat you were in, its tick not taken. `markSeen` does the same for
   `seenAt`.
-* **`TICK_MS` stays**: the move waits for the ✓ to draw, since the move redraws the card and the mark with it
+* **`TICK_MS` stays** (shortened that evening, to 150): the move waits for the ✓ to draw, since the move redraws the card and the mark with it
   (2026-10-11). The 230 ms that are left before anything moves are that, and a change of feel, not a lag.
 * **Not done: the cold read.** A first open of a long chat is its whole transcript read (`readLines`); a tick that
   opens one waits for it, as any open does. Reading the tail first is its own change.
