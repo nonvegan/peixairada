@@ -708,8 +708,8 @@
   stroke-linejoin: round;
 }
 /* Ticked (2026-10-11): the button fills with the ready green and the ✓ draws its stroke — then the server is told
-     (tickDone, TICK_MS) and the card folds or moves to the done ones as before. The stroke 130 ms (2026-12-05), TICK_MS 150:
-     the move a frame after it ends. */
+     (tickDone, TICK_MS) and the card folds or moves to the done ones as before. The stroke 100 ms (2026-12-05), TICK_MS 150:
+     the whole ✓ three frames before the move. */
 .act.tk {
   opacity: 1;
   color: #fff;
@@ -729,7 +729,7 @@
 }
 .act.tk .tk path {
   stroke-dasharray: 14;
-  animation: tkdraw 0.13s ease-out both;
+  animation: tkdraw 0.1s ease-out both;
 }
 @keyframes tkdraw {
   from {

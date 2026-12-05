@@ -1140,7 +1140,7 @@ function hotMove(dir) {
 // `session` event would leave it first.
 // A tick is felt (2026-10-11, Things' checkbox): the ✓ fills and draws its stroke where it was clicked, and the
 // server is told once it has (TICK_MS) — the card is then drawn done or gone at once (the page's copy, 2026-12-05), which
-// would take the mark with it. A quicker ✓ (2026-12-05): the wait 150 ms, the stroke 130 (card-marks.css' tkdraw).
+// would take the mark with it. A quicker ✓ (2026-12-05): the wait 150 ms, the stroke 100 (card-marks.css' tkdraw).
 const TICK_MS = 150;
 const TICK_SPRING_MS = 240; // the mark's dip and spring back, cut where the redraw comes
 // Done for good (2026-10-11; ··· , a card's menu and the launcher): the server forgets the chat's PRs while the tick stands.
