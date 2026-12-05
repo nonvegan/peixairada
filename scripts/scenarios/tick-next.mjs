@@ -3,7 +3,8 @@
 // the card below it; on the last card still to do it opens the one above, stepping over the done cards under it; ✓ on a
 // card that is not open leaves the open chat alone; ↩ moves nothing; the chats step's ✓ (⌥⌘N) moves on the same
 // way; ✓ on the last chat still to do goes home (2026-12-05); the card is Done with the tick, its POST held, before the
-// server knows; and a tick the server refuses puts the card back, the chat opened again from home (both 2026-12-05).
+// server knows; a tick the server refuses puts the card back, the chat opened again from home (both 2026-12-05); and the
+// ✓ clicked with the pointer resting on it fills green at once, as the hover would otherwise have it (2026-12-05).
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { makeFixture } from '../fixture.mjs';
@@ -245,6 +246,56 @@ export default async function (ctx) {
 
   ctx.assert.equal(out.refused.server, false, 'the server never heard');
   ctx.assert.match(out.refused.note, /Could not tick it: refused here/, 'and it says so');
+
+  // ---- the ✓ under a resting pointer: green and whole on the frame after the click, not the hover's tint ----
+  await ctx.server.post(`/api/sessions/${second.id}/done`, { done: false });
+
+  await ctx.waitFor(
+    `!window.peix.session(${JSON.stringify(second.id)}).done && !${byTitle('Second')}.classList.contains('done')`,
+    {
+      what: 'Second back',
+    },
+  );
+
+  await ctx.settle();
+
+  const mouse = (type, atX, atY, extra = {}) =>
+    ctx.send('Input.dispatchMouseEvent', { type, x: atX, y: atY, ...extra });
+
+  const centre = sel =>
+    ctx.evaluate(
+      `(() => { const r = ${sel}.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`,
+    );
+
+  const onTitle = await centre(`${byTitle('Second')}.querySelector('.title')`);
+
+  await mouse('mouseMoved', onTitle.x, onTitle.y);
+  await ctx.sleep(150);
+  const onTick = await centre(`${byTitle('Second')}.querySelector('.act')`);
+
+  await mouse('mouseMoved', onTick.x, onTick.y);
+  await ctx.sleep(300); // at rest on it: the hover's tint and the ease have landed
+
+  await ctx.evaluate(`(() => {
+    const green = document.body.appendChild(Object.assign(document.createElement('i'), { style: 'background: var(--idle)' }));
+    window.__green = getComputedStyle(green).backgroundColor;
+    green.remove();
+    document.addEventListener('click', () => requestAnimationFrame(() => {
+      const act = ${byTitle('Second')}.querySelector('.act');
+      const style = getComputedStyle(act);
+      window.__ticked = { tk: act.classList.contains('tk'), hover: act.matches(':hover'), green: style.backgroundColor === window.__green, opacity: style.opacity, color: style.color };
+    }), { capture: true, once: true });
+  })()`);
+
+  await mouse('mousePressed', onTick.x, onTick.y, { button: 'left', buttons: 1, clickCount: 1 });
+  await mouse('mouseReleased', onTick.x, onTick.y, { button: 'left', buttons: 0, clickCount: 1 });
+  out.underPointer = await ctx.waitFor('window.__ticked', { what: 'the frame after the click' });
+
+  ctx.assert.deepEqual(
+    out.underPointer,
+    { tk: true, hover: true, green: true, opacity: '1', color: 'rgb(255, 255, 255)' },
+    'the ✓ under the pointer fills green, whole',
+  );
 
   return out;
 }

@@ -5,6 +5,21 @@ Newest at the top of each list. `CLAUDE.md` is the working notes (how things are
 this file is the *why* and the *state*. Last updated 2026-12-05. The company, its repos and the people on its PRs go
 by stand-ins here — `acme`, made-up repo names and PR numbers — since 2026-10-01; keep it so.
 
+## Decisions of 2026-12-05, night — the ✓ fills green under the pointer too
+
+Asked: "Sometimes the tick green effect doesnt render", then "for example after hovering for a bit".
+
+* **A ✓ clicked where the pointer rests drew in the hover's tint, never green**: `.act:hover` weighs what `.act.tk`
+  does and comes later in `card-marks.css`, so its accent wash and ink won; `.card:hover .act` (0.7) weighs more than
+  `.act.tk`'s opacity. Measured with a real mouse (CDP) resting 0, 300 and 1500 ms on the ✓ before the click: every
+  frame till the redraw was the accent at 16 % and the rust ink, at 0.7. The green showed only when the pointer left
+  the ✓ within the wait — click and move on, it was there; rest on it, never. And the hover ease (the `:is()` that
+  weighs an id) faded the fill in over its 120 ms, the stroke's whole length.
+* **`#slist .act.tk`**: the fill, the white and full opacity, `transition: none` — an id's weight, over both hovers and
+  the ease, so the green is there on the frame after the click; `#slist .act.tk.fg` keeps the delete's red.
+* → `tick-next.mjs`' last step: a real mouse rests 300 ms on Second's ✓ and clicks; on the next frame the ✓ is `.tk`,
+  still hovered, its fill the theme's `--idle`, opacity 1, white — red on the old rule (the rust ink, the tint).
+
 ## Decisions of 2026-12-05, evening — a quicker ✓: 150 ms from the click to the move
 
 Asked, after a trial of both on the live board (Settings › Chat list › Tick timing, never landed): "do shorter", then
