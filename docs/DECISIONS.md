@@ -2,8 +2,22 @@
 
 What was decided, why, and what is still open, so the work can be picked up in another session.
 Newest at the top of each list. `CLAUDE.md` is the working notes (how things are built, what bit us);
-this file is the *why* and the *state*. Last updated 2026-12-04. The company, its repos and the people on its PRs go
+this file is the *why* and the *state*. Last updated 2026-12-05. The company, its repos and the people on its PRs go
 by stand-ins here — `acme`, made-up repo names and PR numbers — since 2026-10-01; keep it so.
+
+## Decisions of 2026-12-05 — ticking the last chat to do goes home
+
+Asked: "Whenever all chats are done, it should exit to the homepage instead of staying on a chat".
+
+* **The open chat ticked with none left to do goes home** (`moveOn` → `leaveChat`, which draws `showHome`): the card
+  below as shown, else above, over done cards, and with neither the column stayed on the chat just ticked — a done
+  chat open beside *All caught up*. What is left is read off the list as drawn, as the move always was: the project in
+  view, the funnel or a query narrows it, and a folded lane's cards are not in it, so idle chats folded away do not
+  hold the chat open either. Not in Space, where a tick never moves on (2026-11-23).
+* **Deleting the open chat went home already** (`removeChat`, and a delete from another page in `sse.js`): each called
+  `moveOn`, then `leaveChat` by hand when it had not moved. The fallback is `moveOn`'s now, one rule for the three.
+* → `tick-next.mjs` (its last step: First ticked, then the open Plain chat, the last to do — home, the address empty,
+  no card active; it fails on the old `moveOn`).
 
 ## Decisions of 2026-12-04 — a face in the status bar narrows Space
 
