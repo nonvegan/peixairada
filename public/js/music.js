@@ -5,8 +5,8 @@
 // list's foot, or nowhere till called (⌥⌘Q, the launcher). It shows the parts you tick, a set for the bar
 // (prefs.musicParts, 2026-12-06, evening; three looks till then) and one for the list's foot (prefs.musicListParts,
 // that night: a small player there, all of it unless unticked — the room is there): the album image, bars, title,
-// artist, where it plays, the track's progress, the time, back · play · next; under the list the album, the volume and
-// what is next too. None, the note alone with the title on hover. A press opens the player — the compact card: the cover,
+// artist, where it plays, the track's progress, the time, back · play · next, shuffle · repeat; under the list the album,
+// the volume and what is next too — and the card opened there has none of those twice (`stripHas`). None, the note alone with the title on hover. A press opens the player — the compact card: the cover,
 // title, artist, album, the seek bar, back · play · next, the volume, the device, and under it what there is to play
 // (Up next, Search, Library: js/music-library.js, 2026-12-06, later) —; with no source or no
 // sign-in yet, Settings › Music. ⌥⌘Q opens it, and pressed again plays or pauses. Settings › Music's switch off (the
@@ -19,7 +19,7 @@ const mplay = {
   art: null, // {id, url}: the cover shown, a blob: of the server's bytes (the CSP lets in no new host)
   artFor: null, // the track whose cover was asked for
   queue: null,
-  queueFor: null, // the track whose queue was asked for
+  queueFor: null, // what the queue was asked for: the track, and shuffle and repeat as they were (`queueKey`)
   queueOf: null, // the track `queue` follows: the strip's *Next* never names the one playing
   from: null, // what it plays from: {name, uri}
   devices: null,
@@ -27,13 +27,14 @@ const mplay = {
   err: null, // the last press's failure, in the source's words
   drag: null, // the range being moved by hand: its value is left alone
   opener: null,
+  strip: false, // the player under the list is in sight
 };
 
 const MUSIC_NAMES = { spotify: 'Spotify', youtube: 'YouTube Music' };
 
 // the parts, in the order Settings lists them (on the bar the bars come after the words, then the controls, a segment of
 // their own)
-const MUSIC_PARTS = 'cover bars title artist album device progress time controls volume next'.split(' ');
+const MUSIC_PARTS = 'cover bars title artist album device progress time controls modes volume next'.split(' ');
 
 const MUSIC_LIST_ONLY = ['album', 'volume', 'next']; // what only the list's foot has the room for
 
@@ -53,6 +54,12 @@ const MI = {
   play: '<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 2.6v10.8L13.2 8Z"/></svg>',
   pause:
     '<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.75h2.75v10.5H4Zm5.25 0H12v10.5H9.25Z"/></svg>',
+  shuffle:
+    '<svg class="ic st" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 11.5h1.9c1.1 0 1.9-.5 2.5-1.4l2.9-4.2c.6-.9 1.4-1.4 2.5-1.4H14M2 4.5h1.9c1 0 1.7.4 2.3 1.1M9.6 10.3c.6.8 1.3 1.2 2.2 1.2H14M12.2 2.6 14.1 4.5l-1.9 1.9M12.2 9.6l1.9 1.9-1.9 1.9"/></svg>',
+  repeat:
+    '<svg class="ic st" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.75 7.75V6.5A2.25 2.25 0 0 1 5 4.25h8M11.1 2.35 13 4.25l-1.9 1.9M13.25 8.25V9.5A2.25 2.25 0 0 1 11 11.75H3M4.9 9.85 3 11.75l1.9 1.9"/></svg>',
+  repeat1:
+    '<svg class="ic st" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.75 7.75V6.5A2.25 2.25 0 0 1 5 4.25h8M11.1 2.35 13 4.25l-1.9 1.9M13.25 8.25V9.5A2.25 2.25 0 0 1 11 11.75H3M4.9 9.85 3 11.75l1.9 1.9M7.2 7l1.05-.75v3.5"/></svg>',
   vol: '<svg class="ic st" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 6.25h2.25L8 3.5v9L4.75 9.75H2.5Z"/><path d="M10.5 5.75a3.2 3.2 0 0 1 0 4.5M12.4 4a5.6 5.6 0 0 1 0 8"/></svg>',
   device:
     '<svg class="ic st" viewBox="0 0 16 16" aria-hidden="true"><rect x="4" y="1.75" width="8" height="12.5" rx="1.75"/><circle cx="8" cy="9.75" r="2"/><path d="M8 4.5v.01"/></svg>',
@@ -156,11 +163,40 @@ function musicInner(music, parts) {
   return (out.join('') || `${NOTE_SVG}<span class="vh">${esc(track.title)}</span>`) + line;
 }
 
-/** Back · play or pause · next, as buttons of `cls` (the toggle `toggleCls` too). */
-function musicBtns(playing, cls, toggleCls = '') {
-  const toggle = playing ? 'Pause' : 'Play';
+// repeat, as Spotify's own button turns: none, the album or playlist, the song
+const REPEATS = ['off', 'context', 'track'];
+const REPEAT_SAYS = { off: 'off', context: 'the whole list', track: 'this song' };
 
-  return `<button type="button" class="${cls}" data-m="prev" title="Back" aria-label="Back">${MI.prev}</button><button type="button" class="${cls}${toggleCls ? ` ${toggleCls}` : ''}" data-m="toggle" title="${toggle} · ⌥⌘Q" aria-label="${toggle}">${playing ? MI.pause : MI.play}</button><button type="button" class="${cls}" data-m="next" title="Next" aria-label="Next">${MI.next}</button>`;
+/** What a press on repeat makes it: the next of what Spotify lets be turned on for what plays (`cannot`). */
+function repeatNext({ repeat, cannot = [] }) {
+  const may = REPEATS.filter(mode => mode === 'off' || mode === repeat || !cannot.includes(mode));
+
+  return may[(may.indexOf(repeat) + 1) % may.length];
+}
+
+/** The remote's buttons, as Spotify's app has them: shuffle · back · play or pause · next · repeat, of `cls` (the toggle
+ *  `toggleCls` too) — back · play · next where `controls`, the two outer ones where `modes` and the source has them. A mode
+ *  that is on has a dot under it, not its colour alone. */
+function musicBtns(music, cls, { toggleCls = '', controls = true, modes = true } = {}) {
+  const playing = music.state === 'playing';
+  const toggle = playing ? 'Pause' : 'Play';
+  const none = music.track ? '' : ' disabled';
+  const has = modes && music.caps?.modes === true;
+  const stuck = !music.track || repeatNext(music) === music.repeat;
+
+  const shuffle = has
+    ? `<button type="button" class="${cls} mmode" data-m="shuffle" aria-pressed="${!!music.shuffle}" title="Shuffle: ${music.shuffle ? 'on' : 'off'}" aria-label="Shuffle"${!music.track || music.cannot?.includes('shuffle') ? ' disabled' : ''}>${MI.shuffle}</button>`
+    : '';
+
+  const repeat = has
+    ? `<button type="button" class="${cls} mmode${music.repeat === 'off' ? '' : ' lit'}" data-m="repeat" title="Repeat: ${REPEAT_SAYS[music.repeat]}" aria-label="Repeat: ${REPEAT_SAYS[music.repeat]}"${stuck ? ' disabled' : ''}>${music.repeat === 'track' ? MI.repeat1 : MI.repeat}</button>`
+    : '';
+
+  const middle = controls
+    ? `<button type="button" class="${cls}" data-m="prev" title="Back" aria-label="Back"${none}>${MI.prev}</button><button type="button" class="${cls}${toggleCls ? ` ${toggleCls}` : ''}" data-m="toggle" title="${toggle} · ⌥⌘Q" aria-label="${toggle}">${playing ? MI.pause : MI.play}</button><button type="button" class="${cls}" data-m="next" title="Next" aria-label="Next"${none}>${MI.next}</button>`
+    : '';
+
+  return shuffle + middle + repeat;
 }
 
 /** The status bar's segment, in its place (`right` or `left`), else none — and its controls after it, a segment of
@@ -173,11 +209,13 @@ function musicSeg(place) {
   const parts = musicPartsOf('musicParts').filter(part => !MUSIC_LIST_ONLY.includes(part));
   const playing = music.state === 'playing';
 
+  const buttons = quiet
+    ? ''
+    : musicBtns(music, 'mbc', { controls: parts.includes('controls'), modes: parts.includes('modes') });
+
   return [
     `<button class="seg mus${quiet ? ' quiet' : ''}${playing ? ' playing' : ''}${mplay.open ? ' on' : ''}" id="sbMusic" data-parts="${parts.join(' ')}" aria-haspopup="dialog" aria-expanded="${mplay.open}" title="${esc(musicWords(music))}">${musicInner(music, parts)}</button>`,
-    ...(!quiet && parts.includes('controls')
-      ? [`<span class="seg mbtns" id="sbMusicCtl">${musicBtns(playing, 'mbc')}</span>`]
-      : []),
+    ...(buttons ? [`<span class="seg mbtns" id="sbMusicCtl">${buttons}</span>`] : []),
   ];
 }
 
@@ -195,7 +233,7 @@ const musicVol = music =>
  *  play · next and the volume beside the cover; the seek bar between its times; what is next and where it plays. Each a
  *  part you tick. With no words ticked the cover is the button; with neither, the title is there all the same. */
 function musicStripHtml(music, track, parts) {
-  const cap = { volume: 'volume', next: 'queue' }; // a part the source has nothing for is as one not ticked
+  const cap = { volume: 'volume', next: 'queue', modes: 'modes' }; // a part the source has nothing for is as one not ticked
   const has = part => parts.includes(part) && (!cap[part] || musicCan(cap[part], music));
   const still = music.state !== 'playing';
   const opens = `aria-haspopup="dialog" aria-expanded="${mplay.open}" title="${esc(musicWords(music))}"`;
@@ -217,10 +255,10 @@ function musicStripHtml(music, track, parts) {
     ? `<button type="button" class="msopen mswords${still ? ' still' : ''}${on}" ${opens}>${top}${by ? `<span class="msby">${by}</span>` : ''}</button>`
     : '';
 
+  const buttons = musicBtns(music, 'mpbtn', { toggleCls: 'mpp', controls: has('controls'), modes: has('modes') });
+
   const controls =
-    has('controls') || has('volume')
-      ? `<div class="msctl">${has('controls') ? musicBtns(!still, 'mpbtn', 'mpp') : ''}${has('volume') ? musicVol(music) : ''}</div>`
-      : '';
+    buttons || has('volume') ? `<div class="msctl">${buttons}${has('volume') ? musicVol(music) : ''}</div>` : '';
 
   const seek = has('progress')
     ? `<div class="mseek">${has('time') ? '<span class="mpos"></span>' : ''}<input type="range" data-m="seek" min="0" max="${track.durationMs}" step="1000" aria-label="Position in the track"${musicCan('seek', music) ? '' : ' disabled'}>${has('time') ? `<span class="mdur">${track.durationMs ? mmss(track.durationMs) : ''}</span>` : ''}</div>`
@@ -233,7 +271,7 @@ function musicStripHtml(music, track, parts) {
   const next = music.ducked
     ? `<span class="msnext">${music.ducked === 'pause' ? 'Paused' : 'Lowered'} while a chat asks you</span>`
     : has('next')
-      ? `<span class="msnext">${after ? `Next · <b>${esc(after.title)}</b> · ${esc(after.artist)}` : ''}</span>`
+      ? `<span class="msnext">${music.repeat === 'track' ? 'Next · <b>this song</b>, on repeat' : after ? `Next · <b>${esc(after.title)}</b> · ${esc(after.artist)}` : ''}</span>`
       : '';
 
   // …and a press on it is the devices to play on, where the source has any
@@ -286,7 +324,23 @@ function musicFill() {
   for (const line of document.querySelectorAll('#sbMusic .mln i')) line.style.transform = `scaleX(${part.toFixed(4)})`;
 }
 
-/** The player's card. */
+/** A part the player under the list shows, the card over it then having no second one (2026-12-06, later still): none with
+ *  that player out of sight (⌥⌘B, Space), or one line with nothing to play. */
+const stripHas = part =>
+  mplay.strip &&
+  prefs.musicPlace === 'list' &&
+  !musicUnset() &&
+  !!state.music.track &&
+  musicPartsOf('musicListParts').includes(part);
+
+new ResizeObserver(([entry]) => {
+  mplay.strip = entry.contentRect.height > 0;
+  if (!mplay.open) return;
+  musicDraw();
+  musicPlaceCard();
+}).observe($('#mstrip'));
+
+/** The player's card: all of the remote, or under the list what the player there has not. */
 function musicPanelHtml() {
   const music = state.music || { state: 'off' };
   const name = MUSIC_NAMES[music.source] || 'Music';
@@ -323,9 +377,16 @@ function musicPanelHtml() {
       }</ul>`;
 
   const track = music.track;
-  const playing = music.state === 'playing';
 
-  const controls = `<div class="mctl"><button type="button" class="mpbtn" data-m="prev" title="Back" aria-label="Back"${track ? '' : ' disabled'}>${MI.prev}</button><button type="button" class="mpbtn mpp" data-m="toggle" title="${playing ? 'Pause' : 'Play'} · ⌥⌘Q" aria-label="${playing ? 'Pause' : 'Play'}">${playing ? MI.pause : MI.play}</button><button type="button" class="mpbtn" data-m="next" title="Next" aria-label="Next"${track ? '' : ' disabled'}>${MI.next}</button>${musicVol(music)}<button type="button" class="mpbtn mdev${mplay.devOpen ? ' on' : ''}" data-m="devices" aria-expanded="${mplay.devOpen}" title="Play on another device" aria-label="Play on another device">${MI.device}</button></div>`;
+  const row = [
+    musicBtns(music, 'mpbtn', { toggleCls: 'mpp', controls: !stripHas('controls'), modes: !stripHas('modes') }),
+    stripHas('volume') ? '' : musicVol(music),
+    stripHas('device')
+      ? ''
+      : `<button type="button" class="mpbtn mdev${mplay.devOpen ? ' on' : ''}" data-m="devices" aria-expanded="${mplay.devOpen}" title="Play on another device" aria-label="Play on another device">${MI.device}</button>`,
+  ].join('');
+
+  const controls = row && `<div class="mctl">${row}</div>`;
 
   if (!track) {
     return `${head}<div class="mnone"><p>Nothing playing${device ? '' : ' on any device'}.</p></div>${controls}${devices}${err}`;
@@ -351,7 +412,13 @@ function musicPanelHtml() {
       ? `<button type="button" class="mpbtn mheart" data-m="like" aria-pressed="${music.liked === true}" title="${music.liked ? 'In your Liked songs — take it out' : 'Save to Liked songs'}" aria-label="Save to Liked songs">${ML.heart}</button>`
       : '';
 
-  return `${head}<div class="mnow"><div class="mcover">${cover}</div><div class="mmeta"><b class="mtt" title="${esc(track.title)}">${esc(track.title)}</b><span class="mar">${by}</span><span class="mal">${link(track.albumUri, track.album)}</span></div>${heart}</div><div class="mseek"><span class="mpos">${mmss(0)}</span><input type="range" data-m="seek" min="0" max="${track.durationMs}" step="1000" aria-label="Position in the track"${musicCan('seek', music) ? '' : ' disabled'}><span class="mdur">${track.durationMs ? mmss(track.durationMs) : ''}</span></div>${controls}${devices}${ducked}${err}`;
+  const image = stripHas('cover') && musicBrowses() ? '' : `<div class="mcover">${cover}</div>`;
+
+  const seek = stripHas('progress')
+    ? ''
+    : `<div class="mseek"><span class="mpos">${mmss(0)}</span><input type="range" data-m="seek" min="0" max="${track.durationMs}" step="1000" aria-label="Position in the track"${musicCan('seek', music) ? '' : ' disabled'}><span class="mdur">${track.durationMs ? mmss(track.durationMs) : ''}</span></div>`;
+
+  return `${head}<div class="mnow${image ? '' : ' bare'}">${image}<div class="mmeta"><b class="mtt" title="${esc(track.title)}">${esc(track.title)}</b><span class="mar">${by}</span><span class="mal">${link(track.albumUri, track.album)}</span></div>${heart}</div>${seek}${controls}${devices}${ducked}${err}`;
 }
 
 /** A box drawn when its markup changed (true), the keys kept on the control they were on. */
@@ -443,7 +510,11 @@ function musicOpen() {
   musicStrip();
   repostPane(); // the app's pages go down under it, as under a dialog
   if (inApp) post({ type: 'focus' });
-  panel.querySelector('[data-m="toggle"]')?.focus({ preventScroll: true });
+
+  (panel.querySelector('[data-m="toggle"]') || panel.querySelector('[role="tab"][aria-selected="true"]'))?.focus({
+    preventScroll: true,
+  });
+
   mplay.queueFor = null;
   musicQueueLoad();
   if (mlib.tab === 'library') libraryLoad();
@@ -491,13 +562,37 @@ async function musicDo(what, extra = {}) {
   return done;
 }
 
+/** Shuffle turned, or repeat to its next (or `mode`): shown at once, so two quick presses are two; put back if refused. */
+async function musicMode(what, mode = null) {
+  const was = state.music;
+  const said = what === 'shuffle' ? { shuffle: !was.shuffle } : { repeat: mode || repeatNext(was) };
+
+  state.music = { ...was, ...said };
+  mplay.queueFor = queueKey(state.music); // read a little later: Spotify's queue follows late
+  musicChanged();
+
+  if (await musicDo(what, what === 'shuffle' ? { on: said.shuffle } : { mode: said.repeat })) return musicQueueSoon();
+  const [key] = Object.keys(said);
+
+  if (state.music?.[key] !== said[key]) return;
+  state.music = { ...state.music, [key]: was[key] };
+  musicChanged();
+}
+
+/** A press on one of the remote's buttons, wherever it is. */
+const musicRemote = what => (what === 'shuffle' || what === 'repeat' ? musicMode(what) : musicDo(what));
+
+/** What is next moves with the song, and with shuffle and repeat. */
+const queueKey = music => (music?.track ? `${music.track.id} ${music.shuffle} ${music.repeat}` : null);
+
 /** What is next, once a track: for the card, and for the list's foot when it says it. */
 async function musicQueueLoad() {
   const id = state.music?.track?.id || null;
+  const asked = queueKey(state.music);
   const foot = prefs.musicPlace === 'list' && !musicIsOff() && musicPartsOf('musicListParts').includes('next');
 
-  if (!(mplay.open || foot) || !id || mplay.queueFor === id || !musicCan('queue')) return;
-  mplay.queueFor = id;
+  if (!(mplay.open || foot) || !id || mplay.queueFor === asked || !musicCan('queue')) return;
+  mplay.queueFor = asked;
   let queue = [];
   let from = null;
 
@@ -505,7 +600,7 @@ async function musicQueueLoad() {
     ({ queue, from } = await api('GET', '/api/music/queue'));
   } catch {} // none said: the card says nothing is queued
 
-  if (mplay.queueFor !== id) return;
+  if (mplay.queueFor !== asked) return;
   Object.assign(mplay, { queue, from });
   mplay.queueOf = id;
   musicDraw();
@@ -575,6 +670,29 @@ function musicChanged() {
   homeSoon(); // its line among Home's facts
 }
 
+/** Shuffle and repeat, as the launcher says them: what a press would do, none Spotify does not let for what plays. */
+function musicModeRows(music) {
+  if (music.caps?.modes !== true) return [];
+  const names = { off: 'Stop repeating the music', context: 'Repeat the whole list', track: 'Repeat this song' };
+
+  return [
+    ...(music.cannot?.includes('shuffle')
+      ? []
+      : [
+          {
+            name: music.shuffle ? 'Stop shuffling the music' : 'Shuffle the music',
+            sub: ` — it is ${music.shuffle ? 'on' : 'off'}`,
+            fn: () => musicMode('shuffle'),
+          },
+        ]),
+    ...REPEATS.filter(mode => mode !== music.repeat && !music.cannot?.includes(mode)).map(mode => ({
+      name: names[mode],
+      sub: ` — repeat is ${music.repeat === 'off' ? 'off' : `on, ${REPEAT_SAYS[music.repeat]}`}`,
+      fn: () => musicMode('repeat', mode),
+    })),
+  ];
+}
+
 /** The launcher's rows: the player, and while something plays, play · pause and the next track. */
 function musicRows() {
   const music = state.music;
@@ -598,6 +716,7 @@ function musicRows() {
             fn: () => musicDo('toggle'),
           },
           { name: 'Next track', sub: ` — after ${track.title}`, fn: () => musicDo('next') },
+          ...musicModeRows(music),
         ]
       : []),
     ...(music.source === 'youtube'
@@ -685,7 +804,7 @@ function musicPress(button) {
     return musicDo('device', { id: button.dataset.id });
   }
 
-  if (['toggle', 'play', 'prev', 'next'].includes(what)) musicDo(what);
+  if (['toggle', 'play', 'prev', 'next', 'shuffle', 'repeat'].includes(what)) musicRemote(what);
 }
 
 $('#musicp').addEventListener('click', event => {
@@ -727,7 +846,7 @@ for (const kind of ['pointerup', 'pointercancel']) {
 $('#sbar').addEventListener('click', event => {
   const button = event.target.closest('#sbMusicCtl [data-m]');
 
-  if (button) return musicDo(button.dataset.m); // the bar's own back · play · next: no card
+  if (button) return musicRemote(button.dataset.m); // the bar's own buttons: no card
   if (!event.target.closest('#sbMusic')) return;
   if (mplay.open) musicClose();
   else musicOpen(); // not set up: Settings › Music (2026-12-06, the first press's pick)
@@ -737,7 +856,7 @@ $('#mstrip').addEventListener('click', event => {
   const button = event.target.closest('[data-m]');
 
   if (button?.dataset.m === 'where') return musicWherePress();
-  if (button?.matches('button')) return musicDo(button.dataset.m);
+  if (button?.matches('button')) return musicRemote(button.dataset.m);
   if (!event.target.closest('.msopen, .mscov')) return;
   if (mplay.open) musicClose();
   else musicOpen();

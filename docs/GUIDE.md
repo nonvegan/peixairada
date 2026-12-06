@@ -265,6 +265,7 @@ app, a speaker, a browser —; the board shows it and has its buttons: in the st
 - **Spotify** wants an app of your own: on its [dashboard](https://developer.spotify.com/dashboard), *Create app*, *Web
   API* ticked, the redirect URI `http://127.0.0.1:7333/callback`; its client ID goes in Settings › Music, then *Sign in…*.
   Playing, pausing and skipping want Premium.
+- **Shuffle and repeat** are either side of the buttons, for Spotify: repeat goes from off to the whole list, to this song.
 - **The player's card has three tabs**, for Spotify. *Up next*: a click on a song skips to it. *Search*: songs, artists,
   albums, playlists. *Library*: your playlists, Liked songs, saved albums, what you played lately. A click on a song plays
   it and the list goes on from there; **+** adds it to the queue; ··· or a right-click has the rest. The artist's and the

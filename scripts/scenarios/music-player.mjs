@@ -340,7 +340,7 @@ export default async function (ctx) {
     await setParts(ctx, []);
     await ctx.waitFor(`${find('#mstrip .mst b')}?.textContent === 'Sardine Season'`, { what: 'none: the title' });
     out.shotStripNone = await ctx.shot('strip-none', await stripClip(ctx));
-    await setParts(ctx, 'cover bars title artist album device progress time controls volume next'.split(' '));
+    await setParts(ctx, 'cover bars title artist album device progress time controls modes volume next'.split(' '));
 
     ctx.assert.deepEqual(
       await ctx.evaluate(`window.peix.prefs().musicParts`),
@@ -358,6 +358,27 @@ export default async function (ctx) {
     await ctx.waitFor(`!${find('#musicp')}.hidden`, { what: 'the card from the strip' });
     await ctx.settle();
     out.shotStripCard = await ctx.shot('strip-card');
+
+    // …with none of what is under the list already; one part of it unticked there, it is the card's; the list hidden, all
+    const remote = () =>
+      ctx.evaluate(
+        `['.mcover', '[data-m="seek"]', ...['shuffle', 'prev', 'toggle', 'next', 'repeat', 'volume', 'devices'].map(what => '[data-m="' + what + '"]')].filter(sel => document.querySelector('#musicp ' + sel)).length`,
+      );
+
+    ctx.assert.equal(await remote(), 0, 'no control twice');
+    ctx.assert.equal(await ctx.evaluate(`document.activeElement.id`), 'mtab-next', 'the keys on its tabs');
+    ctx.assert.equal(await ctx.evaluate(`!!${find('#musicp .mheart')} && !!${find('#musicp .mar .mlk')}`), true);
+
+    out.stripCard = await ctx.evaluate(
+      `(() => { const card = ${find('#musicp')}.getBoundingClientRect(); return { card: Math.round(card.height), over: Math.round(card.bottom - ${find('#mstrip')}.getBoundingClientRect().top), list: ${find('#mlist')}.clientHeight, all: ${find('#mlist')}.scrollHeight }; })()`,
+    );
+
+    ctx.assert.ok(out.stripCard.over <= 0, 'over the player, not on it');
+    ctx.assert.ok(out.stripCard.card < 400 && out.stripCard.all > out.stripCard.list, 'low, its rows by a scroll');
+    await ctx.key('KeyB');
+    await waitFor(async () => (await remote()) === 9, { what: 'the list hidden: the whole remote' });
+    await ctx.key('KeyB');
+    await waitFor(async () => (await remote()) === 0, { what: 'the list back' });
     await ctx.evaluate(`document.body.click()`);
     await ctx.waitFor(`${find('#musicp')}.hidden`, { what: 'a click elsewhere closes it' });
     await pickPlace(ctx, 'called');

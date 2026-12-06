@@ -286,10 +286,14 @@
   grid-column: 2;
   grid-row: 2;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 4px;
   margin-top: 4px;
 }
+#mstrip .msctl .mvol {
+  flex-basis: 64px;
+} /* a narrow list: under the buttons, not a knob beside them */
 #mstrip.nocov :is(.mswords, .msctl) {
   grid-column: 1;
 }
@@ -519,6 +523,57 @@
   margin: 12px 0 8px;
   font-size: var(--fs-xs);
 }
+/* shuffle and repeat: on, the accent and a dot under the glyph (a border, so forced colours keep it) */
+:is(#musicp, #mstrip, #sbMusicCtl) .mmode {
+  position: relative;
+}
+:is(#musicp, #mstrip) .mpbtn.mmode {
+  width: 24px;
+  background: none;
+  color: var(--muted);
+}
+:is(#musicp, #mstrip) .mpbtn.mmode:hover:not(:disabled) {
+  background: var(--ctl);
+}
+#sbar .mbc.mmode {
+  color: var(--muted);
+}
+:is(#musicp, #mstrip, #sbar #sbMusicCtl) .mmode:is(.lit, [aria-pressed='true']) {
+  color: var(--accent);
+}
+.mmode:is(.lit, [aria-pressed='true'])::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: 2px;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+  translate: -50% 0;
+}
+#sbMusicCtl .mmode:is(.lit, [aria-pressed='true'])::after {
+  bottom: 0;
+}
+:is(#mstrip, #sbMusicCtl) button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+#musicp .mctl > .mdev {
+  margin-left: auto;
+}
+#musicp .mnow.bare {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+#musicp .mnow.bare .mmeta {
+  grid-template-columns: fit-content(60%) minmax(0, 1fr);
+  align-items: baseline;
+  column-gap: 10px;
+}
+#musicp .mnow.bare .mtt {
+  grid-column: 1 / -1;
+}
+#musicp .mnow.bare + :is(.mctl, .mseek) {
+  margin-top: 10px;
+}
 #musicp .mctl {
   display: flex;
   align-items: center;
@@ -662,7 +717,7 @@
 .pop .spct input:disabled {
   opacity: 0.5;
 }
-:is(#musicp, #mstrip, #sbar .seg.mus) .ic.st {
+:is(#musicp, #mstrip, #sbar .seg.mus, #sbMusicCtl) .ic.st {
   fill: none;
   stroke: currentColor;
   stroke-width: 1.5;

@@ -182,7 +182,7 @@ const prefs = {
   barStats: ['cpu', 'mem'],
   musicPlace: 'right', // where what plays shows (2026-12-06): right · left (the status bar's), list (a strip at its foot), called
   musicParts: ['bars', 'title', 'artist', 'progress'], // …and what it shows on the bar (2026-12-06, evening): MUSIC_PARTS
-  musicListParts: 'cover bars title artist album device progress time controls volume next'.split(' '), // …under the list: all of it, it has the room (2026-12-06, night)
+  musicListParts: 'cover bars title artist album device progress time controls modes volume next'.split(' '), // …under the list: all of it, it has the room (2026-12-06, night)
   peopleCompact: true,
   changesScope: 'turn',
   editor: 'vscode',
@@ -233,6 +233,10 @@ try {
 
   // parts ticked before the track's progress was one of them, and the list's foot had a set of its own (2026-12-06, night)
   if (Array.isArray(kept.musicParts) && !kept.musicListParts) prefs.musicParts = [...kept.musicParts, 'progress'];
+
+  // all of it under the list, from before shuffle and repeat were a part (2026-12-06, later still): all of it still, once
+  if (kept.musicListParts?.length === 11 && !kept.musicModes) prefs.musicListParts = [...kept.musicListParts, 'modes'];
+  prefs.musicModes = true;
 } catch {
   // none kept, or not JSON, or storage refused: the defaults above
 }

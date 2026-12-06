@@ -2,7 +2,7 @@
 // `start` · `queue` · `skip` · `like`), end to end against the fake Spotify and its catalogue: the queue with where it
 // plays from, skipped along to a song in it; a search; your library, its playlists — one that is not yours closed, and
 // playing all the same —, a list past a page; an album's and an artist's songs; a song liked; the covers by a key and none
-// the board never named. A sign-in from before the board asked for your library: what plays and a search as ever, your
+// the board never named. Shuffle and repeat. A sign-in from before the board asked for your library: what plays and a search as ever, your
 // library and a like refused by why. What is Spotify's no to one press is not said of what plays. YouTube Music: none.
 import './env.mjs';
 import { test } from 'node:test';
@@ -120,6 +120,59 @@ test('the queue, where it plays from, and a song in it skipped to', { timeout: 6
     await stop();
   }
 });
+
+test(
+  'shuffle and repeat: turned, kept over a late look, refused where Spotify does not let them',
+  { timeout: 60_000 },
+  async () => {
+    const { spotify, now, get, act, stop } = await board();
+
+    try {
+      const first = await now();
+
+      assert.deepEqual([first.shuffle, first.repeat, first.cannot, first.caps.modes], [false, 'off', [], true]);
+
+      const shuffled = await act('shuffle', { on: true });
+
+      assert.equal(shuffled.status, 200);
+      assert.equal(shuffled.body.shuffle, true);
+      assert.equal(spotify.player.shuffle_state, true);
+      assert.equal((await get('api/music/queue')).queue[0].title, 'Harbour Lights', 'the queue is the shuffled one');
+
+      // Spotify's word comes late: what was pressed holds over it, then Spotify's is the truth
+      spotify.player.shuffle_state = false;
+      assert.equal((await act('repeat', { mode: 'context' })).body.repeat, 'context');
+      assert.equal((await now()).shuffle, true);
+      await waitFor(async () => (await now()).shuffle === false, { what: 'what Spotify says, in the end' });
+      assert.equal((await now()).repeat, 'context');
+
+      // the song on repeat is all the queue says: none of it is what comes next
+      assert.equal((await act('repeat', { mode: 'track' })).body.repeat, 'track');
+      assert.equal(spotify.player.repeat_state, 'track');
+      assert.deepEqual((await get('api/music/queue')).queue, []);
+      assert.equal((await act('repeat', { mode: 'off' })).body.repeat, 'off');
+      assert.equal((await get('api/music/queue')).queue.length, 12);
+
+      for (const more of [{ on: 'true' }, {}]) assert.equal((await act('shuffle', more)).status, 400);
+
+      for (const more of [{ mode: 'all' }, { mode: 'off&device_id=x' }, {}]) {
+        assert.equal((await act('repeat', more)).status, 400);
+      }
+
+      // what cannot be turned for what plays is said, and refused in words; what plays is as it was
+      spotify.player.actions = { disallows: { toggling_shuffle: true, toggling_repeat_context: true } };
+      await waitFor(async () => (await now()).cannot.length === 2, { what: 'what cannot be turned' });
+      assert.deepEqual((await now()).cannot, ['shuffle', 'context']);
+      const refused = await act('shuffle', { on: true });
+
+      assert.equal(refused.status, 502);
+      assert.equal(refused.body.error, 'Spotify does not allow that for what plays');
+      assert.deepEqual([(await now()).shuffle, (await now()).error, (await now()).state], [false, null, 'playing']);
+    } finally {
+      await stop();
+    }
+  },
+);
 
 test('a search, an artist, an album and a playlist opened, and started', { timeout: 60_000 }, async () => {
   const { spotify, now, srv, get, act, plays, stop } = await board();

@@ -661,6 +661,7 @@ test(
         seek: false,
         volume: false,
         signin: false,
+        modes: false,
         browse: false,
         library: false,
       });
@@ -689,6 +690,7 @@ test(
         seek: true,
         volume: false,
         signin: false,
+        modes: false,
         browse: false,
         library: false,
       });
@@ -919,6 +921,7 @@ test('YouTube Music’s tab in the Mac app: heard through the app’s page, told
       seek: true,
       volume: true,
       signin: false,
+      modes: false,
       browse: false,
       library: false,
     });

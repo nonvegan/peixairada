@@ -74,8 +74,8 @@
   font-size: var(--fs-md);
 }
 #mlist {
-  flex: 0 1 348px;
-  height: 348px;
+  flex: 0 1 220px;
+  height: 220px; /* four rows and a half, the rest by a scroll: it lies over the chats' cards */
   min-height: 0;
   overflow-y: auto;
   padding: 4px 0 8px;

@@ -187,7 +187,12 @@ export async function musicQueue() {
     fromName().catch(() => null), // what it plays from is an extra
   ]);
 
-  const rows = (answer?.queue || []).slice(0, QUEUE_SHOWN).map((item, nth) => ({ song: songOf(item), nth }));
+  const all = answer?.queue || [];
+  const now = playingFrom().now;
+  // the song on repeat is no news of what comes next: it is left out till another one is
+  const other = now?.repeat === 'track' ? all.findIndex(item => item?.uri !== now.track?.uri) : 0;
+  const first = other < 0 ? all.length : other;
+  const rows = all.slice(first, first + QUEUE_SHOWN).map((item, at) => ({ song: songOf(item), nth: first + at }));
 
   return { queue: rows.filter(row => row.song).map(({ song, nth }) => ({ ...song, nth })), from };
 }
