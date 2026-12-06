@@ -11,6 +11,7 @@
 // the set they are (null: songs started by name), `queued` what was added; `devices` lists what can play. Knobs:
 // `grant` (the scopes given whatever was asked: a sign-in from before the board asked for your library),
 // `premium` (false: a player command is PREMIUM_REQUIRED), `expire()` (the next call's access token is refused, 401),
+// `player.actions = {disallows: {toggling_shuffle: true, …}}` (what cannot be turned for what plays: a 403),
 // `limit(s)` (the next call is a 429 with Retry-After), `revoke()` (every refresh token refused). `calls` counts
 // `METHOD path`; `bodies` holds each JSON body by the same key. The queue is what was added, then the tracks after the one
 // playing, round.
@@ -76,10 +77,18 @@ export async function startFakeSpotify({ premium = true, deny = false, playing =
       device: devices.find(device => device.is_active) || null,
     };
 
+  /** The set's songs after the one playing, round: as they are, or shuffled — the same way each time, backwards. */
+  const rest = () => {
+    const after = fake.tracks.map((_, at) => (fake.index + at + 1) % fake.tracks.length);
+
+    return fake.player?.shuffle_state ? [...after.slice(0, -1).reverse(), ...after.slice(-1)] : after;
+  };
+
   const step = by => {
     if (by > 0 && fake.queued.length) fake.over = fake.queued.shift();
     else {
-      if (by > 0 || !fake.over) fake.index = (fake.index + by + fake.tracks.length) % fake.tracks.length;
+      if (by > 0) fake.index = rest()[0];
+      else if (!fake.over) fake.index = (fake.index - 1 + fake.tracks.length) % fake.tracks.length;
       fake.over = null;
     }
 
@@ -209,7 +218,12 @@ export async function startFakeSpotify({ premium = true, deny = false, playing =
       if (key === 'GET /v1/me/player/devices') return send(200, { devices });
 
       if (key === 'GET /v1/me/player/queue') {
-        const after = Array.from({ length: 20 }, (_, at) => fake.tracks[(fake.index + at + 1) % fake.tracks.length]); // padded, as Spotify's is
+        const order = rest();
+
+        const after = Array.from(
+          { length: 20 }, // padded, as Spotify's is; a song on repeat is all there is
+          (_, at) => (fake.player?.repeat_state === 'track' ? current() : fake.tracks[order[at % order.length]]),
+        );
 
         return send(200, {
           currently_playing: fake.player ? current() : null,
@@ -220,7 +234,10 @@ export async function startFakeSpotify({ premium = true, deny = false, playing =
       const read = catalog.read(key, where, access.get(bearer) || '');
 
       if (read) return send(read.status, read.body);
-      const command = /^\/v1\/me\/player(\/(play|pause|next|previous|seek|volume|queue))?$/.test(where.pathname);
+
+      const command = /^\/v1\/me\/player(\/(play|pause|next|previous|seek|volume|queue|shuffle|repeat))?$/.test(
+        where.pathname,
+      );
 
       if (!command) return send(404, { error: { status: 404, message: 'Service not found' } });
 
@@ -262,6 +279,20 @@ export async function startFakeSpotify({ premium = true, deny = false, playing =
 
         if (!song) return send(400, { error: { status: 400, message: 'Invalid track uri' } });
         fake.queued.push(song);
+      }
+
+      const turned = { shuffle: 'toggling_shuffle', repeat: `toggling_repeat_${where.searchParams.get('state')}` };
+      const mode = /^PUT \/v1\/me\/player\/(shuffle|repeat)$/.exec(key)?.[1];
+
+      if (mode) {
+        if (fake.player.actions?.disallows?.[turned[mode]]) {
+          return send(403, {
+            error: { status: 403, message: 'Player command failed: Restriction violated', reason: 'UNKNOWN' },
+          });
+        }
+
+        if (mode === 'shuffle') fake.player.shuffle_state = where.searchParams.get('state') === 'true';
+        else fake.player.repeat_state = where.searchParams.get('state');
       }
 
       if (key === 'PUT /v1/me/player/pause') fake.player.is_playing = false;
