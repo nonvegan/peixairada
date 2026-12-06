@@ -24,6 +24,7 @@ import { startFakeSpotify } from '../scripts/fakes/fakespotify.mjs';
 
 const { cleanSetup } = await import('../server.mjs');
 const { noPlayerWords, playerRank } = await import('../server/youtube.mjs');
+const { deviceOf, trackOf } = await import('../server/music.mjs');
 const ID = '0123456789abcdef0123456789abcdef';
 
 test('cleanSetup: a source built, a client ID of 32 hex digits or none yet; null is none', () => {
@@ -106,6 +107,47 @@ test('cleanSetup: a source built, a client ID of 32 hex digits or none yet; null
   assert.match(cleanSetup({ music: { source: 'winamp' } }, true).error, /not a source — spotify/);
   assert.match(cleanSetup({ music: { source: 'spotify', clientId: 'abc' } }, true).error, /not a Spotify client ID/);
   assert.equal(cleanSetup({ music: 'spotify' }).setup.music, undefined, 'not strict: a bad one is dropped, not kept');
+});
+
+test("Spotify's answer is shaped before the page draws it (2026-12-06): texts strings and cut, numbers whole", () => {
+  const odd = {
+    id: { $: 1 },
+    uri: 'spotify:track:x',
+    name: 'A'.repeat(1000),
+    duration_ms: '1" onfocus="alert(1)',
+    artists: [{ name: '<b>One</b>' }, { name: 7 }, null],
+    album: { name: ['x'], images: [{ url: 'https://i.example/a.jpg', width: 300 }, { url: 5, width: 640 }, null] },
+  };
+
+  const track = trackOf(odd);
+
+  assert.equal(track.id, 'x', 'an id not a string: the one in its uri');
+  assert.equal(track.title.length, 300);
+  assert.equal(track.durationMs, 0, 'a duration no number: none');
+  assert.equal(track.artist, '<b>One</b>', 'text left as text: the page escapes it');
+  assert.equal(track.album, '');
+  assert.equal(track.artUrl, 'https://i.example/a.jpg', 'a cover whose url is no string is none');
+  assert.equal(trackOf({ ...odd, duration_ms: 1e12 }).durationMs, 24 * 3600_000, 'clamped to a day');
+  assert.equal(trackOf({ ...odd, duration_ms: 201_000.4 }).durationMs, 201_000);
+  assert.equal(trackOf({ ...odd, album: { images: 'nope' } }).artUrl, null);
+
+  for (const bare of [
+    { uri: { toString: 1 }, name: { toString: 1 } },
+    { artists: 'x', album: { images: [{}] } },
+  ]) {
+    assert.deepEqual([trackOf(bare).title, trackOf(bare).artist, trackOf(bare).artUrl], ['', '', null], 'of no shape');
+  }
+
+  const device = deviceOf({ id: 12, name: { toString: 1 }, type: 'Computer', volume_percent: '50%' });
+
+  assert.deepEqual(
+    [device.id, device.name, device.kind, device.volume],
+    [null, '', 'Computer', 0],
+    'a device likewise; a volume no number is 0',
+  );
+
+  assert.equal(deviceOf({ id: 'a', volume_percent: null }).volume, null, 'no volume said stays none');
+  assert.equal(deviceOf({ id: 'a', volume_percent: 140 }).volume, 100);
 });
 
 /** The board's event stream: each `music` event's data, in order. */
