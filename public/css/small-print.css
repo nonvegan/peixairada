@@ -44,6 +44,7 @@ dialog p.help,
 #rpop,
 #room .rmwho,
 #room .rmopt b,
+#musicp :is(.mpos, .mdur, .qd),
 #stitle > .cn,
 #stitle .ask,
 #sbar .uw .l3 .upn,
@@ -74,7 +75,8 @@ dialog p.help,
 .pop,
 #room :is(.rmlog, .rmpeople, .rmemog),
 #tmaker .tmbody,
-#tpaint .tppop {
+#tpaint .tppop,
+#musicp {
   overscroll-behavior: contain;
 }
 .card .top .tprs,

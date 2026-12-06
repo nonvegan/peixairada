@@ -58,7 +58,9 @@
     #stitle > .out,
     .pop .sfam,
     #tmaker :is(.tmtab, .tmseg button, .tmr, .tmp, .slink),
-    #tpaint .tptabs button
+    #tpaint .tptabs button,
+    #musicp :is(.mpbtn, .mdv),
+    #mstrip .msopen
   ) {
     border: 1px solid color-mix(in srgb, var(--ink) 50%, transparent) !important;
   }

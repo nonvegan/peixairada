@@ -18,6 +18,7 @@ import { chatReset } from './chat.mjs';
 import { folderCache, isDir } from './folders.mjs';
 import { jiraReset } from './jira.mjs';
 import { cleanLunch, lunchSetupChanged } from './lunch.mjs';
+import { cleanMusic, musicSetupChanged } from './music.mjs';
 import { projectDir } from './sessions.mjs';
 import { broadcast } from './sse.mjs';
 import { pinned, projects, saveState, sessions } from './state.mjs';
@@ -167,6 +168,20 @@ export function cleanSetup(config, strict = false, toMake = new Set()) {
       if (cleaned.error) {
         if (strict) return fail(`lunch: ${cleaned.error}`);
       } else out.lunch = cleaned.lunch;
+    }
+  }
+
+  if ('music' in config) {
+    // music (2026-12-06): the source and, for Spotify, your app's client ID — or null, none; the sign-in is kept apart
+    const music = config.music;
+
+    if (music === null) out.music = null;
+    else {
+      const cleaned = cleanMusic(music);
+
+      if (cleaned.error) {
+        if (strict) return fail(`music: ${cleaned.error}`);
+      } else out.music = cleaned.music;
     }
   }
 
@@ -476,6 +491,7 @@ export const boardConfig = () => ({
   jira: setup.jira ?? null,
   chat: setup.chat ?? null,
   lunch: setup.lunch ?? null,
+  music: setup.music ?? null,
   themes: setup.themes ?? { custom: {}, edits: {} },
   file: CONFIG_FILE,
   error: configError,
@@ -522,6 +538,7 @@ export function saveConfig() {
   if ('jira' in setup) out.jira = setup.jira;
   if ('chat' in setup) out.chat = setup.chat;
   if ('lunch' in setup) out.lunch = setup.lunch;
+  if ('music' in setup) out.music = setup.music;
   const read = readConfigFile();
 
   // a file that broke since it was read (a hand edit) is never written over (2026-11-27): its keys would go with it
@@ -612,6 +629,7 @@ export function reloadConfig() {
   const jiraWas = JSON.stringify(setup.jira ?? null);
   const chatWas = setup.chat?.repo ?? null;
   const lunchWas = JSON.stringify(setup.lunch ?? null);
+  const musicWas = JSON.stringify(setup.music ?? null);
   const read = readConfigFile();
 
   if (read.error) {
@@ -631,6 +649,7 @@ export function reloadConfig() {
   if (JSON.stringify(setup.jira ?? null) !== jiraWas) jiraReset(); // a root or a colour is no new site (2026-10-14)
   if ((setup.chat?.repo ?? null) !== chatWas) chatReset();
   if (JSON.stringify(setup.lunch ?? null) !== lunchWas) lunchSetupChanged(lunchWas);
+  if (JSON.stringify(setup.music ?? null) !== musicWas) musicSetupChanged(musicWas);
 }
 
 // ---- Peacock's colours, moved into the setup once (2026-10-15) ------------------------------------------------------

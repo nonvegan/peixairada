@@ -21,6 +21,7 @@ import { booted, server } from './http.mjs';
 import { sweepTickets } from './jira.mjs';
 import { KEY_FILE, keyFile, keyRequired, privateDir, requireKey, setBoardKey } from './key.mjs';
 import { LUNCH_DIR, LUNCH_TICK_MS, lunchTick } from './lunch.mjs';
+import { MUSIC_TICK_MS, musicHeard, musicTick } from './music.mjs';
 import { initPrStore, sweepPrs } from './prs/status.mjs';
 import { loadRegistry, scanProjects } from './registry.mjs';
 import { pollRepos, REPOS_POLL_MS } from './repos.mjs';
@@ -37,9 +38,12 @@ import {
 } from './setup.mjs';
 import { armSnoozes, wakeAll } from './snooze.mjs';
 import { schedulePush } from './sse.mjs';
+import { statusOf } from './sessions.mjs';
 import {
   awakeOn,
+  isDone,
   loadState,
+  mutedChats,
   peacockMoved,
   pruneChatMarks,
   saveState,
@@ -246,6 +250,19 @@ export async function main() {
   setInterval(pollRepos, REPOS_POLL_MS);
   setInterval(reloadConfig, CONFIG_POLL_MS);
   setInterval(lunchTick, LUNCH_TICK_MS);
+
+  // music (2026-12-06): what plays, looked at only while a page listens; a chat asking you, as Settings › Music says
+  // (one muted calls you on nothing, so not on this either)
+  setInterval(() => {
+    musicHeard(() =>
+      [...sessions.values()].some(
+        session => session.alive && !isDone(session) && !mutedChats[session.id] && statusOf(session) === 'needs-input',
+      ),
+    );
+
+    musicTick();
+  }, MUSIC_TICK_MS);
+
   setTimeout(lunchTick, Math.min(5000, LUNCH_TICK_MS)); // lunch's clock (2026-10-18): the morning's looks, the reminder   // a stat against the board's own record of it: a save-by-rename, a file not there yet, one made and gone between two looks
 
   if (VSWEB_FRESH_MS > 0) {

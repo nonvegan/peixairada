@@ -1,0 +1,686 @@
+// Music on the board (2026-12-06): what plays, and a remote for it, from the one source the setup names (setup.music).
+// Spotify first. Its Web API drives whatever device plays — the app on this computer, a speaker, a phone — so the board
+// is a remote, never a speaker: Spotify's player in a page wants DRM the app's WebKit view may not have. The sign-in is
+// OAuth's code flow with PKCE under your own app's client ID (Spotify gives each developer one: Premium, five users,
+// 2026-02), its redirect a loopback listener made for the sign-in and closed after it (`spotifyLogin`), on a port of its
+// own — so the board's port keeps its rules: no route there answers a page not the board's, nor a request without its
+// key. Spotify takes any port on a loopback address registered without one: `http://127.0.0.1/callback`. The refresh
+// token is kept in the state folder, 0600, as the board's key is (`spotify-token`, with the client ID it is for); never
+// in the setup file. Looked at only while a page listens (`musicTick`), slower when nothing plays; a change is a `music`
+// event. Nothing is asked of Spotify until the setup names it and a sign-in is kept.
+import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
+import { readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { hostname } from 'node:os';
+import { dirname, join } from 'node:path';
+import { STATE_FILE } from './env.mjs';
+import { privateDir } from './key.mjs';
+import { setup } from './setup.mjs';
+import { broadcast, sseClients } from './sse.mjs';
+
+export const MUSIC_SOURCES = ['spotify']; // the ones built; Apple Music, this computer's player and YouTube Music to come
+const SPOTIFY_API = process.env.SPOTIFY_API || 'https://api.spotify.com';
+const SPOTIFY_ACCOUNTS = process.env.SPOTIFY_ACCOUNTS || 'https://accounts.spotify.com';
+const SPOTIFY_SCOPES = 'user-read-playback-state user-modify-playback-state user-read-currently-playing';
+const CLIENT_ID_RE = /^[0-9a-f]{32}$/i; // what Spotify's dashboard hands out
+const TOKEN_FILE = join(dirname(STATE_FILE), 'spotify-token');
+const LOGIN_MS = 10 * 60_000; // a sign-in not finished by then is let go, its listener with it
+
+export const MUSIC_POLL_MS = Number(process.env.MUSIC_POLL_MS || 5000); // while it plays; four times that while it does not
+export const MUSIC_TICK_MS = Math.min(1000, MUSIC_POLL_MS);
+const ART_MAX = 2 * 1024 * 1024;
+const ARTS_KEPT = 8;
+const QUEUE_SHOWN = 5; // the player's Up next
+
+// A chat asking you (2026-12-06, Settings › Music): keep playing (the default), pause and play again once no chat asks,
+// lower the volume to a third and back, or pause and leave it paused
+export const ON_ASK = ['keep', 'resume', 'lower', 'stay'];
+
+/** The setup's `music`: `{source, clientId?}` — a source built, and for Spotify your app's client ID (it may come
+ *  after the source: the board then asks for it). `{error}` for what is neither. */
+export function cleanMusic(input) {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) return { error: 'expected {source, clientId?}' };
+  const source = typeof input.source === 'string' ? input.source.trim() : '';
+
+  if (!MUSIC_SOURCES.includes(source)) {
+    return { error: `"${input.source ?? ''}" is not a source — ${MUSIC_SOURCES.join(', ')}` };
+  }
+
+  const clientId = typeof input.clientId === 'string' ? input.clientId.trim() : '';
+
+  if (clientId && !CLIENT_ID_RE.test(clientId)) {
+    return { error: `"${clientId}" is not a Spotify client ID — 32 letters and digits, from developer.spotify.com` };
+  }
+
+  const onAsk = input.onAsk ?? 'keep';
+
+  if (!ON_ASK.includes(onAsk)) return { error: `"${onAsk}" is not what a question does — ${ON_ASK.join(', ')}` };
+  return { music: { source, ...(clientId && { clientId }), ...(onAsk !== 'keep' && { onAsk }) } };
+}
+
+const music = {
+  now: null, // the last look: {state: playing | paused | idle, track, device, shuffle, repeat, progressMs, at}
+  error: null, // {why: signin | premium | device | rate | network | spotify, words}
+  login: null, // a sign-in under way: {state, verifier, redirect, clientId, server, timer}
+  token: null, // {access, refresh, expiresAt}: the access token in hand, for the refresh token kept
+  refreshing: null, // the one refresh in flight
+  looking: false,
+  lookedAt: 0,
+  pauseUntil: 0, // after a 429, or a failure as a whole (doubling, `fails`)
+  fails: 0,
+  saidRest: '',
+  saidStart: null,
+  asked: false, // a chat asked you at the last look (musicHeard)
+  ducked: null, // what a question did, to undo once none asks: {how: pause | lower, back, volume, low}
+  ducking: null, // the one doing or undoing in flight
+};
+
+// ---- the sign-in kept ------------------------------------------------------------------------------------------------
+/** The refresh token kept, if it is for the client ID the setup names now (another app's is not used). */
+function spotifyKept() {
+  const clientId = setup.music?.clientId;
+
+  if (setup.music?.source !== 'spotify' || !clientId) return null;
+
+  try {
+    const kept = JSON.parse(readFileSync(TOKEN_FILE, 'utf8'));
+
+    return kept?.refresh && kept.clientId === clientId ? kept : null;
+  } catch {
+    return null;
+  }
+}
+
+function keepToken(kept) {
+  privateDir(dirname(TOKEN_FILE));
+  const temp = `${TOKEN_FILE}.${process.pid}`;
+
+  writeFileSync(temp, JSON.stringify(kept), { mode: 0o600 });
+  renameSync(temp, TOKEN_FILE);
+}
+
+const failure = (status, why, words) => Object.assign(new Error(words), { status, why });
+
+/** One call to Spotify's accounts service: a form in, its JSON out, a throw with its own words. */
+async function tokenCall(form) {
+  const response = await fetch(new URL('/api/token', SPOTIFY_ACCOUNTS), {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams(form),
+    signal: AbortSignal.timeout(15_000),
+  });
+
+  const answer = await response.json().catch(() => ({}));
+
+  if (!response.ok || !answer.access_token) {
+    throw Object.assign(new Error(answer.error_description || answer.error || `Spotify answered ${response.status}`), {
+      grant: answer.error === 'invalid_grant',
+    });
+  }
+
+  return answer;
+}
+
+/** An access token, refreshed when it is within a minute of its end — one refresh at a time. A refresh token Spotify
+ *  no longer takes (revoked, or the app's users changed) is forgotten: the board asks for a sign-in again. */
+async function spotifyToken() {
+  const kept = spotifyKept();
+
+  if (!kept) throw failure(409, 'signin', 'not signed in to Spotify');
+
+  if (music.token?.refresh === kept.refresh && Date.now() < music.token.expiresAt - 60_000) return music.token.access;
+  if (music.refreshing) return music.refreshing;
+
+  music.refreshing = (async () => {
+    try {
+      const answer = await tokenCall({
+        grant_type: 'refresh_token',
+        refresh_token: kept.refresh,
+        client_id: kept.clientId,
+      });
+
+      const refresh = answer.refresh_token || kept.refresh; // PKCE's refresh tokens turn: the new one is the one kept
+
+      if (refresh !== kept.refresh) keepToken({ ...kept, refresh });
+      music.token = { access: answer.access_token, refresh, expiresAt: Date.now() + answer.expires_in * 1000 };
+      return music.token.access;
+    } catch (error) {
+      if (error.grant) {
+        rmSync(TOKEN_FILE, { force: true });
+        music.token = null;
+        throw failure(409, 'signin', 'Spotify let the sign-in go — sign in again');
+      }
+
+      throw failure(502, 'network', `Spotify's sign-in did not answer: ${error.message}`);
+    } finally {
+      music.refreshing = null;
+    }
+  })();
+
+  return music.refreshing;
+}
+
+/** One call to the Web API, as you: JSON in and out (none for a 204), a throw that says why — `premium` for a player
+ *  command a free account may not give, `device` when nothing is playing anywhere, `rate` with its wait. */
+async function spotifyAsk(method, path, body, again = true) {
+  const access = await spotifyToken();
+  let response;
+
+  try {
+    response = await fetch(new URL(path, SPOTIFY_API), {
+      method,
+      headers: { authorization: `Bearer ${access}`, ...(body && { 'content-type': 'application/json' }) },
+      body: body ? JSON.stringify(body) : undefined,
+      signal: AbortSignal.timeout(15_000),
+    });
+  } catch (error) {
+    throw failure(502, 'network', `Spotify did not answer: ${error.cause?.code || error.message}`);
+  }
+
+  if (response.status === 401 && again) {
+    music.token = null; // an access token Spotify no longer takes before its time: one refresh, one more try
+    return spotifyAsk(method, path, body, false);
+  }
+
+  const text = await response.text();
+  let answer = null;
+
+  try {
+    answer = text ? JSON.parse(text) : null;
+  } catch {}
+
+  if (response.ok) return answer;
+  const said = answer?.error?.message || `Spotify answered ${response.status}`;
+
+  if (response.status === 429) {
+    const wait = Number(response.headers.get('retry-after')) || 30;
+
+    throw Object.assign(failure(503, 'rate', `Spotify asks the board to wait ${wait} s`), { wait });
+  }
+
+  if (answer?.error?.reason === 'PREMIUM_REQUIRED') {
+    throw failure(403, 'premium', 'Spotify lets Premium accounts alone play, pause and skip');
+  }
+
+  if (answer?.error?.reason === 'NO_ACTIVE_DEVICE' || response.status === 404) throw failure(409, 'device', said);
+  throw failure(502, 'spotify', said);
+}
+
+// ---- what plays -------------------------------------------------------------------------------------------------------
+const HOST_NAME = hostname()
+  .replace(/\.(local|lan|home)$/i, '')
+  .toLowerCase();
+
+/** A device as the page draws it; `here` when it is this computer's app, which Spotify names after the computer. */
+const deviceOf = device =>
+  device && {
+    id: device.id,
+    name: device.name,
+    kind: device.type,
+    volume: device.volume_percent ?? null,
+    active: !!device.is_active,
+    here: device.type === 'Computer' && String(device.name).toLowerCase() === HOST_NAME,
+    canVolume: device.supports_volume !== false,
+  };
+
+/** The track or episode playing, its cover the smallest of at least 160 px (a 72 px square at twice the pixels). */
+function trackOf(item) {
+  if (!item) return null;
+  const episode = item.type === 'episode';
+  const images = [...((episode ? item.images || item.show?.images : item.album?.images) || [])];
+
+  images.sort((left, right) => (left.width || 0) - (right.width || 0));
+  const art = images.find(image => (image.width || 0) >= 160) || images.at(-1);
+
+  return {
+    id: item.id || item.uri,
+    title: item.name || '',
+    artist: episode ? item.show?.name || '' : (item.artists || []).map(artist => artist.name).join(', '),
+    album: episode ? item.show?.publisher || '' : item.album?.name || '',
+    durationMs: item.duration_ms || 0,
+    kind: episode ? 'episode' : 'track',
+    artUrl: art?.url || null,
+  };
+}
+
+/** What the page and every event get: never the cover's address (the page's CSP lets in no new host: `/api/music/art`
+ *  hands its bytes), never a token. `state`: off (no source), signin, playing, paused, idle (nothing on any device),
+ *  unknown (not looked at yet). */
+export function musicSummary() {
+  const cfg = setup.music;
+
+  if (!cfg) return { source: null, state: 'off' };
+  const signedIn = !!spotifyKept();
+  const now = signedIn ? music.now : null;
+  const { artUrl, ...track } = now?.track || {};
+
+  return {
+    source: cfg.source,
+    needs: !cfg.clientId ? 'clientId' : signedIn ? null : 'signin',
+    signingIn: !!music.login,
+    state: !signedIn ? 'signin' : now?.state || 'unknown',
+    track: now?.track ? { ...track, art: !!artUrl } : null,
+    device: now?.device || null,
+    shuffle: !!now?.shuffle,
+    repeat: now?.repeat || 'off',
+    progressMs: now?.progressMs ?? 0,
+    at: now?.at || 0,
+    error: music.error,
+    onAsk: cfg.onAsk || 'keep',
+    ducked: music.ducked?.how || null, // paused or lowered for a chat asking you, till none does
+  };
+}
+
+/** A `music` event when the summary moved — not for the progress a page counts on its own: playing, a seek is a start
+ *  more than two seconds from the one said; paused, any change of place. */
+function say() {
+  const summary = musicSummary();
+  const start = summary.state === 'playing' ? summary.at - summary.progressMs : null;
+  const rest = JSON.stringify({ ...summary, at: 0, progressMs: start === null ? summary.progressMs : 0 });
+
+  if (rest === music.saidRest && (start === null || Math.abs(start - (music.saidStart ?? start)) < 2000)) return;
+  music.saidRest = rest;
+  music.saidStart = start;
+  broadcast('music', summary);
+}
+
+function failed(error) {
+  const why = error.why || 'spotify';
+
+  if (why === 'rate') music.pauseUntil = Date.now() + error.wait * 1000;
+  else if (why === 'network' || why === 'spotify') {
+    music.fails++;
+    music.pauseUntil = Date.now() + Math.min(5 * 60_000, MUSIC_POLL_MS * 2 ** music.fails);
+  }
+
+  if (why === 'signin') music.now = null;
+  music.error = { why, words: error.message };
+}
+
+/** Look at what plays now. A failure keeps the last look (said stale by its `error`). */
+export async function musicLook() {
+  if (music.looking || !spotifyKept() || Date.now() < music.pauseUntil) return;
+  music.looking = true;
+
+  try {
+    const player = await spotifyAsk('GET', '/v1/me/player?additional_types=episode');
+
+    music.now = player
+      ? {
+          state: player.is_playing ? 'playing' : 'paused',
+          track: trackOf(player.item),
+          device: deviceOf(player.device),
+          shuffle: !!player.shuffle_state,
+          repeat: player.repeat_state || 'off',
+          progressMs: player.progress_ms ?? 0,
+          at: Date.now(),
+        }
+      : { state: 'idle', track: null, device: null, at: Date.now() };
+
+    music.error = null;
+    music.fails = 0;
+  } catch (error) {
+    failed(error);
+  } finally {
+    music.looking = false;
+    music.lookedAt = Date.now();
+    say();
+  }
+}
+
+/** The poll: only while a page listens and a sign-in is kept — every MUSIC_POLL_MS while it plays and when a track
+ *  should have ended, four times slower when nothing plays. */
+export function musicTick() {
+  if (!sseClients.size || !setup.music || music.looking) return;
+  const now = Date.now();
+  const playing = music.now?.state === 'playing';
+  const every = playing ? MUSIC_POLL_MS : MUSIC_POLL_MS * 4;
+  const ends = playing && music.now.track ? music.now.at + music.now.track.durationMs - music.now.progressMs : Infinity;
+
+  if (now - music.lookedAt >= every || now > ends + 500) musicLook();
+}
+
+const lookSoon = () => {
+  for (const ms of [400, 1500]) setTimeout(musicLook, ms).unref(); // Spotify's own state follows a command late
+};
+
+// ---- the remote -------------------------------------------------------------------------------------------------------
+const ACTS = {
+  play: () => spotifyAsk('PUT', '/v1/me/player/play'),
+  pause: () => spotifyAsk('PUT', '/v1/me/player/pause'),
+  next: () => spotifyAsk('POST', '/v1/me/player/next'),
+  prev: () => spotifyAsk('POST', '/v1/me/player/previous'),
+  seek: ({ ms }) => spotifyAsk('PUT', `/v1/me/player/seek?position_ms=${ms}`),
+  volume: ({ pct }) => spotifyAsk('PUT', `/v1/me/player/volume?volume_percent=${pct}`),
+  device: ({ id }) => spotifyAsk('PUT', '/v1/me/player', { device_ids: [id], play: music.now?.state === 'playing' }),
+};
+
+export const MUSIC_ACTS = [...Object.keys(ACTS), 'toggle'];
+
+/** `{do, ms?, pct?, id?}`: one command to the source; the summary after it, as it is expected to be (a look follows). A
+ *  play with no device active wakes one — this computer's app, else the first Spotify lists. */
+export async function musicAct(body) {
+  if (!setup.music) throw failure(409, 'off', 'no music source in the setup');
+  let what = body.do;
+
+  if (what === 'toggle') what = music.now?.state === 'playing' ? 'pause' : 'play';
+  if (!ACTS[what]) throw failure(400, 'bad', `expected {do: ${MUSIC_ACTS.join(' | ')}}`);
+  const args = {};
+
+  if (what === 'seek') {
+    if (!Number.isInteger(body.ms) || body.ms < 0 || body.ms > 24 * 3600_000) {
+      throw failure(400, 'bad', 'expected {ms}');
+    }
+
+    args.ms = body.ms;
+  } else if (what === 'volume') {
+    if (!Number.isInteger(body.pct) || body.pct < 0 || body.pct > 100) {
+      throw failure(400, 'bad', 'expected {pct: 0–100}');
+    }
+
+    args.pct = body.pct;
+  } else if (what === 'device') {
+    if (typeof body.id !== 'string' || !/^[\w-]{1,100}$/.test(body.id)) throw failure(400, 'bad', 'expected {id}');
+    args.id = body.id;
+  }
+
+  try {
+    await ACTS[what](args);
+  } catch (error) {
+    if (error.why !== 'device' || what !== 'play') {
+      if (error.why !== 'bad') failed(error);
+      say();
+      throw error;
+    }
+
+    const devices = ((await spotifyAsk('GET', '/v1/me/player/devices'))?.devices || []).map(deviceOf);
+    const pick = devices.find(device => device.here) || devices[0];
+
+    if (!pick) throw failure(409, 'device', 'no Spotify app is open — start one, here or on another device');
+    await spotifyAsk('PUT', '/v1/me/player', { device_ids: [pick.id], play: true });
+  }
+
+  const now = music.now;
+
+  if (now && (what === 'play' || what === 'pause')) {
+    const progressMs = now.state === 'playing' ? now.progressMs + Date.now() - now.at : now.progressMs;
+
+    music.now = { ...now, state: what === 'play' ? 'playing' : 'paused', progressMs, at: Date.now() };
+  } else if (now && what === 'seek') music.now = { ...now, progressMs: args.ms, at: Date.now() };
+  else if (now?.device && what === 'volume') music.now = { ...now, device: { ...now.device, volume: args.pct } };
+
+  music.error = null;
+  say();
+  lookSoon();
+  return musicSummary();
+}
+
+/** What plays after this, Spotify's queue's first few (it pads the queue with the context's next, repeated). */
+export async function musicQueue() {
+  const answer = await spotifyAsk('GET', '/v1/me/player/queue');
+
+  return (answer?.queue || []).slice(0, QUEUE_SHOWN).map(item => {
+    const { artUrl, ...track } = trackOf(item);
+
+    return track;
+  });
+}
+
+/** The devices Spotify can play on, for the player's “Play on”. */
+export async function musicDevices() {
+  return ((await spotifyAsk('GET', '/v1/me/player/devices'))?.devices || []).map(deviceOf);
+}
+
+const arts = new Map(); // track id -> {type, bytes}: the covers fetched last
+
+/** The cover of what plays now, fetched by the server (the page's CSP lets no new host in) — only the address Spotify
+ *  gave for it, https (http on loopback, a test's), an image, at most ART_MAX. Null: none. */
+export async function musicArt(id) {
+  const track = music.now?.track;
+
+  if (!track?.artUrl || (id && id !== track.id)) return null; // another's: the page asks again for the one it shows
+  if (arts.has(track.id)) return arts.get(track.id);
+  const url = new URL(track.artUrl);
+
+  if (url.protocol !== 'https:' && !(url.protocol === 'http:' && url.hostname === '127.0.0.1')) return null;
+  const response = await fetch(url, { signal: AbortSignal.timeout(15_000) });
+  const type = response.headers.get('content-type') || '';
+  const bytes = Buffer.from(await response.arrayBuffer());
+
+  if (!response.ok || !/^image\/(jpeg|png|webp|gif)$/.test(type) || bytes.length > ART_MAX) return null;
+  arts.set(track.id, { type, bytes });
+  if (arts.size > ARTS_KEPT) arts.delete(arts.keys().next().value);
+  return arts.get(track.id);
+}
+
+// ---- signing in -------------------------------------------------------------------------------------------------------
+const base64url = bytes => bytes.toString('base64url');
+
+const same = (left, right) => {
+  const one = Buffer.from(String(left || ''));
+  const two = Buffer.from(String(right || ''));
+
+  return one.length === two.length && timingSafeEqual(one, two);
+};
+
+function endLogin() {
+  const login = music.login;
+
+  if (!login) return;
+  music.login = null;
+  clearTimeout(login.timer);
+  login.server.close();
+  setTimeout(() => login.server.closeAllConnections(), 2000).unref(); // the tab's own answer first
+}
+
+/** The page the browser lands on after Spotify's: plain words, nothing of the request's said back. */
+function landing(res, code, words) {
+  res.writeHead(code, {
+    'content-type': 'text/html; charset=utf-8',
+    'cache-control': 'no-store',
+    'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'",
+    connection: 'close', // the listener goes after it: no kept-alive socket to land on again
+  });
+
+  res.end(
+    `<!doctype html><meta charset="utf-8"><title>peixAIrada</title><body style="font:15px/1.5 -apple-system,system-ui,sans-serif;padding:48px;color:#21211e;background:#f1f0ec">${words}</body>`,
+  );
+}
+
+async function callback(req, res) {
+  const login = music.login;
+  const url = new URL(req.url, 'http://127.0.0.1');
+
+  if (
+    !login ||
+    req.method !== 'GET' ||
+    url.pathname !== '/callback' ||
+    !same(url.searchParams.get('state'), login.state)
+  ) {
+    return landing(res, 400, 'This is no sign-in the board is waiting for.');
+  }
+
+  endLogin(); // once: a second landing with the same state is no sign-in either
+  const code = url.searchParams.get('code');
+
+  if (!code) {
+    music.error = {
+      why: 'signin',
+      words:
+        url.searchParams.get('error') === 'access_denied'
+          ? 'you said no on Spotify’s page'
+          : 'Spotify did not sign you in',
+    };
+
+    say();
+    return landing(res, 200, 'Not signed in. You can close this tab.');
+  }
+
+  try {
+    const answer = await tokenCall({
+      grant_type: 'authorization_code',
+      code,
+      redirect_uri: login.redirect,
+      client_id: login.clientId,
+      code_verifier: login.verifier,
+    });
+
+    keepToken({ refresh: answer.refresh_token, clientId: login.clientId, scope: answer.scope || '' });
+
+    music.token = {
+      access: answer.access_token,
+      refresh: answer.refresh_token,
+      expiresAt: Date.now() + answer.expires_in * 1000,
+    };
+
+    music.error = null;
+    music.pauseUntil = 0;
+    landing(res, 200, 'Signed in to Spotify. You can close this tab and go back to the board.');
+  } catch (error) {
+    music.error = { why: 'signin', words: `Spotify refused the sign-in: ${error.message}` };
+    landing(res, 502, 'Spotify refused the sign-in — the board says why.');
+  }
+
+  say();
+  musicLook();
+}
+
+/** A sign-in begun: the listener its redirect lands on, and the address of Spotify's page for the browser. A second
+ *  begun lets the first go. SPOTIFY_REDIRECT_PORT pins the port, for an app registered with one. */
+export async function spotifyLogin() {
+  const cfg = setup.music;
+
+  if (cfg?.source !== 'spotify') throw failure(409, 'off', 'Spotify is not the source in the setup');
+  if (!cfg.clientId) throw failure(409, 'clientId', 'paste your Spotify app’s client ID first');
+  endLogin();
+  const verifier = base64url(randomBytes(48));
+  const state = base64url(randomBytes(24));
+
+  const server = createServer((req, res) =>
+    callback(req, res).catch(() => res.headersSent || landing(res, 500, 'The board failed here.')),
+  );
+
+  server.on('clientError', (error, socket) => socket.destroy());
+
+  await new Promise((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(Number(process.env.SPOTIFY_REDIRECT_PORT || 0), '127.0.0.1', resolve);
+  });
+
+  server.on('error', error => console.error('[peixairada] the Spotify sign-in listener:', error.message));
+  const redirect = `http://127.0.0.1:${server.address().port}/callback`;
+
+  music.login = {
+    state,
+    verifier,
+    redirect,
+    clientId: cfg.clientId,
+    server,
+    timer: setTimeout(endLogin, LOGIN_MS).unref(),
+  };
+
+  say();
+  const url = new URL('/authorize', SPOTIFY_ACCOUNTS);
+
+  url.search = new URLSearchParams({
+    client_id: cfg.clientId,
+    response_type: 'code',
+    redirect_uri: redirect,
+    code_challenge_method: 'S256',
+    code_challenge: base64url(createHash('sha256').update(verifier).digest()),
+    state,
+    scope: SPOTIFY_SCOPES,
+  }).toString();
+
+  return { url: url.href };
+}
+
+/** Signed out: the token kept goes, and what was looked at with it. */
+export function musicLogout() {
+  rmSync(TOKEN_FILE, { force: true });
+  endLogin();
+  Object.assign(music, { token: null, now: null, error: null, pauseUntil: 0, fails: 0, ducked: null });
+  say();
+}
+
+// ---- a chat asking you -------------------------------------------------------------------------------------------------
+/** Each tick, whether any chat asks you (`anyAsking()`, a muted one not): on the first that asks, what Settings › Music
+ *  says — keep playing, pause, lower to a third —; once none does, undone, but only what is still as it was left (a
+ *  track you played again, a volume you moved, are yours). Asked only when the setting does something, or is undoing. */
+export function musicHeard(anyAsking) {
+  const how = setup.music?.onAsk || 'keep';
+
+  if (music.ducking || !setup.music || (how === 'keep' && !music.ducked && !music.asked)) return;
+  const asking = !!anyAsking();
+
+  if (asking === music.asked) return;
+  music.asked = asking;
+  if (!spotifyKept()) return;
+
+  music.ducking = (asking ? duck(how) : unduck())
+    .catch(error => {
+      if (error.why !== 'bad') failed(error);
+    })
+    .finally(() => {
+      music.ducking = null;
+      say();
+    });
+}
+
+async function duck(how) {
+  if (how === 'keep' || music.ducked) return;
+  await musicLook(); // what plays now, not at the last look: a page may not be listening
+  const now = music.now;
+
+  if (now?.state !== 'playing') return;
+
+  if (how === 'lower') {
+    if (!now.device?.canVolume || now.device.volume == null) return;
+    const low = Math.round(now.device.volume / 3);
+
+    await ACTS.volume({ pct: low });
+    music.ducked = { how: 'lower', volume: now.device.volume, low };
+    music.now = { ...now, device: { ...now.device, volume: low } };
+    return;
+  }
+
+  await ACTS.pause();
+  music.ducked = { how: 'pause', back: how === 'resume' };
+  music.now = { ...now, state: 'paused', progressMs: now.progressMs + Date.now() - now.at, at: Date.now() };
+}
+
+async function unduck() {
+  const ducked = music.ducked;
+
+  if (!ducked) return;
+  music.ducked = null;
+  if (ducked.how === 'pause' && !ducked.back) return; // paused it stays, as asked
+  await musicLook();
+  const now = music.now;
+
+  if (ducked.how === 'pause' && now?.state === 'paused') {
+    await ACTS.play();
+    music.now = { ...now, state: 'playing', at: Date.now() };
+  } else if (ducked.how === 'lower' && now?.device?.volume === ducked.low) {
+    await ACTS.volume({ pct: ducked.volume });
+    music.now = { ...now, device: { ...now.device, volume: ducked.volume } };
+  }
+
+  lookSoon();
+}
+
+/** The setup's music changed (`was` its JSON before): a source or an app of another, and what was looked at was the old
+ *  one's; only what a question does, and only the summary says it. */
+export function musicSetupChanged(was = 'null') {
+  let before = null;
+
+  try {
+    before = JSON.parse(was);
+  } catch {}
+
+  if (before && before.source === setup.music?.source && before.clientId === setup.music?.clientId) return say();
+  endLogin();
+  Object.assign(music, { token: null, now: null, error: null, pauseUntil: 0, fails: 0, ducked: null });
+  say();
+  musicLook();
+}

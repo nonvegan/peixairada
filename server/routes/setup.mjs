@@ -9,6 +9,7 @@ import { folderCache, suggestRoots } from '../folders.mjs';
 import { json, jsonBody, NEXT } from '../http.mjs';
 import { jiraInfo, jiraReset, saveJiraToken } from '../jira.mjs';
 import { lunchRoute, lunchSetupChanged } from '../lunch.mjs';
+import { musicSetupChanged } from '../music.mjs';
 import {
   boardConfig,
   cleanSetup,
@@ -95,12 +96,14 @@ export async function setupRoutes(req, res, url, path) {
     const jiraWas = JSON.stringify(setup.jira ?? null);
     const chatWas = setup.chat?.repo ?? null;
     const lunchWas = JSON.stringify(setup.lunch ?? null);
+    const musicWas = JSON.stringify(setup.music ?? null);
 
     setSetup({ ...setup, ...result.setup });
     folderCache.clear();
     if (JSON.stringify(setup.jira ?? null) !== jiraWas) jiraReset();
     if ((setup.chat?.repo ?? null) !== chatWas) chatReset();
     if (JSON.stringify(setup.lunch ?? null) !== lunchWas) lunchSetupChanged(lunchWas);
+    if (JSON.stringify(setup.music ?? null) !== musicWas) musicSetupChanged(musicWas);
     const failed = saveConfig();
 
     broadcast('config', boardConfig());

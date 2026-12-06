@@ -65,6 +65,7 @@
 <!--#include file="css/small-print.css" -->
 <!--#include file="css/a11y.css" -->
 <!--#include file="css/lunch.css" -->
+<!--#include file="css/music.css" -->
 <!--#include file="css/ze.css" -->
 <!--#include file="css/lunch-setup.css" -->
 <!--#include file="css/highlight.css" -->
@@ -77,6 +78,7 @@
     <div id="stitle" hidden></div>
     <div id="tline" aria-label="The list's days — point to read them, drag to scroll, click one to go there"><div class="tl-catch"></div><div class="tl-thumb"></div><div class="tl-labs"></div></div>
     <div id="slist"></div>
+    <div id="mstrip" hidden></div>
     <div class="tl-glass"></div>
     <div class="sedge up" id="sup"><button data-dir="-1"></button></div>
     <div class="sedge down" id="sdown"><button data-dir="1"></button></div>
@@ -117,6 +119,7 @@
 </main>
 <span class="vh" role="status" id="agSay"></span><span class="vh" role="status" id="prioSay"></span>
 <footer id="sbar"><div id="sbFind"><button class="fsearch" id="sbList" aria-controls="sessions" aria-pressed="true" title="Hide the chat list (⌥⌘B)"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="1.75" y="2.75" width="12.5" height="10.5" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M6.25 3.5v9" stroke="currentColor" stroke-width="1.5"/><rect class="lpane" x="2.5" y="3.5" width="3" height="9"/></svg></button><button class="fsearch" id="sbSpace" aria-controls="space" aria-pressed="false" title="Space — every chat as a node of its agents (⌥⌘X)"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="2.4" stroke="currentColor" stroke-width="1.5"/><ellipse cx="8" cy="8" rx="6.5" ry="3" transform="rotate(-28 8 8)" stroke="currentColor" stroke-width="1.5"/></svg>Space</button><span id="filters"><button class="fsearch" id="qBtn" title="Search this project’s chats by title, branch or prompt — any letters in order, the best match first (⌥⌘F)"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.5 1.5a5 5 0 1 0 3.03 8.97l3.5 3.5 1.06-1.06-3.5-3.5A5 5 0 0 0 6.5 1.5Zm0 1.5a3.5 3.5 0 1 1 0 7 3.5 3.5 0 0 1 0-7Z"/></svg></button><input type="text" id="q" class="fq" placeholder="this project’s chats, done too — title, branch, prompt…" autocomplete="off" spellcheck="false" hidden><button class="fsearch" id="fBtn" aria-haspopup="menu" aria-pressed="false" title="Show only some chats — a PR at your move, or a new reply"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.75 2.5h12.5a.5.5 0 0 1 .38.82L10 8.9v4.35a.5.5 0 0 1-.28.45l-2.5 1.2A.5.5 0 0 1 6.5 14.45V8.9L1.37 3.32a.5.5 0 0 1 .38-.82Z"/></svg><span class="fl"></span></button></span></div><div id="sbLeft"></div><div id="sbPeople"><div id="people" hidden></div></div><div id="sbSwim" role="button" aria-label="Every agent at work (⌥⌘A)"></div><div id="sbRight"></div><div id="sbPanel"></div></footer>
+<div id="musicp" role="dialog" aria-label="Music" hidden></div>
 <dialog id="settings" class="pop" aria-labelledby="spTitle" tabindex="-1">
   <aside class="snav">
     <label class="sfind"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.5 1.5a5 5 0 1 0 3.03 8.97l3.5 3.5 1.06-1.06-3.5-3.5A5 5 0 0 0 6.5 1.5Zm0 1.5a3.5 3.5 0 1 1 0 7 3.5 3.5 0 0 1 0-7Z"/></svg><input type="search" id="sq" placeholder="Search" aria-label="Search the settings" aria-controls="sbody" autocomplete="off" spellcheck="false"></label>
@@ -130,6 +133,7 @@
       <button role="tab" data-tab="jira" aria-selected="false" aria-controls="spJira" id="stJira" tabindex="-1" style="--sic: var(--watch)"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path fill-rule="evenodd" d="M1.5 3.5h13v3a1.5 1.5 0 0 0 0 3v3h-13v-3a1.5 1.5 0 0 0 0-3Zm1.5 1.5v.9a3 3 0 0 1 0 4.2V11h10v-.9a3 3 0 0 1 0-4.2V5Zm6 0h1.2v6H9Z"/></svg><span>Jira</span><b class="sn"></b></button>
       <button role="tab" data-tab="chat" aria-selected="false" aria-controls="spChat" id="stChat" tabindex="-1" style="--sic: var(--accent)"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 3.6A1.6 1.6 0 0 1 4.1 2h7.8a1.6 1.6 0 0 1 1.6 1.6v5.8A1.6 1.6 0 0 1 11.9 11H7.2l-3.2 3v-3a1.6 1.6 0 0 1-1.5-1.6Z"/></svg><span>Chat</span><b class="sn"></b></button>
       <button role="tab" data-tab="lunch" aria-selected="false" aria-controls="spLunch" id="stLunch" tabindex="-1" style="--sic: var(--working)"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.6 1.5v4.2c0 .9.6 1.6 1.4 1.8v7h1.4v-7c.8-.2 1.4-.9 1.4-1.8V1.5H6.7v3.8h-.6V1.5H5.3v3.8h-.6V1.5Zm7.9 0C10 2.1 9.2 3.8 9.2 6v3h1.6v5.5h1.4v-13Z"/></svg><span>Lunch</span><b class="sn"></b></button>
+      <button role="tab" data-tab="music" aria-selected="false" aria-controls="spMusic" id="stMusic" tabindex="-1" style="--sic: var(--accent)"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M5.25 3.6 13.75 1.8v8.4h-1.5V4.95L6.75 6.2v5.7h-1.5Z"/><ellipse cx="4.3" cy="11.9" rx="2.05" ry="1.6"/><ellipse cx="11.3" cy="10.3" rx="2.05" ry="1.6"/></svg><span>Music</span><b class="sn"></b></button>
       <button role="tab" data-tab="usage" aria-selected="false" aria-controls="spUsage" id="stUsage" tabindex="-1" style="--sic: var(--spend)"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 13.5h12V15H2Zm1-4h2.4V12H3Zm3.8-3h2.4V12H6.8Zm3.8-4H13V12h-2.4Z"/></svg><span>Usage</span><b class="sn"></b></button>
       <button role="tab" data-tab="system" aria-selected="false" aria-controls="spSystem" id="stSystem" tabindex="-1" style="--sic: var(--idle)"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path fill-rule="evenodd" d="M8 .8 14 3v4.6c0 3.5-2.5 6.1-6 7.6-3.5-1.5-6-4.1-6-7.6V3Zm2.7 4.6L7.2 9 5.4 7.2 4.3 8.3l2.9 2.9 4.6-4.7Z"/></svg><span>Updates &amp; access</span><b class="sn"></b></button>
     </nav>
@@ -240,6 +244,21 @@
       <div class="spane" data-tab="lunch" hidden role="tabpanel" id="spLunch" aria-labelledby="stLunch">
         <h5 class="sph">Lunch</h5>
         <div id="lunchSet" class="setup"></div>
+      </div>
+      <div class="spane" data-tab="music" hidden role="tabpanel" id="spMusic" aria-labelledby="stMusic">
+        <h5 class="sph">Music</h5>
+        <section class="sgrp"><h6 class="sgh" id="sgMusicSrc">Source</h6><div class="slist" role="group" aria-labelledby="sgMusicSrc">
+          <div class="srow set" id="musicSrcRow" data-kw="music spotify apple youtube player song play source remote"><label class="sl" for="musicSrc"><b>Play from</b><small>The board is its remote: the music plays in the source’s own app, here or on another device</small></label><span class="ssel"><select id="musicSrc"><option value="">None</option><option value="spotify">Spotify</option><option value="apple" disabled>Apple Music — to come</option><option value="youtube" disabled>YouTube Music — to come</option></select></span></div>
+          <div class="srow set sub" id="musicIdRow" data-kw="spotify client id app developer dashboard"><label class="sl" for="musicId"><b>Your Spotify app’s client ID</b><small data-d="From your app’s page on Spotify’s dashboard — below, how to make one" data-off="Pick a source above"></small></label><input type="text" id="musicId" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="32 letters and digits"></div>
+          <div class="srow set sub stat" id="musicSignRow" data-kw="spotify sign in out account login logout premium"><span class="sl"><b id="musicSignWord">Not signed in</b><small id="musicSignSay" data-d="" data-off="Your app’s client ID first"></small></span><button type="button" class="btn" id="musicSign">Sign in…</button></div>
+        </div><p class="sgf" id="musicHow">Spotify asks each of us for an app of our own: on <a href="https://developer.spotify.com/dashboard" id="musicDash">its dashboard</a>, <i>Create app</i> — any name, <i>Web API</i> ticked, and the redirect URI <code>http://127.0.0.1/callback</code>, as written, no port. Its client ID goes above. Playing, pausing and skipping want Premium; the sign-in is kept on this computer, never in the setup file.</p></section>
+        <section class="sgrp"><h6 class="sgh" id="sgMusicBoard">On the board</h6><div class="slist" role="group" aria-labelledby="sgMusicBoard">
+          <div class="srow set" id="musicPlaceRow" data-kw="music where place status bar left right list strip hidden called"><label class="sl" for="musicPlace"><b>The player lives</b><small>Where what plays shows; a click on it opens the player</small></label><span class="ssel"><select id="musicPlace"><option value="right">In the status bar, right</option><option value="left">In the status bar, left</option><option value="list">Under the chat list</option><option value="called">Only when called — ⌥⌘Q</option></select></span></div>
+          <div class="srow set sub" id="musicSegRow" data-kw="music look segment bars equalizer cover note title artist"><label class="sl" for="musicSeg"><b>It shows</b><small data-d="The title on hover, whichever" data-off="Nothing shows till ⌥⌘Q or the launcher calls it"></small></label><span class="ssel"><select id="musicSeg"><option value="bars">Bars, title · artist</option><option value="cover">The cover and the title</option><option value="note">A note alone</option></select></span></div>
+        </div></section>
+        <section class="sgrp"><h6 class="sgh" id="sgMusicAsk">A chat asking you</h6><div class="slist" role="group" aria-labelledby="sgMusicAsk">
+          <div class="srow set" id="musicAskRow" data-kw="music question asking pause lower volume quiet answer"><label class="sl" for="musicAsk"><b>When a chat asks you</b><small data-d="Done by the board, whichever window is in front; undone once no chat asks — but not what you changed meanwhile" data-off="Once a source is set"></small></label><span class="ssel"><select id="musicAsk"><option value="keep">Keep playing</option><option value="resume">Pause, and play again once answered</option><option value="lower">Lower it to a third till answered</option><option value="stay">Pause, and leave it paused</option></select></span></div>
+        </div><p class="sgf">A muted chat asking leaves the music be.</p></section>
       </div>
       <div class="spane" data-tab="usage" hidden role="tabpanel" id="spUsage" aria-labelledby="stUsage">
         <h5 class="sph">Usage</h5>
@@ -488,6 +507,7 @@
 <!--#include file="js/room.js" -->
 <!--#include file="js/alerts.js" -->
 <!--#include file="js/lunch.js" -->
+<!--#include file="js/music.js" -->
 <!--#include file="js/ze/game.js" -->
 <!--#include file="js/ze/round.js" -->
 <!--#include file="js/ze/draw.js" -->

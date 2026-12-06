@@ -51,7 +51,7 @@ main {
   max-width: 60vw;
   flex: none;
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto; /* the project in view, the list, music's strip (2026-12-06) */
   min-height: 0;
   container-type: inline-size;
 }

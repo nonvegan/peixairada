@@ -11,6 +11,7 @@ import { eventRoutes } from './routes/events.mjs';
 import { changeRoutes } from './routes/git.mjs';
 import { keyRoutes } from './routes/key.mjs';
 import { machineRoutes, usageRoute } from './routes/machine.mjs';
+import { musicRoutes } from './routes/music.mjs';
 import { pageRoute, vendorRoute } from './routes/page.mjs';
 import { setupRoutes } from './routes/setup.mjs';
 import { shellRoute, startRoutes, terminalRoutes } from './routes/terminals.mjs';
@@ -55,6 +56,7 @@ const ROUTES = [
   setupRoutes,
   terminalRoutes,
   editorRoutes,
+  musicRoutes,
   eventRoutes,
 ];
 

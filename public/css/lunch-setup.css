@@ -65,6 +65,13 @@
   box-shadow: 0 0 0 1px var(--line);
 }
 @media (prefers-reduced-motion: reduce) {
+  .meq i {
+    animation: none;
+    transform: scaleY(0.6);
+  } /* music's bars: level, not dancing — the title says it plays */
+  #musicp {
+    translate: none;
+  }
   #room :is(.rmpic.wait, .rmtp.up) {
     animation: none;
     opacity: 0.6;

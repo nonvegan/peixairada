@@ -1,0 +1,423 @@
+/* ---- music (2026-12-06): the bar's segment in its three looks, the strip at the list's foot, the player's card ---- */
+#sbar .seg.mus {
+  gap: 7px;
+  max-width: 300px;
+}
+#sbar .seg.mus.quiet:not(:hover, .on) {
+  color: color-mix(in srgb, var(--muted) 72%, transparent);
+}
+.mnote {
+  width: 13px;
+  height: 13px;
+  flex: none;
+}
+:is(#sbar .seg.mus, #mstrip) .mt {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+:is(#sbar .seg.mus, #mstrip) .mt b {
+  font-weight: 600;
+  color: var(--ink);
+}
+/* A: three bars, a level each, scaled from their foot (a transform, the compositor's); still when paused */
+.meq {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 11px;
+  flex: none;
+}
+.meq i {
+  width: 2.5px;
+  height: 100%;
+  border-radius: 1px;
+  background: var(--accent);
+  transform-origin: 50% 100%;
+  animation: meq 0.9s linear infinite alternate;
+}
+.meq i:nth-child(2) {
+  animation-duration: 0.7s;
+  animation-delay: -0.35s;
+}
+.meq i:nth-child(3) {
+  animation-duration: 1.1s;
+  animation-delay: -0.6s;
+}
+.meq.still i {
+  animation: none;
+  transform: scaleY(0.35);
+  background: var(--muted);
+}
+@keyframes meq {
+  from {
+    transform: scaleY(0.25);
+  }
+  to {
+    transform: scaleY(1);
+  }
+}
+/* B: the cover, a small square */
+.mcov {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  border-radius: var(--r-1);
+  object-fit: cover;
+}
+.mcov.none {
+  display: grid;
+  place-items: center;
+  background: var(--ctl);
+}
+.mcov.none .mnote {
+  width: 10px;
+  height: 10px;
+}
+/* the strip at the list's foot (placed by hand: the list's third row) */
+#mstrip {
+  grid-row: 3;
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  padding: 5px 8px;
+  border-top: 1px solid var(--line);
+  font-size: var(--fs-xs);
+  color: var(--muted);
+}
+#mstrip[hidden] {
+  display: none;
+}
+#mstrip .msopen {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+  height: 26px;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: var(--r-3);
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+#mstrip .msopen:is(:hover, .open) {
+  background: var(--ctl);
+  color: var(--ink);
+}
+#mstrip .msopen.quiet:not(:hover, .open) {
+  color: color-mix(in srgb, var(--muted) 72%, transparent);
+}
+#mstrip .mcov {
+  width: 18px;
+  height: 18px;
+}
+/* the player's card: over the bar, beside what opened it (musicPlaceCard), as the usage panel is */
+#musicp {
+  position: fixed;
+  z-index: 40;
+  width: 340px;
+  box-sizing: border-box;
+  padding: 10px 12px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-4);
+  background: var(--panel);
+  box-shadow: 0 10px 34px rgba(0, 0, 0, 0.25);
+  color: var(--muted);
+  font-size: var(--fs-sm);
+  opacity: 1;
+  translate: 0 0;
+  transition:
+    opacity 0.14s var(--ease-out),
+    translate 0.14s var(--ease-out);
+}
+@starting-style {
+  #musicp {
+    opacity: 0;
+    translate: 0 6px;
+  }
+}
+#musicp[hidden] {
+  display: none;
+}
+#musicp .mhd {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+  font-size: var(--fs-xs);
+}
+#musicp .mhd b {
+  color: var(--ink);
+  font-weight: 600;
+}
+#musicp .mon {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#musicp .mpbtn,
+#mstrip .mpbtn {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--r-3);
+  background: var(--ctl);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+#musicp .mpbtn:hover:not(:disabled),
+#musicp .mpbtn.on,
+#mstrip .mpbtn:hover {
+  background: var(--ctl-hi);
+}
+#musicp .mpbtn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+#musicp .mpbtn .ic,
+#mstrip .mpbtn .ic {
+  width: 14px;
+  height: 14px;
+}
+#musicp .mx {
+  width: 22px;
+  height: 22px;
+  background: none;
+  color: var(--muted);
+  font-size: var(--fs-md);
+}
+#musicp .mnow {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+}
+#musicp .mcover {
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+  overflow: hidden;
+  border-radius: var(--r-3);
+  background: var(--ctl);
+}
+#musicp .mcover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+#musicp .mcover .mnote {
+  width: 26px;
+  height: 26px;
+  opacity: 0.5;
+}
+#musicp .mmeta {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+#musicp .mmeta > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#musicp .mtt {
+  color: var(--ink);
+  font-size: var(--fs-md);
+  font-weight: 600;
+}
+#musicp .mal {
+  font-size: var(--fs-xs);
+}
+/* the ranges: a track and its fill (--p, set with the value), the thumb a dot */
+#musicp input[type='range'] {
+  --p: 0;
+  appearance: none;
+  flex: 1;
+  min-width: 0;
+  height: 14px;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+}
+#musicp input[type='range']::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--accent) calc(var(--p) * 100%), var(--ctl-hi) 0);
+}
+#musicp input[type='range']::-webkit-slider-thumb {
+  appearance: none;
+  width: 12px;
+  height: 12px;
+  margin-top: -4px;
+  border-radius: 50%;
+  background: var(--ink);
+}
+#musicp input[type='range']::-moz-range-track {
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--accent) calc(var(--p) * 100%), var(--ctl-hi) 0);
+}
+#musicp input[type='range']::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--ink);
+}
+#musicp input[type='range']:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+#musicp .mseek {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 0 8px;
+  font-size: var(--fs-xs);
+}
+#musicp .mctl {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+#musicp .mpp {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--ink);
+  color: var(--panel);
+}
+#musicp .mpp:hover {
+  background: color-mix(in srgb, var(--ink) 85%, var(--panel));
+}
+#musicp .mvol {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+  margin-left: 8px;
+}
+#musicp .mvol .ic {
+  width: 14px;
+  height: 14px;
+  flex: none;
+}
+#musicp .mvol.off .ic {
+  opacity: 0.4;
+}
+#musicp .mdevs {
+  display: grid;
+  gap: 2px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+#musicp .mdv {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  width: 100%;
+  padding: 5px 8px;
+  border: 1px solid transparent;
+  border-radius: var(--r-2);
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+#musicp .mdv:hover {
+  background: var(--ctl);
+}
+#musicp .mdv.on {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+#musicp .mdv small {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: var(--fs-xs);
+}
+#musicp .mq {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+#musicp .mq h6 {
+  margin: 0 0 6px;
+  font-size: var(--fs-2xs);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+#musicp .mq ol {
+  display: grid;
+  gap: 3px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+#musicp .mq li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: 't d' 'a d';
+  column-gap: 8px;
+}
+#musicp .mq .qt {
+  grid-area: t;
+  overflow: hidden;
+  color: var(--ink);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#musicp .mq .qa {
+  grid-area: a;
+  overflow: hidden;
+  font-size: var(--fs-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#musicp .mq .qd {
+  grid-area: d;
+  align-self: center;
+  font-size: var(--fs-xs);
+}
+#musicp .mqnone,
+#musicp .mnone p {
+  margin: 0;
+}
+#musicp .mnone {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+#musicp .merr,
+#musicp .mducked {
+  margin: 8px 0 0;
+  font-size: var(--fs-xs);
+}
+#musicp .merr {
+  color: var(--needs);
+}
+#musicp .ic.st {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+} /* the volume's and the device's glyphs: strokes, as the tab strip draws them */

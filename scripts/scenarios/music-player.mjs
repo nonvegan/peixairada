@@ -1,0 +1,211 @@
+// Music on the board (2026-12-06), against a fake Spotify (scripts/fakes/fakespotify.mjs). What this checks: with
+// nothing set up the bar's note is quiet and its click is Settings › Music; the source, the app's ID and the sign-in
+// there (the browser's hop done by hand, as a browser would); the segment's three looks; the player's card — what
+// plays, its cover a blob: of the server's bytes, Up next, play · pause from the card and from ⌥⌘Q again, next, the
+// devices —, esc putting it away; its four places (the bar's right and left, a strip under the list, only when
+// called); what a question does, set from the pane.
+import { waitFor } from '../../lib/testserver.mjs';
+import { startFakeSpotify } from '../fakes/fakespotify.mjs';
+
+const spotify = await startFakeSpotify();
+
+export const meta = {
+  server: true,
+  fixture: 'auto',
+  env: { SPOTIFY_API: spotify.url, SPOTIFY_ACCOUNTS: spotify.url, MUSIC_POLL_MS: '400' },
+};
+
+export default async function (ctx) {
+  const out = {};
+  const find = css => `document.querySelector(${JSON.stringify(css)})`;
+  const click = sel => ctx.evaluate(`${find(sel)}.click()`);
+
+  const pick = (sel, value) =>
+    ctx.evaluate(
+      `(() => { const el = ${find(sel)}; el.value = ${JSON.stringify(value)}; el.dispatchEvent(new Event('change', { bubbles: true })); })()`,
+    );
+
+  const config = async () => (await ctx.server.api('api/config')).body.music;
+
+  try {
+    // nothing set up: a quiet note on the bar's right, and its click is Settings › Music
+    await ctx.waitFor(`!!${find('#sbRight #sbMusic.quiet')}`, { what: 'the quiet note' });
+    out.quietTitle = await ctx.evaluate(`${find('#sbMusic')}.title`);
+    await click('#sbMusic');
+    await ctx.waitFor(`${find('#settings')}.open && !${find('#spMusic')}.hidden`, { what: 'Settings › Music' });
+
+    ctx.assert.equal(
+      await ctx.evaluate(`${find('#musicIdRow')}.classList.contains('off')`),
+      true,
+      'no source: no ID yet',
+    );
+
+    // the source, the app's ID, the sign-in
+    await pick('#musicSrc', 'spotify');
+    await ctx.waitFor(`!${find('#musicIdRow')}.classList.contains('off')`, { what: 'the ID row' });
+    ctx.assert.equal((await config())?.source, 'spotify');
+    await pick('#musicId', spotify.clientId);
+    await ctx.waitFor(`!${find('#musicSignRow')}.classList.contains('off')`, { what: 'the sign-in row' });
+    await ctx.evaluate('window.open = url => { window.__opened = url; }');
+    await click('#musicSign');
+    const opened = await ctx.waitFor('window.__opened', { what: "Spotify's page asked for" });
+
+    ctx.assert.match(await ctx.evaluate(`${find('#musicSignWord')}.textContent`), /Waiting/);
+    const page = await fetch(opened, { redirect: 'manual' });
+
+    await (await fetch(page.headers.get('location'))).text();
+    await ctx.waitFor(`${find('#musicSignWord')}.textContent === 'Signed in to Spotify'`, { what: 'signed in' });
+    out.signSay = await ctx.evaluate(`${find('#musicSignSay')}.textContent`);
+    await ctx.settle();
+    out.shotSettings = await ctx.shot('settings');
+    await ctx.evaluate(`${find('#settings')}.close()`);
+
+    // A: the bars, the title · artist
+    await ctx.waitFor(`${find('#sbMusic')}?.textContent.includes('Low Tide')`, { what: 'what plays, on the bar' });
+
+    ctx.assert.equal(
+      await ctx.evaluate(`!!${find('#sbMusic .meq:not(.still)')}`),
+      true,
+      'the bars move while it plays',
+    );
+
+    out.barText = await ctx.evaluate(`${find('#sbMusic')}.textContent`);
+
+    // the card
+    await click('#sbMusic');
+
+    await ctx.waitFor(`!${find('#musicp')}.hidden && ${find('#musicp .mtt')}?.textContent === 'Low Tide'`, {
+      what: 'the card',
+    });
+
+    await ctx.waitFor(`${find('#musicp .mcover img')}?.src.startsWith('blob:')`, { what: 'the cover' });
+    await ctx.waitFor(`document.querySelectorAll('#musicp .mq li').length === 5`, { what: 'Up next' });
+    out.next = await ctx.evaluate(`${find('#musicp .mq li .qt')}.textContent`);
+    out.pos = await ctx.evaluate(`${find('#musicp .mpos')}.textContent`);
+    await ctx.settle();
+    out.shotCard = await ctx.shot('card');
+
+    // play · pause from the card, then ⌥⌘Q again from it
+    await click('#musicp [data-m="toggle"]');
+    await ctx.waitFor(`!!${find('#sbMusic .meq.still')}`, { what: 'paused, the bars still' });
+    ctx.assert.equal(spotify.player.is_playing, false);
+    await ctx.key('KeyQ');
+    await ctx.waitFor(`!!${find('#sbMusic .meq:not(.still)')}`, { what: '⌥⌘Q again: playing' });
+    ctx.assert.equal(spotify.player.is_playing, true);
+    ctx.assert.equal(await ctx.evaluate(`${find('#musicp')}.hidden`), false, 'the card stays');
+
+    // next: the card and Up next follow
+    await click('#musicp [data-m="next"]');
+    await ctx.waitFor(`${find('#musicp .mtt')}?.textContent === 'Sardine Season'`, { what: 'the next track' });
+    await ctx.waitFor(`${find('#musicp .mq li .qt')}?.textContent === 'Kelp Forest'`, { what: 'Up next moved on' });
+
+    // the devices
+    await click('#musicp [data-m="devices"]');
+    await ctx.waitFor(`document.querySelectorAll('#musicp .mdv').length === 2`, { what: 'the devices' });
+    out.devices = await ctx.evaluate(`[...document.querySelectorAll('#musicp .mdv')].map(el => el.textContent)`);
+    await ctx.settle();
+    out.shotDevices = await ctx.shot('devices');
+    await click('#musicp .mdv[data-id="dev-kitchen"]');
+
+    await ctx.waitFor(`${find('#musicp .mon')}?.textContent === 'on Kitchen speaker'`, {
+      what: 'on the kitchen speaker',
+    });
+
+    // esc puts it away
+    await ctx.evaluate(
+      `document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true }))`,
+    );
+
+    await ctx.waitFor(`${find('#musicp')}.hidden`, { what: 'esc closes the card' });
+
+    // B and C: the cover and the title, the note alone
+    await pickLook(ctx, 'cover');
+    await ctx.waitFor(`${find('#sbMusic img.mcov')}?.src.startsWith('blob:')`, { what: 'B: the cover' });
+    out.coverText = await ctx.evaluate(`${find('#sbMusic')}.textContent`);
+    out.shotCover = await ctx.shot('bar-cover', await barClip(ctx));
+    await pickLook(ctx, 'note');
+    await ctx.waitFor(`!${find('#sbMusic .mt')} && !!${find('#sbMusic .mnote')}`, { what: 'C: the note alone' });
+    out.noteTitle = await ctx.evaluate(`${find('#sbMusic')}.title`);
+    out.shotNote = await ctx.shot('bar-note', await barClip(ctx));
+    await pickLook(ctx, 'bars');
+    out.shotBars = await ctx.shot('bar-bars', await barClip(ctx));
+
+    // its places: the bar's left, a strip under the list, only when called
+    await pickPlace(ctx, 'left');
+    await ctx.waitFor(`!!${find('#sbLeft #sbMusic')} && !${find('#sbRight #sbMusic')}`, { what: "the bar's left" });
+    await pickPlace(ctx, 'list');
+    await ctx.waitFor(`!${find('#mstrip')}.hidden && !${find('#sbMusic')}`, { what: 'the strip under the list' });
+
+    out.stripRect = await ctx.evaluate(
+      `(() => { const r = ${find('#mstrip')}.getBoundingClientRect(); const l = ${find('#slist')}.getBoundingClientRect(); return { top: r.top, height: r.height, listBottom: l.bottom }; })()`,
+    );
+
+    ctx.assert.ok(out.stripRect.top >= out.stripRect.listBottom - 1, 'under the list, not over it');
+    await ctx.settle();
+    out.shotStrip = await ctx.shot('strip');
+    await click('#mstrip [data-m="toggle"]');
+
+    await ctx.waitFor(`${find('#mstrip [data-m="toggle"]')}?.getAttribute('aria-label') === 'Play'`, {
+      what: 'paused from the strip',
+    });
+
+    await click('#mstrip .msopen');
+    await ctx.waitFor(`!${find('#musicp')}.hidden`, { what: 'the card from the strip' });
+    await ctx.settle();
+    out.shotStripCard = await ctx.shot('strip-card');
+    await ctx.evaluate(`document.body.click()`);
+    await ctx.waitFor(`${find('#musicp')}.hidden`, { what: 'a click elsewhere closes it' });
+    await pickPlace(ctx, 'called');
+    await ctx.waitFor(`${find('#mstrip')}.hidden && !${find('#sbMusic')}`, { what: 'nothing on screen' });
+    await ctx.key('KeyQ');
+    await ctx.waitFor(`!${find('#musicp')}.hidden`, { what: '⌥⌘Q calls it' });
+
+    await ctx.sleep(300); // its rise
+
+    out.calledAt = await ctx.evaluate(
+      `(() => { const r = ${find('#musicp')}.getBoundingClientRect(); return { right: Math.round(innerWidth - r.right), bottom: Math.round(innerHeight - r.bottom) }; })()`,
+    );
+
+    await ctx.settle();
+    ctx.assert.ok(out.calledAt.bottom > 26 && out.calledAt.right === 8, 'over the bar, at its right end');
+    out.shotCalled = await ctx.shot('called');
+    await ctx.evaluate(`document.documentElement.dataset.theme = 'dark'`);
+    await ctx.settle();
+    out.shotDark = await ctx.shot('called-dark');
+    await ctx.evaluate(`document.documentElement.dataset.theme = 'light'`);
+    await ctx.key('KeyQ');
+    await waitFor(() => spotify.player.is_playing, { what: '⌥⌘Q again plays' });
+
+    // a question, from the pane: the setup's
+    await ctx.evaluate(`document.body.click()`);
+    await ctx.cmd('Comma');
+    await ctx.waitFor(`${find('#settings')}.open && !${find('#spMusic')}.hidden`, { what: 'the settings, on Music' });
+    await pick('#musicAsk', 'lower');
+    await waitFor(async () => (await config())?.onAsk === 'lower', { what: 'what a question does, saved' });
+    out.onAsk = (await config()).onAsk;
+    return out;
+  } finally {
+    await spotify.close();
+  }
+}
+
+/** Settings › Music's look and place, by their selects (closed, the dialog's controls still answer). */
+async function setIn(ctx, sel, value) {
+  await ctx.evaluate(
+    `(() => { const el = document.querySelector(${JSON.stringify(sel)}); el.value = ${JSON.stringify(value)}; el.dispatchEvent(new Event('change', { bubbles: true })); })()`,
+  );
+
+  await ctx.settle();
+}
+
+const pickLook = (ctx, value) => setIn(ctx, '#musicSeg', value);
+const pickPlace = (ctx, value) => setIn(ctx, '#musicPlace', value);
+
+/** The bar's right end, for a shot of the segment. */
+async function barClip(ctx) {
+  await ctx.settle();
+
+  return ctx.evaluate(
+    `(() => { const r = document.querySelector('#sbar').getBoundingClientRect(); return { x: Math.max(0, r.right - 700), y: r.top - 4, width: 700, height: r.height + 4, scale: 2 }; })()`,
+  );
+}

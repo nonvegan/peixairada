@@ -358,6 +358,9 @@ async function connect() {
       lunchChanged();
     }
 
+    state.music = snapshot.music || null;
+    musicChanged();
+
     state.clones = new Map((snapshot.clones || []).map(clone => [clone.dir, clone])); // the clones under way, a reload in the middle of one
     state.editors = snapshot.editors || null;
     edSay(); // whether Zed is on this Mac, and its install
@@ -605,6 +608,11 @@ async function connect() {
   });
 
   es.addEventListener('chatmsgs', event => chatMsgs(JSON.parse(event.data)));
+
+  es.addEventListener('music', event => {
+    state.music = JSON.parse(event.data);
+    musicChanged();
+  });
 }
 
 connect(); // a ticket in the address first, and the server proven: the stream wants the key

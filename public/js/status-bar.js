@@ -797,6 +797,7 @@ function renderBar() {
   const cs = chatSeg();
 
   if (cs) left.splice(1, 0, cs); // the chat (2026-10-17), after the connection
+  left.splice(cs ? 2 : 1, 0, ...musicSeg('left')); // music (2026-12-06), when Settings › Music puts it on the left
   left.push(updSeg());
 
   const st = bar.stats;
@@ -841,6 +842,7 @@ function renderBar() {
   }
 
   if (stat.length) right.push(`<span class="seg">${stat.join('')}</span>`);
+  right.push(...musicSeg('right')); // music (2026-12-06): what plays, before the usage — its place and look the settings'
 
   if (!usage.off) {
     const ws = (usage.data?.windows || []).filter(win => !uGrant(win));
