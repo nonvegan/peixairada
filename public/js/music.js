@@ -108,15 +108,15 @@ function musicWords(music) {
 const musicEq = music =>
   `<span class="meq${music.state === 'playing' ? '' : ' still'}" aria-hidden="true"><i></i><i></i><i></i></span>`;
 
-/** Where it plays, when that is not this computer. */
-const musicWhere = music =>
-  music.device && !music.device.here
-    ? `<span class="mwhere">${MI.device}<span>${esc(music.device.name)}</span></span>`
+/** Where it plays: this computer said so, any other device — or the player here, whose id is none — by its name. */
+const musicWhere = ({ device }) =>
+  device
+    ? `<span class="mwhere">${MI.device}<span>${device.here && device.id ? 'This computer' : esc(device.name)}</span></span>`
     : '';
 
 /** What the bar's segment shows: the parts ticked, in their order — the cover, the bars (still when paused), title ·
- *  artist (paused, the title steps back and says so in the artist's place: `held` for a question), where it plays when
- *  not here, the time and the track's progress, a line along its foot (slots `musicFill` writes: never markup, or each
+ *  artist (paused, the title steps back and says so in the artist's place: `held` for a question), where it
+ *  plays, the time and the track's progress, a line along its foot (slots `musicFill` writes: never markup, or each
  *  second would redraw them). None ticked, or nothing to show: the note, the title out of sight; signed out, its name. */
 function musicInner(music, parts) {
   const track = music?.track;
@@ -233,7 +233,12 @@ function musicStripHtml(music, track, parts) {
       ? `<span class="msnext">${after ? `Next · <b>${esc(after.title)}</b> · ${esc(after.artist)}` : ''}</span>`
       : '';
 
-  const where = has('device') ? musicWhere(music) : '';
+  // …and a press on it is the devices to play on, where the source has any
+  const where = !has('device')
+    ? ''
+    : musicCan('devices', music) && music.device
+      ? `<button type="button" class="mswhere" data-m="where" aria-haspopup="dialog" title="On ${esc(music.device.name)} — play on another device">${musicWhere(music)}</button>`
+      : musicWhere(music);
 
   return `${cover}${meta}${controls}${seek}${next || where ? `<div class="msfoot">${next}${where}</div>` : ''}`;
 }
@@ -503,6 +508,13 @@ async function musicDevicesLoad() {
   musicDraw();
 }
 
+/** Where it plays, pressed under the list: the card with its devices; pressed again, put away. */
+function musicWherePress() {
+  if (mplay.open && mplay.devOpen) return musicClose();
+  musicOpen();
+  if (!mplay.devOpen) musicDevicesLoad();
+}
+
 /** The cover of what plays, as a blob: of the server's bytes — once per track. */
 async function musicArtLoad() {
   const track = state.music?.track;
@@ -702,6 +714,7 @@ $('#sbar').addEventListener('click', event => {
 $('#mstrip').addEventListener('click', event => {
   const button = event.target.closest('[data-m]');
 
+  if (button?.dataset.m === 'where') return musicWherePress();
   if (button?.matches('button')) return musicDo(button.dataset.m);
   if (!event.target.closest('.msopen, .mscov')) return;
   if (mplay.open) musicClose();
