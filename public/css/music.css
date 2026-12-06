@@ -1,5 +1,6 @@
-/* ---- music (2026-12-06): the bar's segment in its three looks, the strip at the list's foot, the player's card ---- */
+/* ---- music (2026-12-06): the bar's segment, the player at the list's foot, the player's card ---- */
 #sbar .seg.mus {
+  position: relative;
   gap: 7px;
   max-width: 300px;
 }
@@ -20,6 +21,44 @@
 :is(#sbar .seg.mus, #mstrip) .mt b {
   font-weight: 600;
   color: var(--ink);
+}
+#sbar .seg.mus .mt.still b,
+#mstrip .mswords.still b {
+  color: inherit;
+}
+#sbar .mbang {
+  color: var(--ink);
+}
+/* the track's progress (2026-12-06, night), on the bar whatever else it shows: a line along the segment's foot, its
+     width a transform musicFill writes each second; grey when paused */
+#sbar .mln {
+  position: absolute;
+  inset: auto 0 0;
+  height: 2px;
+  overflow: hidden;
+  background: var(--ctl);
+}
+#sbar .mln i {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+}
+#sbar .mln.still i {
+  background: var(--muted);
+}
+/* a narrow window: the words go before the meters do — the cover, the bars, else the note (.mnar), over the line */
+#sbar .mnar {
+  display: none;
+}
+@media (max-width: 900px) {
+  #sbar .mnar {
+    display: inline-flex;
+  }
+  #sbar .seg.mus :is(.mt, .mwhere, .mtm) {
+    display: none;
+  }
 }
 /* A: three bars, a level each, scaled from their foot (a transform, the compositor's); still when paused */
 .meq {
@@ -160,9 +199,120 @@
 #mstrip .msopen.quiet:not(:hover, .open) {
   color: color-mix(in srgb, var(--muted) 72%, transparent);
 }
-#mstrip .mcov {
-  width: 18px;
-  height: 18px;
+/* something to play: a small player (2026-12-06, night), the list's whole width — the cover beside the words and the
+     buttons, the seek bar and what is next under them. Margins, not gaps: a part not ticked leaves no space */
+#mstrip.full {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0 12px;
+  padding: 10px 12px 9px;
+}
+#mstrip.full.nocov {
+  grid-template-columns: minmax(0, 1fr);
+}
+#mstrip.full[hidden] {
+  display: none;
+}
+#mstrip .mscov {
+  grid-column: 1;
+  grid-row: 1 / span 2;
+  align-self: center;
+  display: grid;
+  place-items: center;
+  width: 76px;
+  height: 76px;
+  box-sizing: border-box;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--r-3);
+  background: var(--ctl);
+  color: inherit;
+  cursor: pointer;
+}
+#mstrip .mscov img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+#mstrip .mscov .mnote {
+  width: 26px;
+  height: 26px;
+  opacity: 0.5;
+}
+#mstrip .mswords {
+  grid-column: 2;
+  grid-row: 1;
+  display: grid;
+  align-content: center;
+  gap: 1px;
+  height: auto;
+  margin: 0 -6px;
+  padding: 2px 6px;
+}
+#mstrip .mst {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+#mstrip .mst b {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--ink);
+  font-size: var(--fs-md);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#mstrip .msby,
+#mstrip .msnext {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#mstrip .msctl {
+  grid-column: 2;
+  grid-row: 2;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 4px;
+}
+#mstrip.nocov :is(.mswords, .msctl) {
+  grid-column: 1;
+}
+#mstrip .mseek {
+  grid-column: 1 / -1;
+  margin: 7px 0 0;
+}
+#mstrip .msfoot {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 17px;
+  margin-top: 3px;
+}
+#mstrip .msnext {
+  flex: 1;
+}
+#mstrip .msnext b {
+  color: var(--ink);
+  font-weight: 500;
+}
+#mstrip .msfoot .mwhere {
+  flex: none;
+  max-width: 45%;
+}
+/* a wide list: a bigger cover */
+@container (min-width: 460px) {
+  #mstrip .mscov {
+    width: 96px;
+    height: 96px;
+  }
 }
 /* the player's card: over the bar, beside what opened it (musicPlaceCard), as the usage panel is */
 #musicp {
@@ -289,7 +439,7 @@
   font-size: var(--fs-xs);
 }
 /* the ranges: a track and its fill (--p, set with the value), the thumb a dot */
-#musicp input[type='range'] {
+:is(#musicp, #mstrip) input[type='range'] {
   --p: 0;
   appearance: none;
   flex: 1;
@@ -299,12 +449,12 @@
   background: transparent;
   cursor: pointer;
 }
-#musicp input[type='range']::-webkit-slider-runnable-track {
+:is(#musicp, #mstrip) input[type='range']::-webkit-slider-runnable-track {
   height: 4px;
   border-radius: 2px;
   background: linear-gradient(90deg, var(--accent) calc(var(--p) * 100%), var(--ctl-hi) 0);
 }
-#musicp input[type='range']::-webkit-slider-thumb {
+:is(#musicp, #mstrip) input[type='range']::-webkit-slider-thumb {
   appearance: none;
   width: 12px;
   height: 12px;
@@ -312,23 +462,23 @@
   border-radius: 50%;
   background: var(--ink);
 }
-#musicp input[type='range']::-moz-range-track {
+:is(#musicp, #mstrip) input[type='range']::-moz-range-track {
   height: 4px;
   border-radius: 2px;
   background: linear-gradient(90deg, var(--accent) calc(var(--p) * 100%), var(--ctl-hi) 0);
 }
-#musicp input[type='range']::-moz-range-thumb {
+:is(#musicp, #mstrip) input[type='range']::-moz-range-thumb {
   width: 12px;
   height: 12px;
   border: 0;
   border-radius: 50%;
   background: var(--ink);
 }
-#musicp input[type='range']:disabled {
+:is(#musicp, #mstrip) input[type='range']:disabled {
   opacity: 0.4;
   cursor: default;
 }
-#musicp .mseek {
+:is(#musicp, #mstrip) .mseek {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -340,17 +490,17 @@
   align-items: center;
   gap: 6px;
 }
-#musicp .mpp {
+:is(#musicp, #mstrip) .mpp {
   width: 34px;
   height: 34px;
   border-radius: 50%;
   background: var(--ink);
   color: var(--panel);
 }
-#musicp .mpp:hover {
+:is(#musicp, #mstrip) .mpp:hover {
   background: color-mix(in srgb, var(--ink) 85%, var(--panel));
 }
-#musicp .mvol {
+:is(#musicp, #mstrip) .mvol {
   display: flex;
   align-items: center;
   gap: 6px;
@@ -358,12 +508,12 @@
   min-width: 0;
   margin-left: 8px;
 }
-#musicp .mvol .ic {
+:is(#musicp, #mstrip) .mvol .ic {
   width: 14px;
   height: 14px;
   flex: none;
 }
-#musicp .mvol.off .ic {
+:is(#musicp, #mstrip) .mvol.off .ic {
   opacity: 0.4;
 }
 #musicp .mdevs {
@@ -488,9 +638,12 @@
 #musicListen[data-state='taken'] span {
   color: var(--working-ink);
 }
-/* the segment's parts: seven boxes under the row's words, from its left */
+/* the parts: boxes under the row's words, from its left; one the place has no room for greyed, its title saying so */
 .pop #musicParts {
   justify-content: flex-start;
+}
+.pop #musicParts label.not {
+  opacity: 0.5;
 }
 /* the percent a question lowers it to: a number box and its sign */
 .pop .spct {
@@ -519,8 +672,7 @@
 .pop .spct input:disabled {
   opacity: 0.5;
 }
-#musicp .ic.st,
-:is(#sbar .seg.mus, #mstrip) .mwhere .ic.st {
+:is(#musicp, #mstrip, #sbar .seg.mus) .ic.st {
   fill: none;
   stroke: currentColor;
   stroke-width: 1.5;
