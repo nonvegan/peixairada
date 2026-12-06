@@ -507,6 +507,7 @@ function musicSetSync() {
   const idBox = $('#musicId');
 
   $('#musicSrc').value = cfg?.source || '';
+  if (music.redirect) $('#musicRedirect').textContent = music.redirect; // the server's port, as it listens
   if (document.activeElement !== idBox) idBox.value = cfg?.clientId || '';
   musicRowOff('#musicIdRow', !cfg);
   musicRowOff('#musicSignRow', !cfg?.clientId, cfg ? 'Your app’s client ID first' : 'Pick a source above');

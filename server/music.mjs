@@ -4,7 +4,10 @@
 // OAuth's code flow with PKCE under your own app's client ID (Spotify gives each developer one: Premium, five users,
 // 2026-02), its redirect a loopback listener made for the sign-in and closed after it (`spotifyLogin`), on a port of its
 // own — so the board's port keeps its rules: no route there answers a page not the board's, nor a request without its
-// key. Spotify takes any port on a loopback address registered without one: `http://127.0.0.1/callback`. The refresh
+// key. That port is fixed, 7333 (`REDIRECT_PORT`): Spotify's documentation takes any port on a loopback address
+// registered without one, but its dashboard refuses `http://127.0.0.1/callback` as not secure (2026-12-06), and a
+// redirect registered with a port is matched whole — so the app is registered with `http://127.0.0.1:7333/callback`,
+// the address the summary says (`redirect`); SPOTIFY_REDIRECT_PORT moves it (0, the tests': any free port). The refresh
 // token is kept in the state folder, 0600, as the board's key is (`spotify-token`, with the client ID it is for); never
 // in the setup file. Looked at only while a page listens (`musicTick`), slower when nothing plays; a change is a `music`
 // event. Nothing is asked of Spotify until the setup names it and a sign-in is kept.
@@ -25,6 +28,8 @@ const SPOTIFY_SCOPES = 'user-read-playback-state user-modify-playback-state user
 const CLIENT_ID_RE = /^[0-9a-f]{32}$/i; // what Spotify's dashboard hands out
 const TOKEN_FILE = join(dirname(STATE_FILE), 'spotify-token');
 const LOGIN_MS = 10 * 60_000; // a sign-in not finished by then is let go, its listener with it
+const REDIRECT_PORT = Number(process.env.SPOTIFY_REDIRECT_PORT ?? 7333) || 0;
+const REDIRECT = REDIRECT_PORT ? `http://127.0.0.1:${REDIRECT_PORT}/callback` : null; // as the app is registered
 
 export const MUSIC_POLL_MS = Number(process.env.MUSIC_POLL_MS || 5000); // while it plays; four times that while it does not
 export const MUSIC_TICK_MS = Math.min(1000, MUSIC_POLL_MS);
@@ -249,7 +254,7 @@ function trackOf(item) {
 export function musicSummary() {
   const cfg = setup.music;
 
-  if (!cfg) return { source: null, state: 'off' };
+  if (!cfg) return { source: null, state: 'off', redirect: REDIRECT };
   const signedIn = !!spotifyKept();
   const now = signedIn ? music.now : null;
   const { artUrl, ...track } = now?.track || {};
@@ -258,6 +263,7 @@ export function musicSummary() {
     source: cfg.source,
     needs: !cfg.clientId ? 'clientId' : signedIn ? null : 'signin',
     signingIn: !!music.login,
+    redirect: REDIRECT, // the redirect URI to register: Settings › Music says it
     state: !signedIn ? 'signin' : now?.state || 'unknown',
     track: now?.track ? { ...track, art: !!artUrl } : null,
     device: now?.device || null,
@@ -546,7 +552,7 @@ async function callback(req, res) {
 }
 
 /** A sign-in begun: the listener its redirect lands on, and the address of Spotify's page for the browser. A second
- *  begun lets the first go. SPOTIFY_REDIRECT_PORT pins the port, for an app registered with one. */
+ *  begun lets the first go. On REDIRECT_PORT, the registered one; taken by something else, a 409 that says so. */
 export async function spotifyLogin() {
   const cfg = setup.music;
 
@@ -564,7 +570,15 @@ export async function spotifyLogin() {
 
   await new Promise((resolve, reject) => {
     server.once('error', reject);
-    server.listen(Number(process.env.SPOTIFY_REDIRECT_PORT || 0), '127.0.0.1', resolve);
+    server.listen(REDIRECT_PORT, '127.0.0.1', resolve);
+  }).catch(error => {
+    if (error.code !== 'EADDRINUSE') throw error;
+
+    throw failure(
+      409,
+      'port',
+      `port ${REDIRECT_PORT} is taken on this computer, and Spotify sends you back there: free it, or set SPOTIFY_REDIRECT_PORT to another and register that one`,
+    );
   });
 
   server.on('error', error => console.error('[peixairada] the Spotify sign-in listener:', error.message));

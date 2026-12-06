@@ -3,16 +3,31 @@
 // there (the browser's hop done by hand, as a browser would); the segment's three looks; the player's card — what
 // plays, its cover a blob: of the server's bytes, Up next, play · pause from the card and from ⌥⌘Q again, next, the
 // devices —, esc putting it away; its four places (the bar's right and left, a strip under the list, only when
-// called); what a question does, set from the pane.
+// called); what a question does, set from the pane. The redirect URI the pane says is the server's, port and all.
+import { createServer } from 'node:http';
 import { waitFor } from '../../lib/testserver.mjs';
 import { startFakeSpotify } from '../fakes/fakespotify.mjs';
 
 const spotify = await startFakeSpotify();
 
+// the sign-in's listener on a port of the scenario's, as an app is registered with one (2026-12-06)
+const port = await new Promise(resolve => {
+  const probe = createServer().listen(0, '127.0.0.1', () => {
+    const free = probe.address().port;
+
+    probe.close(() => resolve(free));
+  });
+});
+
 export const meta = {
   server: true,
   fixture: 'auto',
-  env: { SPOTIFY_API: spotify.url, SPOTIFY_ACCOUNTS: spotify.url, MUSIC_POLL_MS: '400' },
+  env: {
+    SPOTIFY_API: spotify.url,
+    SPOTIFY_ACCOUNTS: spotify.url,
+    SPOTIFY_REDIRECT_PORT: String(port),
+    MUSIC_POLL_MS: '400',
+  },
 };
 
 export default async function (ctx) {
@@ -40,6 +55,12 @@ export default async function (ctx) {
       'no source: no ID yet',
     );
 
+    ctx.assert.equal(
+      await ctx.evaluate(`${find('#musicRedirect')}.textContent`),
+      `http://127.0.0.1:${port}/callback`,
+      'the redirect URI to register, with the port the server listens on',
+    );
+
     // the source, the app's ID, the sign-in
     await pick('#musicSrc', 'spotify');
     await ctx.waitFor(`!${find('#musicIdRow')}.classList.contains('off')`, { what: 'the ID row' });
@@ -49,6 +70,8 @@ export default async function (ctx) {
     await ctx.evaluate('window.open = url => { window.__opened = url; }');
     await click('#musicSign');
     const opened = await ctx.waitFor('window.__opened', { what: "Spotify's page asked for" });
+
+    ctx.assert.equal(new URL(opened).searchParams.get('redirect_uri'), `http://127.0.0.1:${port}/callback`, 'as said');
 
     ctx.assert.match(await ctx.evaluate(`${find('#musicSignWord')}.textContent`), /Waiting/);
     const page = await fetch(opened, { redirect: 'manual' });
