@@ -1,9 +1,12 @@
 // Music on the board (2026-12-06), against a fake Spotify (scripts/fakes/fakespotify.mjs). What this checks: with
 // nothing set up the bar's note is quiet and its click is Settings › Music; the source, the app's ID and the sign-in
-// there (the browser's hop done by hand, as a browser would); the segment's three looks; the player's card — what
-// plays, its cover a blob: of the server's bytes, Up next, play · pause from the card and from ⌥⌘Q again, next, the
-// devices —, esc putting it away; its four places (the bar's right and left, a strip under the list, only when
-// called); what a question does, set from the pane. The redirect URI the pane says is the server's, port and all.
+// there (the browser's hop done by hand, as a browser would), the callback server's mark on while it waits and off
+// after; the segment left of the machine's meters, built from the parts ticked (the album image, the time, back · play
+// · next on the bar, none the note alone); the player's card — what plays, its cover a blob: of the server's bytes, Up
+// next, play · pause from the card and from ⌥⌘Q again, next, the devices —, esc putting it away; its four places (the
+// bar's right and left, a strip under the list, only when called); what a question does, set from the pane — reduce
+// to 40 %; the switch off taking all of it away, ⌥⌘Q then Settings › Music on the switch, and on again bringing it
+// back. The redirect URI the pane says is the server's, port and all.
 import { createServer } from 'node:http';
 import { waitFor } from '../../lib/testserver.mjs';
 import { startFakeSpotify } from '../fakes/fakespotify.mjs';
@@ -74,10 +77,16 @@ export default async function (ctx) {
     ctx.assert.equal(new URL(opened).searchParams.get('redirect_uri'), `http://127.0.0.1:${port}/callback`, 'as said');
 
     ctx.assert.match(await ctx.evaluate(`${find('#musicSignWord')}.textContent`), /Waiting/);
+    await ctx.waitFor(`${find('#musicListen')}.dataset.state === 'on'`, { what: 'the callback server: on' });
+    out.listenOn = await ctx.evaluate(`${find('#musicListen')}.textContent`);
+    await ctx.settle();
+    out.shotListening = await ctx.shot('listening', await rowClip(ctx, '#musicSignRow'));
     const page = await fetch(opened, { redirect: 'manual' });
 
     await (await fetch(page.headers.get('location'))).text();
     await ctx.waitFor(`${find('#musicSignWord')}.textContent === 'Signed in to Spotify'`, { what: 'signed in' });
+    await ctx.waitFor(`${find('#musicListen')}.dataset.state === 'off'`, { what: 'the callback server: off again' });
+    out.listenOff = await ctx.evaluate(`${find('#musicListen')}.textContent`);
     out.signSay = await ctx.evaluate(`${find('#musicSignSay')}.textContent`);
     await ctx.settle();
     out.shotSettings = await ctx.shot('settings');
@@ -93,6 +102,16 @@ export default async function (ctx) {
     );
 
     out.barText = await ctx.evaluate(`${find('#sbMusic')}.textContent`);
+
+    // left of the machine's meters, on the bar's right
+    out.order = await ctx.evaluate(
+      `[...${find('#sbRight')}.children].map(el => el.id || (el.querySelector('.m') ? 'meters' : el.className))`,
+    );
+
+    ctx.assert.ok(
+      out.order.indexOf('sbMusic') >= 0 && out.order.indexOf('sbMusic') < out.order.indexOf('meters'),
+      'what plays, left of the meters',
+    );
 
     // the card
     await click('#sbMusic');
@@ -141,16 +160,35 @@ export default async function (ctx) {
 
     await ctx.waitFor(`${find('#musicp')}.hidden`, { what: 'esc closes the card' });
 
-    // B and C: the cover and the title, the note alone
-    await pickLook(ctx, 'cover');
-    await ctx.waitFor(`${find('#sbMusic img.mcov')}?.src.startsWith('blob:')`, { what: 'B: the cover' });
+    // the parts: the album image added to the default
+    await setParts(ctx, ['cover', 'bars', 'title', 'artist']);
+    await ctx.waitFor(`${find('#sbMusic img.mcov')}?.src.startsWith('blob:')`, { what: 'the album image' });
     out.coverText = await ctx.evaluate(`${find('#sbMusic')}.textContent`);
     out.shotCover = await ctx.shot('bar-cover', await barClip(ctx));
-    await pickLook(ctx, 'note');
-    await ctx.waitFor(`!${find('#sbMusic .mt')} && !!${find('#sbMusic .mnote')}`, { what: 'C: the note alone' });
+
+    // the time — a slot the tick fills —, where it plays, back · play · next
+    await setParts(ctx, ['cover', 'title', 'device', 'time', 'controls']);
+
+    await ctx.waitFor(`/^\\d+:\\d\\d \\/ \\d+:\\d\\d$/.test(${find('#sbMusic .mtm')}?.textContent || '')`, {
+      what: 'the time',
+    });
+
+    out.timeMarkup = await ctx.evaluate(`${find('#sbMusic .mtm')}.outerHTML`);
+    out.where = await ctx.evaluate(`${find('#sbMusic .mwhere')}?.textContent ?? null`);
+    out.shotAll = await ctx.shot('bar-parts', await barClip(ctx));
+    await click('#sbMusicCtl [data-m="toggle"]');
+    await waitFor(() => !spotify.player.is_playing, { what: "paused from the bar's own button" });
+    ctx.assert.equal(await ctx.evaluate(`${find('#musicp')}.hidden`), true, "the bar's buttons open no card");
+    await click('#sbMusicCtl [data-m="toggle"]');
+    await waitFor(() => spotify.player.is_playing, { what: 'playing again' });
+
+    // none: the note alone, the title on hover
+    await setParts(ctx, []);
+    await ctx.waitFor(`!${find('#sbMusic .mt')} && !!${find('#sbMusic .mnote')}`, { what: 'none: the note alone' });
+    ctx.assert.equal(await ctx.evaluate(`!!${find('#sbMusicCtl')}`), false, 'no buttons either');
     out.noteTitle = await ctx.evaluate(`${find('#sbMusic')}.title`);
     out.shotNote = await ctx.shot('bar-note', await barClip(ctx));
-    await pickLook(ctx, 'bars');
+    await setParts(ctx, ['bars', 'title', 'artist']);
     out.shotBars = await ctx.shot('bar-bars', await barClip(ctx));
 
     // its places: the bar's left, a strip under the list, only when called
@@ -199,13 +237,71 @@ export default async function (ctx) {
     await ctx.key('KeyQ');
     await waitFor(() => spotify.player.is_playing, { what: '⌥⌘Q again plays' });
 
-    // a question, from the pane: the setup's
+    // a question, from the pane: the setup's — reduce to 40 %
     await ctx.evaluate(`document.body.click()`);
+    await pickPlace(ctx, 'right');
     await ctx.cmd('Comma');
     await ctx.waitFor(`${find('#settings')}.open && !${find('#spMusic')}.hidden`, { what: 'the settings, on Music' });
+    const off = sel => ctx.evaluate(`${find(sel)}.classList.contains('off')`);
+
+    ctx.assert.equal(await off('#musicLowerRow'), true, 'the percent: only with Reduce');
+    ctx.assert.equal(await off('#musicResumeRow'), true, 'playing again: only with Full pause');
     await pick('#musicAsk', 'lower');
     await waitFor(async () => (await config())?.onAsk === 'lower', { what: 'what a question does, saved' });
-    out.onAsk = (await config()).onAsk;
+    await ctx.waitFor(`!${find('#musicLowerRow')}.classList.contains('off')`, { what: 'the percent, open' });
+    await pick('#musicLower', '40');
+    await waitFor(async () => (await config())?.lowerTo === 40, { what: '40 %, saved' });
+    await pick('#musicLower', '300');
+    await waitFor(async () => (await config())?.lowerTo === 95, { what: 'clamped to 95' });
+    ctx.assert.equal(await ctx.evaluate(`${find('#musicLower')}.value`), '95');
+    await pick('#musicLower', '40');
+    await waitFor(async () => (await config())?.lowerTo === 40, { what: '40 % again' });
+    await ctx.evaluate(`${find('#musicLowerRow')}.scrollIntoView({ block: 'center' })`);
+    await ctx.settle();
+    out.shotAsk = await ctx.shot('ask-lower');
+    await pick('#musicAsk', 'pause');
+    await waitFor(async () => (await config())?.onAsk === 'pause', { what: 'full pause, saved' });
+    await ctx.waitFor(`!${find('#musicResumeRow')}.classList.contains('off')`, { what: 'playing again, open' });
+    ctx.assert.equal(await off('#musicLowerRow'), true, 'the percent shut again');
+    await pick('#musicAsk', 'lower');
+    await waitFor(async () => (await config())?.onAsk === 'lower', { what: 'reduce again' });
+    out.ask = await config();
+
+    // the switch off: nothing anywhere, ⌥⌘Q is the switch's row; the setup kept
+    await ctx.evaluate(
+      `(() => { const box = ${find('#musicOn')}; box.checked = false; box.dispatchEvent(new Event('change', { bubbles: true })); })()`,
+    );
+
+    await waitFor(async () => (await config())?.off === true, { what: 'off, saved' });
+    await ctx.waitFor(`!${find('#sbMusic')} && ${find('#mstrip')}.hidden`, { what: 'nothing on the bar' });
+    out.offConfig = await config();
+    await ctx.waitFor(`${find('#musicSrcRow')}.classList.contains('off')`, { what: 'the rows greyed' });
+
+    out.offRows = await ctx.evaluate(
+      `['#musicSrcRow', '#musicIdRow', '#musicSignRow', '#musicPlaceRow', '#musicPartsRow', '#musicAskRow'].map(sel => document.querySelector(sel).classList.contains('off'))`,
+    );
+
+    ctx.assert.equal(await ctx.evaluate(`${find('#musicListen')}.hidden`), true, 'no callback mark');
+    await ctx.evaluate(`${find('#musicOnRow')}.scrollIntoView({ block: 'center' })`);
+    await ctx.settle();
+    out.shotOff = await ctx.shot('off-settings');
+    await ctx.evaluate(`${find('#settings')}.close()`);
+    await ctx.settle();
+    await ctx.key('KeyQ');
+    await ctx.waitFor(`${find('#settings')}.open && !${find('#spMusic')}.hidden`, { what: '⌥⌘Q: Settings › Music' });
+    await ctx.waitFor(`${find('#musicOnRow')}.classList.contains('sflash')`, { what: 'on the switch' });
+    ctx.assert.equal(await ctx.evaluate(`${find('#musicp')}.hidden`), true, 'no card');
+    await ctx.evaluate(`${find('#settings')}.close()`);
+    out.shotOffBar = await ctx.shot('off-bar', await barClip(ctx));
+
+    // on again: the segment back, the setup as it was
+    await ctx.evaluate(
+      `(() => { const box = ${find('#musicOn')}; box.checked = true; box.dispatchEvent(new Event('change', { bubbles: true })); })()`,
+    );
+
+    await waitFor(async () => (await config())?.off === undefined, { what: 'on, saved' });
+    await ctx.waitFor(`${find('#sbMusic')}?.textContent.includes('·')`, { what: 'what plays, back on the bar' });
+    out.onConfig = await config();
     return out;
   } finally {
     await spotify.close();
@@ -221,8 +317,26 @@ async function setIn(ctx, sel, value) {
   await ctx.settle();
 }
 
-const pickLook = (ctx, value) => setIn(ctx, '#musicSeg', value);
 const pickPlace = (ctx, value) => setIn(ctx, '#musicPlace', value);
+
+/** Settings › Music's parts, ticked as listed (closed, the dialog's controls still answer). */
+async function setParts(ctx, parts) {
+  await ctx.evaluate(
+    `(() => { const boxes = [...document.querySelectorAll('#musicParts input')]; for (const box of boxes) box.checked = ${JSON.stringify(parts)}.includes(box.dataset.part); boxes[0].dispatchEvent(new Event('change', { bubbles: true })); })()`,
+  );
+
+  await ctx.settle();
+}
+
+/** A settings row, for a shot of it. */
+async function rowClip(ctx, sel) {
+  await ctx.evaluate(`document.querySelector(${JSON.stringify(sel)}).scrollIntoView({ block: 'center' })`);
+  await ctx.settle();
+
+  return ctx.evaluate(
+    `(() => { const r = document.querySelector(${JSON.stringify(sel)}).getBoundingClientRect(); return { x: r.left - 8, y: r.top - 8, width: r.width + 16, height: r.height + 16, scale: 2 }; })()`,
+  );
+}
 
 /** The bar's right end, for a shot of the segment. */
 async function barClip(ctx) {

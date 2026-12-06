@@ -172,12 +172,13 @@ export function cleanSetup(config, strict = false, toMake = new Set()) {
   }
 
   if ('music' in config) {
-    // music (2026-12-06): the source and, for Spotify, your app's client ID — or null, none; the sign-in is kept apart
+    // music (2026-12-06): the source and, for Spotify, your app's client ID — or null, none; the sign-in is kept apart.
+    // Its switch and what a question does too; a file's old values for the latter read as today's (cleanMusic)
     const music = config.music;
 
     if (music === null) out.music = null;
     else {
-      const cleaned = cleanMusic(music);
+      const cleaned = cleanMusic(music, strict);
 
       if (cleaned.error) {
         if (strict) return fail(`music: ${cleaned.error}`);

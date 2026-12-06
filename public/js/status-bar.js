@@ -803,7 +803,7 @@ function renderBar() {
   const st = bar.stats;
   const want = prefs.barStats || [];
   const stat = [];
-  const right = [];
+  const right = [...musicSeg('right')]; // music (2026-12-06): what plays, left of the meters — its place and parts the settings'
 
   if (want.includes('cpu')) {
     stat.push(
@@ -842,7 +842,6 @@ function renderBar() {
   }
 
   if (stat.length) right.push(`<span class="seg">${stat.join('')}</span>`);
-  right.push(...musicSeg('right')); // music (2026-12-06): what plays, before the usage — its place and look the settings'
 
   if (!usage.off) {
     const ws = (usage.data?.windows || []).filter(win => !uGrant(win));
@@ -888,6 +887,7 @@ function renderBar() {
   bedLoad();
 
   setHtml($('#sbRight'), right.join(''));
+  musicFill(); // music's time, a slot out of the markup
   drawUsagePanel();
 
   rollSoon();

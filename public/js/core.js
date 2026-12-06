@@ -180,7 +180,7 @@ const prefs = {
   sounds: false,
   barStats: ['cpu', 'mem'],
   musicPlace: 'right', // where what plays shows (2026-12-06): right · left (the status bar's), list (a strip at its foot), called
-  musicSeg: 'bars', // …and how: bars (and title · artist) · cover (and the title) · note (the title on hover)
+  musicParts: ['bars', 'title', 'artist'], // …and what it shows (2026-12-06, evening): cover bars title artist device time controls
   peopleCompact: true,
   changesScope: 'turn',
   editor: 'vscode',
@@ -229,6 +229,16 @@ try {
 } catch {
   // none kept, or not JSON, or storage refused: the defaults above
 }
+
+// music's segment in three looks (2026-12-06) became the parts you tick (that evening): the cover look its cover and
+// title, the note alone none, the bars the default
+if ('musicSeg' in prefs) {
+  if (prefs.musicSeg === 'cover') prefs.musicParts = ['cover', 'title'];
+  else if (prefs.musicSeg === 'note') prefs.musicParts = [];
+  delete prefs.musicSeg;
+}
+
+if (!Array.isArray(prefs.musicParts)) prefs.musicParts = ['bars', 'title', 'artist'];
 
 // Compact is the cards' default (2026-10-12; large before), and a board saved with large — the old default — moves to it
 // once; one that chose medium keeps it.

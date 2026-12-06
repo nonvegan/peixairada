@@ -1,11 +1,13 @@
 // Music on the board (2026-12-06): what plays, from the source Settings › Music names (Spotify first), and its remote.
 // The server is the remote's hand (server/music.mjs): the page draws what it says — the snapshot's `music`, each
 // `music` event — counts the progress itself between them, and asks `/api/music` for each press. Where it lives is
-// yours (prefs.musicPlace): the status bar's right, before the usage (the default), its left, a strip at the chat
-// list's foot, or nowhere till called (⌥⌘Q, the launcher). Its segment in three looks (prefs.musicSeg): bars and
-// title · artist, the cover and the title, the note alone with the title on hover. A press opens the player — the
-// compact card: the cover, title, artist, album, the seek bar, back · play · next, the volume, the device, Up next —;
-// with no source or no sign-in yet, Settings › Music. ⌥⌘Q opens it, and pressed again plays or pauses.
+// yours (prefs.musicPlace): the status bar's right, left of the machine's meters (the default), its left, a strip at
+// the chat list's foot, or nowhere till called (⌥⌘Q, the launcher). Its segment is the parts you tick (prefs.musicParts,
+// 2026-12-06, evening; three looks till then): the album image, bars, title, artist, where it plays, the time, back ·
+// play · next — none, the note alone with the title on hover. A press opens the player — the compact card: the cover,
+// title, artist, album, the seek bar, back · play · next, the volume, the device, Up next —; with no source or no
+// sign-in yet, Settings › Music. ⌥⌘Q opens it, and pressed again plays or pauses. Settings › Music's switch off (the
+// setup's `off`): none of it, anywhere, and the server asks nothing.
 const mplay = {
   open: false,
   art: null, // {id, url}: the cover shown, a blob: of the server's bytes (the CSP lets in no new host)
@@ -20,6 +22,10 @@ const mplay = {
 };
 
 const MUSIC_NAMES = { spotify: 'Spotify' };
+
+// the segment's parts, in the order drawn (controls a segment of their own before it); the strip's too
+const MUSIC_PARTS = ['cover', 'bars', 'title', 'artist', 'device', 'time', 'controls'];
+const MUSIC_OFF_WHY = 'Music is off on the board — the switch above';
 
 const NOTE_SVG =
   '<svg class="ic mnote" viewBox="0 0 16 16" aria-hidden="true"><path d="M5.25 3.6 13.75 1.8v8.4h-1.5V4.95L6.75 6.2v5.7h-1.5Z"/><ellipse cx="4.3" cy="11.9" rx="2.05" ry="1.6"/><ellipse cx="11.3" cy="10.3" rx="2.05" ry="1.6"/></svg>';
@@ -56,6 +62,9 @@ function musicAt(music = state.music) {
 /** Nothing to play yet: no source, its app's ID or a sign-in missing — a press goes to Settings › Music. */
 const musicUnset = (music = state.music) => !music || music.state === 'off' || !!music.needs;
 
+/** Settings › Music's switch off: nothing of music anywhere. */
+const musicIsOff = (music = state.music) => !!music?.off;
+
 /** The words a segment's tooltip and the strip say for what plays. */
 function musicWords(music) {
   const name = MUSIC_NAMES[music?.source] || 'Music';
@@ -81,58 +90,104 @@ function musicWords(music) {
   return `${track.title} — ${track.artist}${how}${music.device ? ` · on ${music.device.name}` : ''}. Click for the player (⌥⌘Q)`;
 }
 
-/** What the segment shows, in the look picked: bars and title · artist, the cover and the title, or the note alone. */
-function musicInner(music, look) {
+/** What the segment shows: the parts ticked, in their order — the cover, the bars (still when paused), title · artist,
+ *  where it plays when not here, the time (a slot `musicFill` writes: never markup, or each second would redraw it).
+ *  None ticked, or nothing to show: the note, the title out of sight. */
+function musicInner(music, parts) {
   const track = music?.track;
 
   if (musicUnset(music) || !track) return NOTE_SVG;
-  const paused = music.state !== 'playing';
+  const has = part => parts.includes(part);
+  const out = [];
 
-  if (look === 'note') return `${NOTE_SVG}<span class="vh">${esc(track.title)}</span>`;
-
-  if (look === 'cover') {
-    const cover =
+  if (has('cover')) {
+    out.push(
       mplay.art?.id === track.id
         ? `<img class="mcov" src="${esc(mplay.art.url)}" alt="">`
-        : `<span class="mcov none">${NOTE_SVG}</span>`;
-
-    return `${cover}<span class="mt"><b>${esc(track.title)}</b></span>`;
+        : `<span class="mcov none">${NOTE_SVG}</span>`,
+    );
   }
 
-  return `<span class="meq${paused ? ' still' : ''}" aria-hidden="true"><i></i><i></i><i></i></span><span class="mt"><b>${esc(track.title)}</b> · ${esc(track.artist)}</span>`;
+  if (has('bars')) {
+    out.push(
+      `<span class="meq${music.state === 'playing' ? '' : ' still'}" aria-hidden="true"><i></i><i></i><i></i></span>`,
+    );
+  }
+
+  const words = [has('title') && `<b>${esc(track.title)}</b>`, has('artist') && esc(track.artist)].filter(Boolean);
+
+  if (words.length) out.push(`<span class="mt">${words.join(' · ')}</span>`);
+
+  if (has('device') && music.device && !music.device.here) {
+    out.push(`<span class="mwhere">${MI.device}<span>${esc(music.device.name)}</span></span>`);
+  }
+
+  if (has('time')) out.push('<span class="mtm"></span>');
+  return out.length ? out.join('') : `${NOTE_SVG}<span class="vh">${esc(track.title)}</span>`;
 }
 
-/** The status bar's segment, in its place (`right` or `left`), else none. */
+/** Back · play or pause · next, as buttons of `cls` (the toggle `toggleCls` too). */
+function musicBtns(playing, cls, toggleCls = '') {
+  const toggle = playing ? 'Pause' : 'Play';
+
+  return `<button type="button" class="${cls}" data-m="prev" title="Back" aria-label="Back">${MI.prev}</button><button type="button" class="${cls}${toggleCls ? ` ${toggleCls}` : ''}" data-m="toggle" title="${toggle} · ⌥⌘Q" aria-label="${toggle}">${playing ? MI.pause : MI.play}</button><button type="button" class="${cls}" data-m="next" title="Next" aria-label="Next">${MI.next}</button>`;
+}
+
+/** The status bar's segment, in its place (`right` or `left`), else none — and its controls before it, a segment of
+ *  their own (a button holds no buttons), when ticked and something is there to play. */
 function musicSeg(place) {
   const music = state.music;
 
-  if (prefs.musicPlace !== place || !music) return [];
+  if (prefs.musicPlace !== place || !music || musicIsOff(music)) return [];
   const quiet = musicUnset(music) || !music.track;
+  const parts = prefs.musicParts;
+  const playing = music.state === 'playing';
 
   return [
-    `<button class="seg mus${quiet ? ' quiet' : ''}${music.state === 'playing' ? ' playing' : ''}${mplay.open ? ' on' : ''}" id="sbMusic" data-look="${prefs.musicSeg}" aria-haspopup="dialog" aria-expanded="${mplay.open}" title="${esc(musicWords(music))}">${musicInner(music, prefs.musicSeg)}</button>`,
+    ...(!quiet && parts.includes('controls')
+      ? [`<span class="seg mbtns" id="sbMusicCtl">${musicBtns(playing, 'mbc')}</span>`]
+      : []),
+    `<button class="seg mus${quiet ? ' quiet' : ''}${playing ? ' playing' : ''}${mplay.open ? ' on' : ''}" id="sbMusic" data-parts="${parts.join(' ')}" aria-haspopup="dialog" aria-expanded="${mplay.open}" title="${esc(musicWords(music))}">${musicInner(music, parts)}</button>`,
   ];
 }
 
-/** The strip at the chat list's foot: the segment's look, and play · pause beside it. */
+/** The strip at the chat list's foot: the segment's parts — and the title when none of them says what plays, it has
+ *  the room —, then play · pause, back and next too when ticked. */
 function musicStrip() {
   const strip = $('#mstrip');
   const music = state.music;
-  const show = prefs.musicPlace === 'list' && !!music;
+  const show = prefs.musicPlace === 'list' && !!music && !musicIsOff(music);
 
   strip.hidden = !show;
   if (!show) return setHtml(strip, '');
   const track = !musicUnset(music) && music.track;
   const playing = music.state === 'playing';
+  const parts = prefs.musicParts;
+  const says = ['cover', 'bars', 'title', 'artist'].some(part => parts.includes(part));
+  const toggle = playing ? 'Pause' : 'Play';
+
+  const buttons = !track
+    ? ''
+    : parts.includes('controls')
+      ? musicBtns(playing, 'mpbtn', 'mspp')
+      : `<button type="button" class="mpbtn mspp" data-m="toggle" title="${toggle} · ⌥⌘Q" aria-label="${toggle}">${playing ? MI.pause : MI.play}</button>`;
 
   setHtml(
     strip,
-    `<button type="button" class="msopen${track ? '' : ' quiet'}${mplay.open ? ' open' : ''}" data-look="${prefs.musicSeg}" aria-haspopup="dialog" aria-expanded="${mplay.open}" title="${esc(musicWords(music))}">${musicInner(music, prefs.musicSeg === 'note' ? 'bars' : prefs.musicSeg)}${track ? '' : `<span class="mt">${musicUnset(music) ? 'Music' : 'Nothing playing'}</span>`}</button>${
-      track
-        ? `<button type="button" class="mpbtn mspp" data-m="toggle" title="${playing ? 'Pause' : 'Play'} · ⌥⌘Q" aria-label="${playing ? 'Pause' : 'Play'}">${playing ? MI.pause : MI.play}</button>`
-        : ''
-    }`,
+    `<button type="button" class="msopen${track ? '' : ' quiet'}${mplay.open ? ' open' : ''}" aria-haspopup="dialog" aria-expanded="${mplay.open}" title="${esc(musicWords(music))}">${musicInner(music, says ? parts : ['title', ...parts])}${track ? '' : `<span class="mt">${musicUnset(music) ? 'Music' : 'Nothing playing'}</span>`}</button>${buttons}`,
   );
+
+  musicFill();
+}
+
+/** The time part, written where it shows — after each draw, and each second while it plays. */
+function musicFill() {
+  const music = state.music;
+  const said = music?.track ? `${mmss(musicAt(music))} / ${mmss(music.track.durationMs)}` : '';
+
+  for (const slot of document.querySelectorAll('#sbMusic .mtm, #mstrip .mtm')) {
+    if (slot.textContent !== said) slot.textContent = said;
+  }
 }
 
 /** The player's card. */
@@ -237,7 +292,9 @@ function musicTickUi(all = false) {
 }
 
 setInterval(() => {
-  if (mplay.open && state.music?.state === 'playing') musicTickUi();
+  if (state.music?.state !== 'playing') return;
+  musicFill();
+  if (mplay.open) musicTickUi();
 }, 1000);
 
 /** The card over the bar, beside what opened it: its segment, the strip, else the bar's right end. Read, then write. */
@@ -256,6 +313,7 @@ function musicPlaceCard() {
 }
 
 function musicOpen() {
+  if (musicIsOff()) return settingsAt('music', '#musicOnRow');
   if (musicUnset()) return settingsAt('music', '#musicSrcRow');
   if (mplay.open) return;
   mplay.open = true;
@@ -292,8 +350,9 @@ function musicClose(back = false) {
   mplay.opener = null;
 }
 
-/** ⌥⌘Q: the player, and pressed again from it, play or pause; not set up, Settings › Music. */
+/** ⌥⌘Q: the player, and pressed again from it, play or pause; not set up, Settings › Music — on its switch if off. */
 function musicKey() {
+  if (musicIsOff()) return settingsAt('music', '#musicOnRow');
   if (musicUnset()) return settingsAt('music', '#musicSrcRow');
   if (mplay.open) musicDo('toggle');
   else musicOpen();
@@ -370,8 +429,9 @@ async function musicArtLoad() {
   } catch {} // no cover: the note stands in
 }
 
-/** What plays moved, or the setup: every place it shows follows. */
+/** What plays moved, or the setup: every place it shows follows (turned off, the card goes). */
 function musicChanged() {
+  if (musicIsOff()) musicClose();
   renderBar();
   musicStrip();
   musicDraw();
@@ -384,6 +444,8 @@ function musicChanged() {
 function musicRows() {
   const music = state.music;
   const set = () => settingsAt('music', '#musicSrcRow');
+
+  if (musicIsOff(music)) return [];
 
   if (musicUnset(music)) {
     return [{ name: 'Music — set it up', sub: ` — ${musicWords(music).replace(/^[^—]+— /, '')}`, fn: set }];
@@ -454,15 +516,18 @@ $('#musicp').addEventListener('change', event => {
 });
 
 $('#sbar').addEventListener('click', event => {
+  const button = event.target.closest('#sbMusicCtl [data-m]');
+
+  if (button) return musicDo(button.dataset.m); // the bar's own back · play · next: no card
   if (!event.target.closest('#sbMusic')) return;
   if (mplay.open) musicClose();
   else musicOpen(); // not set up: Settings › Music (2026-12-06, the first press's pick)
 });
 
 $('#mstrip').addEventListener('click', event => {
-  const toggle = event.target.closest('[data-m="toggle"]');
+  const button = event.target.closest('[data-m]');
 
-  if (toggle) return musicDo('toggle');
+  if (button) return musicDo(button.dataset.m);
   if (!event.target.closest('.msopen')) return;
   if (mplay.open) musicClose();
   else musicOpen();
@@ -472,7 +537,7 @@ $('#mstrip').addEventListener('click', event => {
 // segment clicked is drawn anew under the click (its `on`), and the path holds the node that was
 document.addEventListener('click', event => {
   if (!mplay.open) return;
-  if (!event.composedPath().some(el => ['musicp', 'mstrip', 'sbMusic'].includes(el.id))) musicClose();
+  if (!event.composedPath().some(el => ['musicp', 'mstrip', 'sbMusic', 'sbMusicCtl'].includes(el.id))) musicClose();
 });
 
 addEventListener(
@@ -501,16 +566,46 @@ function musicRowOff(sel, off, why) {
   if (say) say.textContent = off ? why || say.dataset.off : say.dataset.d;
 }
 
+/** The callback server's mark (2026-12-06): on while a sign-in waits for Spotify to send you back, off else, or its port
+ *  taken by something else — the dot's colour said in its words too. */
+function musicListenSync(music, off) {
+  const mark = $('#musicListen');
+  const where = music.redirect ? new URL(music.redirect).host : 'its port';
+  const now = music.listener || 'off';
+
+  mark.hidden = off;
+  mark.dataset.state = now;
+
+  mark.querySelector('span').textContent =
+    now === 'on'
+      ? `Callback server: listening on ${where}`
+      : now === 'taken'
+        ? `Callback server: ${where} is taken by something else`
+        : 'Callback server: off — it opens when you sign in';
+}
+
 function musicSetSync() {
   const cfg = state.config?.music || null;
   const music = state.music || { state: 'off' };
   const idBox = $('#musicId');
+  const off = !!cfg?.off;
+  const onAsk = cfg?.onAsk || 'keep';
+  const lowerBox = $('#musicLower');
 
+  $('#musicOn').checked = !off;
   $('#musicSrc').value = cfg?.source || '';
   if (music.redirect) $('#musicRedirect').textContent = music.redirect; // the server's port, as it listens
   if (document.activeElement !== idBox) idBox.value = cfg?.clientId || '';
-  musicRowOff('#musicIdRow', !cfg);
-  musicRowOff('#musicSignRow', !cfg?.clientId, cfg ? 'Your app’s client ID first' : 'Pick a source above');
+  musicRowOff('#musicSrcRow', off, MUSIC_OFF_WHY);
+  musicRowOff('#musicIdRow', off || !cfg?.source, off ? MUSIC_OFF_WHY : undefined);
+
+  musicRowOff(
+    '#musicSignRow',
+    off || !cfg?.clientId,
+    off ? MUSIC_OFF_WHY : cfg?.source ? 'Your app’s client ID first' : 'Pick a source above',
+  );
+
+  musicListenSync(music, off);
   const signed = cfg?.clientId && !music.needs;
 
   $('#musicSignWord').textContent = !cfg?.clientId
@@ -521,7 +616,7 @@ function musicSetSync() {
         ? 'Signed in to Spotify'
         : 'Not signed in';
 
-  if (cfg?.clientId) {
+  if (cfg?.clientId && !off) {
     const why = music.error?.words;
 
     $('#musicSignSay').textContent = music.signingIn
@@ -539,10 +634,30 @@ function musicSetSync() {
   $('#musicSign').textContent = signed ? 'Sign out' : music.signingIn ? 'Sign in again…' : 'Sign in…';
   $('#musicSign').classList.toggle('danger', !!signed);
   $('#musicPlace').value = prefs.musicPlace;
-  $('#musicSeg').value = prefs.musicSeg;
-  musicRowOff('#musicSegRow', prefs.musicPlace === 'called');
-  $('#musicAsk').value = cfg?.onAsk || 'keep';
-  musicRowOff('#musicAskRow', !cfg);
+  musicRowOff('#musicPlaceRow', off, MUSIC_OFF_WHY);
+
+  for (const box of $('#musicParts').querySelectorAll('input')) {
+    box.checked = prefs.musicParts.includes(box.dataset.part);
+  }
+
+  musicRowOff('#musicPartsRow', off || prefs.musicPlace === 'called', off ? MUSIC_OFF_WHY : undefined);
+  $('#musicAsk').value = onAsk;
+  musicRowOff('#musicAskRow', off || !cfg?.source, off ? MUSIC_OFF_WHY : undefined);
+  if (document.activeElement !== lowerBox) lowerBox.value = String(cfg?.lowerTo ?? 33);
+
+  musicRowOff(
+    '#musicLowerRow',
+    off || !cfg?.source || onAsk !== 'lower',
+    off ? MUSIC_OFF_WHY : !cfg?.source ? 'Once a source is set' : undefined,
+  );
+
+  $('#musicResume').checked = cfg?.resume !== false;
+
+  musicRowOff(
+    '#musicResumeRow',
+    off || !cfg?.source || onAsk !== 'pause',
+    off ? MUSIC_OFF_WHY : !cfg?.source ? 'Once a source is set' : undefined,
+  );
 }
 
 /** The setup's `music`, with what is given changed — a PUT replaces the key whole. */
@@ -594,10 +709,30 @@ $('#musicPlace').addEventListener('change', event => {
   musicChanged();
 });
 
-$('#musicSeg').addEventListener('change', event => {
-  prefs.musicSeg = event.target.value;
+// the switch: off keeps the source, the app and the sign-in for when it is on again; on with no source is no setup
+$('#musicOn').addEventListener('change', event => {
+  const { off, ...rest } = state.config?.music || {};
+
+  if (event.target.checked) putConfig({ music: rest.source ? rest : null }, event.target);
+  else putConfig({ music: { ...rest, off: true } }, event.target);
+});
+
+$('#musicParts').addEventListener('change', () => {
+  const ticked = [...$('#musicParts').querySelectorAll('input:checked')].map(box => box.dataset.part);
+
+  prefs.musicParts = MUSIC_PARTS.filter(part => ticked.includes(part));
   savePrefs();
   musicChanged();
 });
 
 $('#musicAsk').addEventListener('change', event => putMusic({ onAsk: event.target.value }, event.target));
+
+// the percent, 5 to 95 — clamped as typed, saved on change
+$('#musicLower').addEventListener('change', event => {
+  const pct = Math.min(95, Math.max(5, Math.round(Number(event.target.value)) || 33));
+
+  event.target.value = String(pct);
+  putMusic({ lowerTo: pct }, event.target);
+});
+
+$('#musicResume').addEventListener('change', event => putMusic({ resume: event.target.checked }, event.target));
