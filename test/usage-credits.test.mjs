@@ -1,11 +1,12 @@
-// What is left of the usage credits (2026-12-06): asked of the organization's prepaid credits beside the usage, on the
-// plans whose credits are your own, and never at the usage's cost. Both endpoints are this file's own fetch.
+// What is left of the usage credits (2026-12-06): asked of the organization's prepaid credits beside the usage, only with
+// its switch on, on the plans whose credits are your own, and never at the usage's cost. Both endpoints are this file's
+// own fetch.
 import './env.mjs'; // first: server.mjs reads where its state lives as it is imported
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { sleep } from '../lib/testserver.mjs';
+import { sleep, tmpDir } from '../lib/testserver.mjs';
 
 delete process.env.USAGE; // this file asks — answered below, never the real endpoints
 process.env.USAGE_POLL_MS = '100'; // what is left is asked again five of them on
@@ -22,9 +23,12 @@ const login = more =>
     }),
   );
 
-const { planUsage } = await import('../server.mjs');
+const { closeDb, initUsageStore, openDb, planUsage, setTracking } = await import('../server.mjs');
+const { askCredits, forgetCredits } = await import('../server/usage.mjs');
+const { keptValue } = await import('../server/db.mjs');
 
 const asked = []; // what is left, each ask's headers
+let polls = 0; // the usage's
 const logs = [];
 let spent = 154;
 let enabled = true;
@@ -38,6 +42,8 @@ const minor = amount => ({ amount_minor: amount, currency: 'USD', exponent: 2 })
 
 globalThis.fetch = async (url, { headers }) => {
   if (String(url) === 'https://api.anthropic.com/api/oauth/usage') {
+    polls++;
+
     return Response.json({
       five_hour: { utilization: 10, resets_at: new Date(Date.now() + 3600e3).toISOString() },
       spend: { enabled, used: minor(spent), limit: minor(4000), balance },
@@ -46,7 +52,7 @@ globalThis.fetch = async (url, { headers }) => {
 
   assert.equal(String(url), LEFT);
   asked.push(headers);
-  const [status, body] = wallet();
+  const [status, body] = await wallet();
 
   return Response.json(body, { status });
 };
@@ -60,8 +66,16 @@ const poll = async () => {
   return body.credits;
 };
 
-test('what is left comes with the usage, asked again once something was spent or five polls on', async () => {
+test('its switch off, as it is at first: not asked for', async () => {
   login();
+  assert.deepEqual(await poll(), { enabled: true, used: 1.54, limit: 40, balance: null, currency: 'USD' });
+  setTracking({ usage: true, tokens: true });
+  assert.equal((await poll()).balance, null, "no other switch's");
+  assert.equal(asked.length, 0);
+});
+
+test('what is left comes with the usage, asked again once something was spent or five polls on', async () => {
+  setTracking({ credits: true });
   assert.deepEqual(await poll(), { enabled: true, used: 1.54, limit: 40, balance: 3.46, currency: 'USD' });
   assert.equal(asked[0].authorization, 'Bearer a-test-token');
   assert.equal(asked[0]['x-organization-uuid'], ORG);
@@ -128,4 +142,54 @@ test('not asked: credits off, the usage says it itself, a plan whose credits are
 
   login();
   assert.equal((await poll()).balance, 1, 'and asked again on the plan it is for');
+});
+
+test('the switch turned: on, asked at once and the usage not again; off, forgotten — an ask under way, the kept answer too', async () => {
+  closeDb();
+  assert.equal(await openDb(join(tmpDir('peix-credits-'), 'board.db')), true);
+  setTracking({ usage: true });
+  initUsageStore();
+  forgetCredits();
+
+  const kept = () => JSON.parse(keptValue('usage.answer').value).credits.balance;
+
+  assert.equal((await poll()).balance, null);
+  const before = [polls, asked.length];
+
+  process.env.USAGE_POLL_MS = '60000'; // the last answer stands from here: no ask but the switch's
+  setTracking({ usage: true, credits: true });
+  askCredits();
+  assert.equal((await planUsage()).body.credits.balance, 1, 'a page that asks meanwhile waits for it');
+  assert.deepEqual([polls, asked.length], [before[0], before[1] + 1]);
+  assert.equal(kept(), 1);
+
+  setTracking({ usage: true });
+  forgetCredits();
+  assert.equal((await planUsage()).body.credits.balance, null);
+  assert.equal(kept(), null, 'off the database too');
+
+  // turned off while it is asked: its answer is let go
+  let answer;
+
+  wallet = () => new Promise(done => (answer = () => done([200, { amount: 500, currency: 'USD' }])));
+  setTracking({ usage: true, credits: true });
+  askCredits();
+  const page = planUsage();
+
+  while (!answer) await sleep(5);
+  setTracking({ usage: true });
+  forgetCredits();
+  answer();
+  assert.equal((await page).body.credits.balance, null);
+  assert.equal(kept(), null);
+
+  // on again: asked anew, never the one let go
+  wallet = () => [200, { amount: 900, currency: 'USD' }];
+  const asks = asked.length;
+
+  setTracking({ usage: true, credits: true });
+  askCredits();
+  assert.equal((await planUsage()).body.credits.balance, 9);
+  assert.equal(asked.length, asks + 1);
+  closeDb();
 });
