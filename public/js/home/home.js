@@ -119,7 +119,7 @@ function drawHome() {
     playing
       ? kv(
           'Music',
-          `${go('music', 1, esc(playing.title))} ${sep} ${esc(playing.artist)}${state.music.state === 'playing' ? '' : ` ${sep} ${state.music.ducked === 'pause' ? 'held while a chat asks you' : 'paused'}`}`,
+          `${go('music', 1, esc(playing.title))} ${sep} ${esc(playing.artist)}${state.music.state === 'playing' ? '' : ` ${sep} ${state.music.ducked === 'pause' ? 'held while a chat asks you' : 'paused'}`}${musicEq(state.music)}`,
         )
       : '',
     kv('Theme', esc(skinLabel(wornKey()) + (prefs.skinFollow ? ' · following macOS' : ''))),

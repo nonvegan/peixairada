@@ -127,6 +127,14 @@ export default async function (ctx) {
 
     // Home says it too, and is a way to the card
     await ctx.waitFor(`${find('#home [data-go="music"]')}?.textContent === 'Low Tide'`, { what: "Home's line" });
+    const homeBars = `${find('#home .hkv')}.querySelector('.meq')`;
+
+    out.homeBars = await ctx.evaluate(
+      `(bars => ({ still: bars.classList.contains('still'), height: bars.getBoundingClientRect().height, runs: bars.firstElementChild.getAnimations().length }))(${homeBars})`,
+    );
+
+    ctx.assert.deepEqual(out.homeBars, { still: false, height: 11, runs: 1 }, 'the bars on Home, dancing');
+    out.shotHome = await ctx.shot('home');
     await click('#home [data-go="music"]');
     await ctx.waitFor(`!${find('#musicp')}.hidden`, { what: 'the card from Home' });
     await ctx.sleep(50);
@@ -151,6 +159,7 @@ export default async function (ctx) {
     // play · pause from the card, then ⌥⌘Q again from it
     await click('#musicp [data-m="toggle"]');
     await ctx.waitFor(`!!${find('#sbMusic .meq.still')}`, { what: 'paused, the bars still' });
+    await ctx.waitFor(`${homeBars}.classList.contains('still')`, { what: 'and on Home' });
     out.pausedText = await ctx.evaluate(`${find('#sbMusic')}.textContent`);
     ctx.assert.match(out.pausedText, /· paused$/, "paused, said in the artist's place");
     out.shotPaused = await ctx.shot('bar-paused', await barClip(ctx));
@@ -191,7 +200,7 @@ export default async function (ctx) {
     out.shotCover = await ctx.shot('bar-cover', await barClip(ctx));
 
     // the time — a slot the tick fills —, where it plays, back · play · next
-    await setParts(ctx, ['cover', 'title', 'device', 'time', 'controls']);
+    await setParts(ctx, ['cover', 'bars', 'title', 'device', 'time', 'controls']);
 
     await ctx.waitFor(`/^\\d+:\\d\\d \\/ \\d+:\\d\\d$/.test(${find('#sbMusic .mtm')}?.textContent || '')`, {
       what: 'the time',
@@ -199,6 +208,26 @@ export default async function (ctx) {
 
     out.timeMarkup = await ctx.evaluate(`${find('#sbMusic .mtm')}.outerHTML`);
     out.where = await ctx.evaluate(`${find('#sbMusic .mwhere')}?.textContent ?? null`);
+
+    // left to right: what plays, the bars, the controls
+    out.across = await ctx.evaluate(
+      `['#sbMusic .mcov', '#sbMusic .mt', '#sbMusic .mtm', '#sbMusic .meq', '#sbMusicCtl'].map(sel => Math.round(document.querySelector(sel).getBoundingClientRect().left))`,
+    );
+
+    ctx.assert.deepEqual(
+      out.across,
+      [...out.across].sort((one, two) => one - two),
+      'the controls on the right, the bars at their left',
+    );
+
+    ctx.assert.equal(
+      await ctx.evaluate(
+        `getComputedStyle(${find('#sbMusicCtl')}).borderLeftWidth + getComputedStyle(${find('#sbMusic')}).borderRightWidth`,
+      ),
+      '0px0px',
+      'no line between the bars and the controls',
+    );
+
     out.shotAll = await ctx.shot('bar-parts', await barClip(ctx));
     await click('#sbMusicCtl [data-m="toggle"]');
     await waitFor(() => !spotify.player.is_playing, { what: "paused from the bar's own button" });

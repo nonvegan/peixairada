@@ -29,7 +29,8 @@ const mplay = {
 
 const MUSIC_NAMES = { spotify: 'Spotify', youtube: 'YouTube Music' };
 
-// the parts, in the order drawn (on the bar the controls are a segment of their own, before the rest)
+// the parts, in the order Settings lists them (on the bar the bars come after the words, then the controls, a segment of
+// their own)
 const MUSIC_PARTS = 'cover bars title artist album device progress time controls volume next'.split(' ');
 
 const MUSIC_LIST_ONLY = ['album', 'volume', 'next']; // what only the list's foot has the room for
@@ -114,9 +115,9 @@ const musicWhere = ({ device }) =>
     ? `<span class="mwhere">${MI.device}<span>${device.here && device.id ? 'This computer' : esc(device.name)}</span></span>`
     : '';
 
-/** What the bar's segment shows: the parts ticked, in their order — the cover, the bars (still when paused), title ·
- *  artist (paused, the title steps back and says so in the artist's place: `held` for a question), where it
- *  plays, the time and the track's progress, a line along its foot (slots `musicFill` writes: never markup, or each
+/** What the bar's segment shows: the parts ticked — the cover, title · artist (paused, the title steps back and
+ *  says so in the artist's place: `held` for a question), where it plays, the time, the bars (still when paused; last, so
+ *  beside the controls) and the track's progress, a line along its foot (slots `musicFill` writes: never markup, or each
  *  second would redraw them). None ticked, or nothing to show: the note, the title out of sight; signed out, its name. */
 function musicInner(music, parts) {
   const track = music?.track;
@@ -137,7 +138,6 @@ function musicInner(music, parts) {
     );
   }
 
-  if (has('bars')) out.push(musicEq(music));
   const still = music.state === 'playing' ? '' : music.ducked === 'pause' ? 'held' : 'paused';
 
   const words = [has('title') && `<b>${esc(track.title)}</b>`, has('artist') && (still || esc(track.artist))].filter(
@@ -148,6 +148,7 @@ function musicInner(music, parts) {
   if (words.length) out.push(`<span class="mt${still ? ' still' : ''}">${words.join(' · ')}</span>`);
   if (has('device')) out.push(musicWhere(music));
   if (has('time')) out.push('<span class="mtm"></span>');
+  if (has('bars')) out.push(musicEq(music)); // last: beside the controls
   const line = has('progress') ? `<span class="mln${still ? ' still' : ''}" aria-hidden="true"><i></i></span>` : '';
 
   return (out.join('') || `${NOTE_SVG}<span class="vh">${esc(track.title)}</span>`) + line;
@@ -160,7 +161,7 @@ function musicBtns(playing, cls, toggleCls = '') {
   return `<button type="button" class="${cls}" data-m="prev" title="Back" aria-label="Back">${MI.prev}</button><button type="button" class="${cls}${toggleCls ? ` ${toggleCls}` : ''}" data-m="toggle" title="${toggle} · ⌥⌘Q" aria-label="${toggle}">${playing ? MI.pause : MI.play}</button><button type="button" class="${cls}" data-m="next" title="Next" aria-label="Next">${MI.next}</button>`;
 }
 
-/** The status bar's segment, in its place (`right` or `left`), else none — and its controls before it, a segment of
+/** The status bar's segment, in its place (`right` or `left`), else none — and its controls after it, a segment of
  *  their own (a button holds no buttons), when ticked and something is there to play. */
 function musicSeg(place) {
   const music = state.music;
@@ -171,10 +172,10 @@ function musicSeg(place) {
   const playing = music.state === 'playing';
 
   return [
+    `<button class="seg mus${quiet ? ' quiet' : ''}${playing ? ' playing' : ''}${mplay.open ? ' on' : ''}" id="sbMusic" data-parts="${parts.join(' ')}" aria-haspopup="dialog" aria-expanded="${mplay.open}" title="${esc(musicWords(music))}">${musicInner(music, parts)}</button>`,
     ...(!quiet && parts.includes('controls')
       ? [`<span class="seg mbtns" id="sbMusicCtl">${musicBtns(playing, 'mbc')}</span>`]
       : []),
-    `<button class="seg mus${quiet ? ' quiet' : ''}${playing ? ' playing' : ''}${mplay.open ? ' on' : ''}" id="sbMusic" data-parts="${parts.join(' ')}" aria-haspopup="dialog" aria-expanded="${mplay.open}" title="${esc(musicWords(music))}">${musicInner(music, parts)}</button>`,
   ];
 }
 
