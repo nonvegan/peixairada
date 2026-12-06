@@ -95,7 +95,7 @@ export default async function (ctx) {
     out.shotSettings = await ctx.shot('settings');
     await ctx.evaluate(`${find('#settings')}.close()`);
 
-    // A: the bars, the title · artist
+    // what plays, on the bar
     await ctx.waitFor(`${find('#sbMusic')}?.textContent.includes('Low Tide')`, { what: 'what plays, on the bar' });
 
     ctx.assert.equal(
@@ -106,7 +106,26 @@ export default async function (ctx) {
 
     out.barText = await ctx.evaluate(`${find('#sbMusic')}.textContent`);
 
+    // what it shows there as it comes: the bars, the album image, the title, the artist, the time, the track's controls
+    ctx.assert.deepEqual(
+      await ctx.evaluate(
+        `['.meq', '.mcov', '.mt', '.mtm', '.mln', '.mwhere'].filter(sel => document.querySelector('#sbMusic ' + sel))`,
+      ),
+      ['.meq', '.mcov', '.mt', '.mtm'],
+    );
+
+    ctx.assert.match(out.barText, /Low Tide.*The Anchovies/);
+
+    ctx.assert.deepEqual(
+      await ctx.evaluate(`[...document.querySelectorAll('#sbMusicCtl [data-m]')].map(el => el.dataset.m)`),
+      ['prev', 'toggle', 'next'],
+    );
+
+    out.shotDefault = await ctx.shot('bar-default', await barClip(ctx));
+
     // the track's progress, a line along its foot
+    await setParts(ctx, ['bars', 'title', 'artist', 'progress']);
+    await ctx.waitFor(`!!${find('#sbMusic .mln i')}?.style.transform`, { what: 'the line' });
     const lineAt = () => ctx.evaluate(`new DOMMatrix(getComputedStyle(${find('#sbMusic .mln i')}).transform).a`);
 
     out.line = await lineAt();
@@ -209,15 +228,15 @@ export default async function (ctx) {
     out.timeMarkup = await ctx.evaluate(`${find('#sbMusic .mtm')}.outerHTML`);
     out.where = await ctx.evaluate(`${find('#sbMusic .mwhere')}?.textContent ?? null`);
 
-    // left to right: what plays, the bars, the controls
+    // left to right: the bars, the cover, what plays, the controls
     out.across = await ctx.evaluate(
-      `['#sbMusic .mcov', '#sbMusic .mt', '#sbMusic .mtm', '#sbMusic .meq', '#sbMusicCtl'].map(sel => Math.round(document.querySelector(sel).getBoundingClientRect().left))`,
+      `['#sbMusic .meq', '#sbMusic .mcov', '#sbMusic .mt', '#sbMusic .mtm', '#sbMusicCtl'].map(sel => Math.round(document.querySelector(sel).getBoundingClientRect().left))`,
     );
 
     ctx.assert.deepEqual(
       out.across,
       [...out.across].sort((one, two) => one - two),
-      'the controls on the right, the bars at their left',
+      "the bars at the cover's left, the controls on the right",
     );
 
     ctx.assert.equal(
@@ -225,7 +244,7 @@ export default async function (ctx) {
         `getComputedStyle(${find('#sbMusicCtl')}).borderLeftWidth + getComputedStyle(${find('#sbMusic')}).borderRightWidth`,
       ),
       '0px0px',
-      'no line between the bars and the controls',
+      'no line between what plays and the controls',
     );
 
     out.shotAll = await ctx.shot('bar-parts', await barClip(ctx));

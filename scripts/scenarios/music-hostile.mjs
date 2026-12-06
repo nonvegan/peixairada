@@ -135,7 +135,7 @@ export default async function (ctx) {
     await clean('a search', '#mlist');
 
     await ctx.evaluate(
-      `[...document.querySelectorAll('#mlist .mthing')].find(el => /Album/.test(el.textContent)).click()`,
+      `[...document.querySelectorAll('#mlist .mrow')].find(el => /Album/.test(el.textContent)).querySelector('.minto').click()`,
     );
 
     await ctx.waitFor(`!!${find('#mlist .mplayall')}`, { what: 'an album' });
@@ -149,7 +149,7 @@ export default async function (ctx) {
 
     for (const name of ['Cod deep', 'Cod theirs']) {
       await ctx.evaluate(
-        `[...document.querySelectorAll('#mlist .mthing')].find(el => el.textContent.includes(${JSON.stringify(name)})).click()`,
+        `[...document.querySelectorAll('#mlist .mrow')].find(el => el.textContent.includes(${JSON.stringify(name)})).querySelector('.minto').click()`,
       );
 
       await ctx.waitFor(`!!${find('#mlist .mplayall')}`, { what: name });
