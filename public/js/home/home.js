@@ -343,7 +343,7 @@ function drawHome() {
 
   const playing = !musicIsOff() && !musicUnset() && state.music.track;
   const song = playing
-    ? `<p class="hday"><button class="hgo" data-go="music" title="The player · ⌥⌘Q">${esc(playing.title)}</button> · ${esc(playing.artist)}${state.music.state === 'playing' ? '' : state.music.ducked === 'pause' ? ' · held while a chat asks you' : ' · paused'}</p>`
+    ? `<p class="hday"><button class="hgo" data-go="music" title="The player · ⌥⌘Q">${esc(playing.title)}</button> · ${esc(playing.artist)}${state.music.state === 'playing' ? '' : state.music.ducked === 'pause' ? ' · held while a chat asks you' : ' · paused'}${musicEq(state.music)}</p>`
     : '';
 
   setKids(el.querySelector('.hfoot'), [
