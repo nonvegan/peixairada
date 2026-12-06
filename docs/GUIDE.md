@@ -132,8 +132,7 @@ setup file, and how the pictures are made.
   people on the PRs of the chats in view (GitHub's mark unfolds their faces; a face narrows the list to that person's
   chats, and again lets go) and the fish's lane. On the right the machine: a repo being cloned, the board's own
   update, loops held back, CPU and memory (a tag and a pie, the figure from 80 % up and under the pointer), your
-  plan's limits, a meter per window, each named — 5h, the week, a model's own week (Fable's, on Max), a cap in money
-  —, keeping the Mac awake — one cup whose word says which of three holds and whose click picks one: sleeps as usual,
+  plan's limits, compact meters (5H, W, F, $), or just the fullest cap on money-only plans, keeping the Mac awake — one cup whose word says which of three holds and whose click picks one: sleeps as usual,
   awake while the board runs, or awake with the lid closed too (by Touch ID where sudo takes it) —, and the time.
   Narrow, the bar gives way in order — the fish's lane, then words to their glyphs (the faces to GitHub's mark), then
   the meters' figures, then their names, then the faces — and the asking count and the clock never go. A click on the

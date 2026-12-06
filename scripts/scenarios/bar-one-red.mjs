@@ -79,8 +79,8 @@ export default async function (ctx) {
   ctx.assert.deepEqual(
     out.plan,
     [
-      ['5h', 'var(--spend)', '42%'],
-      ['week', 'var(--ink)', '!93%'],
+      ['5H', 'var(--spend)', '42%'],
+      ['W', 'var(--ink)', '!93%'],
     ],
     "and the plan usage: the week's meter past 90 % the ink and a !, the session's its colour and none",
   );
