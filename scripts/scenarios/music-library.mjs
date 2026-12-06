@@ -3,11 +3,12 @@
 // the playing song's artist and album open their pages in the tab, back step by step to where it was, the keys with it;
 // its heart. Search: asked once the typing rests, the box keeping its words through every draw; a song found plays, its +
 // is a tick and it is next; nothing found says so; esc empties the box, then puts the card away. Library: your playlists,
-// Liked songs; one of yours played from a song on; one that is not yours closed, and playing all the same; a long list by
+// Liked songs, both in sight; one pressed plays, its arrow opens it; one of yours played from a song on; one that is not yours closed, and playing all the same; a long list by
 // pages as it is scrolled; a row's menu by ··· and by a right-click, which leaves the card up. A sign-in from before your
 // library was asked for: its tab asks for another, and has it once given. The keys alone: the tabs, the rows. The launcher
 // behind a star: ⏎ plays, before the answer too; ⌥⏎ adds and it stays up; → opens an artist in the card; your playlists
-// with no words. In a low window the rows give way, not the remote.
+// with no words. The card comes up on your library while nothing is queued, a tab picked by hand staying. In a low window
+// the rows give way, not the remote.
 import { waitFor } from '../../lib/testserver.mjs';
 import { startFakeSpotify } from '../fakes/fakespotify.mjs';
 
@@ -33,9 +34,10 @@ export default async function (ctx) {
   const rows = () => ctx.evaluate(`[...document.querySelectorAll('#mlist .mrow .qt')].map(el => el.textContent)`);
 
   const row = title =>
-    `[...document.querySelectorAll('#mlist .mrow')].find(el => el.querySelector('.qt').textContent === ${JSON.stringify(title)})`;
+    `[...document.querySelectorAll('#mlist li')].find(el => el.querySelector('.qt').textContent === ${JSON.stringify(title)})`;
 
   const press = (title, sel = '.mgo') => ctx.evaluate(`${row(title)}.querySelector(${JSON.stringify(sel)}).click()`);
+  const into = title => press(title, 'button.minto'); // the arrow at its end
   const tab = name => click(`#musicp [data-m="tab"][data-id="${name}"]`);
   const shows = title => ctx.waitFor(`!!${row(title)}`, { what: `${title} in the list` });
 
@@ -123,7 +125,7 @@ export default async function (ctx) {
     );
 
     out.shotArtist = await shot('artist');
-    await press('Brackish');
+    await into('Brackish');
     await shows('Kelp Forest');
     ctx.assert.equal(await text('#mlist .mback'), 'The Anchovies');
     out.album = await text('#mlist .mphd');
@@ -141,7 +143,9 @@ export default async function (ctx) {
     await shows('Night Nets');
 
     ctx.assert.equal(
-      await ctx.evaluate(`document.activeElement.closest('.mrow')?.querySelector('.qt').textContent`),
+      await ctx.evaluate(
+        `document.activeElement.matches('.mgo') && document.activeElement.closest('.mrow').querySelector('.qt').textContent`,
+      ),
       'Brackish',
       'back on the row it was opened from',
     );
@@ -163,7 +167,22 @@ export default async function (ctx) {
     await signIn(await ctx.waitFor('window.__opened', { what: 'Spotify’s page' }));
     await shows('Liked songs');
     await shows('Lisbon at night');
-    out.library = await ctx.evaluate(`[...document.querySelectorAll('#mlist .mrow .qa')].map(el => el.textContent)`);
+    out.library = await ctx.evaluate(`[...document.querySelectorAll('#mlist li .qa')].map(el => el.textContent)`);
+
+    // yours and the playlists, both in sight at its top
+    out.top = await ctx.evaluate(
+      `(() => { const box = ${find('#mlist')}.getBoundingClientRect(); return [...document.querySelectorAll('#mlist li')].filter(el => el.getBoundingClientRect().bottom <= box.bottom).map(el => el.querySelector('.qt').textContent); })()`,
+    );
+
+    ctx.assert.deepEqual(out.top, [
+      'Liked songs',
+      'Albums',
+      'Played lately',
+      'Friday deploys',
+      'Deep work',
+      'Lisbon at night',
+    ]);
+
     out.shotLibrary = await shot('library');
 
     // the heart, now that it may
@@ -174,24 +193,45 @@ export default async function (ctx) {
     await click('#musicp .mtop .mheart');
     await ctx.waitFor(`${find('#musicp .mtop .mheart')}.getAttribute('aria-pressed') === 'true'`, { what: 'liked' });
     ctx.assert.equal(spotify.catalog.liked[0], 'spotify:track:track2');
-    await ctx.waitFor(`${row('Liked songs')}.querySelector('.qa').textContent === '4 songs'`, { what: 'counted' });
+    await ctx.waitFor(`${row('Liked songs')}.querySelector('.qa').textContent === '4'`, { what: 'counted' });
+
+    // pressed, a playlist plays, where it is; so do Liked songs and what you played lately, by name; your albums open
+    await press('Friday deploys');
+    await plays('Low Tide');
+    ctx.assert.deepEqual(spotify.bodies['PUT /v1/me/player/play'], { context_uri: 'spotify:playlist:friday' });
+    await ctx.waitFor(`${row('Friday deploys')}.matches('.on:has(.meq)')`, { what: 'it is what plays' });
+    ctx.assert.equal(await ctx.evaluate(`!!${find('#mlist .mback')}`), false, 'not opened');
+    out.shotPlaying = await shot('playing');
+    await press('Liked songs');
+    await plays('Kelp Forest');
+    ctx.assert.equal(spotify.bodies['PUT /v1/me/player/play'].uris.length, 4);
+    await ctx.waitFor(`${row('Liked songs')}.matches('.on:has(.meq)')`, { what: 'Liked songs, playing' });
+    await press('Played lately');
+    await plays('Cold Water');
+    await press('Albums');
+    await ctx.waitFor(`${find('#mlist .mphd b')}?.textContent === 'Albums'`, { what: 'the albums, opened' });
+    await shows('Night Nets');
+    await press('Night Nets');
+    await plays('Night Trawler');
+    await click('#mlist .mback');
+    await shows('Lisbon at night');
 
     // a playlist that is not yours: closed, and it plays; one of yours, from a song on
-    await press('Lisbon at night');
+    await into('Lisbon at night');
     await ctx.waitFor(`${find('#mlist .msay')}?.textContent.includes('your own playlists only')`, { what: 'closed' });
     out.shotClosed = await shot('closed');
     await click('#mlist [data-m="playall"]');
     await plays('Day 1');
     await click('#mlist .mback');
     await shows('Deep work');
-    await press('Deep work');
+    await into('Deep work');
     await shows('Tide Table');
     await press('Tide Table');
     await plays('Tide Table');
 
     // Liked songs: no set of Spotify's, so by name, from the one clicked on
     await click('#mlist .mback');
-    await press('Liked songs');
+    await into('Liked songs');
     await shows('Tidepool');
     await press('Tidepool');
     await plays('Tidepool');
@@ -206,7 +246,7 @@ export default async function (ctx) {
     await tab('library');
     await press('Albums');
     await shows('The Long Logbook');
-    await press('The Long Logbook');
+    await into('The Long Logbook');
     await shows('Day 50');
     ctx.assert.equal((await rows()).length, 50);
     await ctx.evaluate(`${find('#mlist')}.scrollTop = 1e6`);
@@ -276,8 +316,13 @@ export default async function (ctx) {
     await menuPress('Open in Spotify');
     ctx.assert.equal(await ctx.evaluate('window.__opened'), 'https://open.spotify.com/track/track5');
 
-    // the keys alone: ← back, ↓ from the box to the rows, ↑ back to it, the tabs
+    // the keys alone: ← back, → into one, ↓ from the box to the rows, ↑ back to it, the tabs
     await ctx.evaluate(`${find('#mlist .mrow .mgo')}.focus()`);
+    await key('ArrowLeft');
+    await shows('The Anchovies');
+    await ctx.evaluate(`${row('The Anchovies')}.querySelector('.mgo').focus()`);
+    await key('ArrowRight');
+    await ctx.waitFor(`${find('#mlist .mphd b')}?.textContent === 'The Anchovies'`, { what: '→, into the artist' });
     await key('ArrowLeft');
     await shows('The Anchovies');
     await ctx.evaluate(`${find('#mfindq')}.focus()`);
@@ -362,6 +407,75 @@ export default async function (ctx) {
     ctx.assert.match(out.star[0], /^Friday deploys/);
     await key('Enter');
     await ctx.waitFor(`${find('#sbMusic')}.textContent.includes('Low Tide')`, { what: 'the playlist, from its start' });
+
+    // the card comes up on the tab it was left on; with nothing queued, on your library, and back once something is
+    const on = () => ctx.evaluate(`${find('#musicp [role="tab"][aria-selected="true"]')}.textContent`);
+    const close = () => click('#musicp [data-m="close"]');
+    const comesUpOn = name => waitFor(async () => (await on()) === name, { what: `${name}, as it comes up` });
+
+    await click('#sbMusic');
+    await tab('next');
+    await shows('Sardine Season');
+
+    ctx.assert.deepEqual(
+      await ctx.evaluate(`[...document.querySelectorAll('#musicp [role="tab"]')].map(el => el.textContent)`),
+      ['Library', 'Up next', 'Search'],
+    );
+
+    // …each as wide as the next, the card as high on one as on another
+    out.sizes = [];
+
+    for (const name of ['library', 'search', 'next']) {
+      await tab(name);
+
+      out.sizes.push(
+        await ctx.evaluate(
+          `[${find('#musicp')}, ...document.querySelectorAll('#musicp [role="tab"]')].map(el => { const at = el.getBoundingClientRect(); return [at.width, at.height, at.top].map(Math.round).join(); }).join(' ')`,
+        ),
+      );
+    }
+
+    ctx.assert.equal(new Set(out.sizes).size, 1, JSON.stringify(out.sizes));
+
+    ctx.assert.equal(
+      await ctx.evaluate(
+        `new Set([...document.querySelectorAll('#musicp [role="tab"]')].map(el => Math.round(el.getBoundingClientRect().width))).size`,
+      ),
+      1,
+      'the tabs alike',
+    );
+
+    await close();
+    await click('#sbMusic');
+    ctx.assert.equal(await on(), 'Up next');
+    await close();
+    spotify.bare = true;
+    await click('#sbMusic');
+    await comesUpOn('Library');
+    await shows('Friday deploys');
+    await tab('next');
+
+    await ctx.waitFor(`${find('#mlist .msay')}?.textContent === 'Nothing queued'`, {
+      what: 'picked by hand, it stays',
+    });
+
+    await close();
+    await click('#sbMusic');
+    ctx.assert.equal(await on(), 'Library', 'at once: it is known');
+    await close();
+    spotify.bare = false;
+    await click('#sbMusic');
+    await comesUpOn('Up next');
+    await close();
+    const player = spotify.player;
+
+    spotify.player = null;
+    await ctx.waitFor(`!${find('#sbMusic')}.textContent.includes('Low Tide')`, { what: 'nothing playing' });
+    await click('#sbMusic');
+    ctx.assert.equal(await on(), 'Library', 'nothing playing: the same');
+    await close();
+    spotify.player = player;
+    await ctx.waitFor(`${find('#sbMusic')}.textContent.includes('Low Tide')`, { what: 'playing again' });
 
     // dark, and a low window: the rows give way
     await ctx.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'dark' }] });

@@ -1,9 +1,9 @@
 // Shuffle and repeat (2026-12-06, later still; js/music.js's musicBtns, musicMode), against the fake Spotify. What this
 // checks: in the card, either side of back · play · next, off at first; shuffle turned, said by more than its colour, Up
 // next the shuffled one; repeat going off → the whole list → this song → off, two quick presses two steps, the keys staying
-// on it; a song on repeat said in Up next and under the list; turned on another device, the board follows, the queue too;
+// on it; a song on repeat said under the list, and no word of it in Up next; turned on another device, the board follows, the queue too;
 // what Spotify does not let be turned greyed or stepped over, a refusal put back; on the bar and under the list a part of
-// their own, pressed there with no card; the launcher's rows; a list that showed everything shows them too.
+// their own, pressed there with no card; the launcher's rows; under the list every part, for a set kept from before, once.
 import { waitFor } from '../../lib/testserver.mjs';
 import { startFakeSpotify } from '../fakes/fakespotify.mjs';
 
@@ -13,8 +13,7 @@ export const meta = {
   server: true,
   fixture: 'auto',
   env: { SPOTIFY_API: spotify.url, SPOTIFY_ACCOUNTS: spotify.url, MUSIC_POLL_MS: '400' },
-  // as a browser kept them before shuffle and repeat were a part
-  prefs: { musicListParts: 'cover bars title artist album device progress time controls volume next'.split(' ') },
+  prefs: { musicListParts: ['cover', 'title', 'controls'] }, // as a browser kept them before every part was ticked there
 };
 
 export default async function (ctx) {
@@ -46,7 +45,12 @@ export default async function (ctx) {
 
     await (await fetch(page.headers.get('location'))).text();
     await ctx.waitFor(`${find('#sbMusic')}?.textContent.includes('Low Tide')`, { what: 'what plays' });
-    ctx.assert.equal(await ctx.evaluate(`!!${find('#sbMusicCtl')}`), false, 'not on the bar unless ticked');
+
+    ctx.assert.equal(
+      await ctx.evaluate(`!!${find('#sbMusicCtl [data-m="shuffle"]')}`),
+      false,
+      'not on the bar unless ticked',
+    );
 
     // the card: either side of back · play · next, both off
     await click('#sbMusic');
@@ -68,6 +72,10 @@ export default async function (ctx) {
     await ctx.waitFor(`${find('#mlist .mrow .qt')}?.textContent === 'Harbour Lights'`, { what: 'the shuffled queue' });
 
     // repeat: two quick presses are two steps, the keys stay on it
+    await ctx.evaluate(
+      `(() => { window.__said = []; new MutationObserver(() => { const now = ${find('#musicp [data-m="repeat"]')}?.getAttribute('aria-label'); if (now && now !== __said.at(-1)) __said.push(now); }).observe(${find('#musicp')}, { subtree: true, childList: true, attributes: true }); })()`,
+    );
+
     await ctx.evaluate(`${find('#musicp [data-m="repeat"]')}.focus()`);
     await click('#musicp [data-m="repeat"]');
     ctx.assert.equal(await label('#musicp', 'repeat'), 'Repeat: the whole list');
@@ -75,7 +83,14 @@ export default async function (ctx) {
     ctx.assert.equal(await label('#musicp', 'repeat'), 'Repeat: this song');
     ctx.assert.equal(await ctx.evaluate('document.activeElement.dataset.m'), 'repeat');
     await waitFor(() => spotify.player.repeat_state === 'track', { what: 'this song, on repeat at Spotify' });
-    await ctx.waitFor(`${find('#mlist .msay')}?.textContent.startsWith('This song is on repeat')`, { what: 'said' });
+    await ctx.waitFor(`${find('#mlist .msay')}?.textContent === 'Nothing queued'`, { what: 'nothing but itself' });
+
+    ctx.assert.deepEqual(
+      await ctx.evaluate('__said'),
+      ['Repeat: the whole list', 'Repeat: this song'],
+      'never back to the first by its answer',
+    );
+
     await ctx.settle();
     out.shotCard = await ctx.shot('card');
     await click('#musicp [data-m="repeat"]');
@@ -124,6 +139,13 @@ export default async function (ctx) {
     // under the list: there, as all of it was
     await set('#musicPlace', 'list');
     await ctx.waitFor(`!!${find('#mstrip [data-m="shuffle"]')}`, { what: 'under the list, as the rest' });
+
+    ctx.assert.equal(
+      await ctx.evaluate(`document.querySelectorAll('#musicParts input:not(:checked)').length`),
+      0,
+      'every part is ticked there',
+    );
+
     await click('#mstrip [data-m="repeat"]');
 
     await ctx.waitFor(`${find('#mstrip .msnext')}?.textContent === 'Next · this song, on repeat'`, {

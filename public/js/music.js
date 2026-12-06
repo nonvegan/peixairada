@@ -20,8 +20,10 @@ const mplay = {
   artFor: null, // the track whose cover was asked for
   queue: null,
   queueFor: null, // what the queue was asked for: the track, and shuffle and repeat as they were (`queueKey`)
+  queueAsks: 0,
   queueOf: null, // the track `queue` follows: the strip's *Next* never names the one playing
   from: null, // what it plays from: {name, uri}
+  pressed: {}, // shuffle and repeat as pressed, each till its press is answered: {shuffle: {to}, repeat: {to}}
   devices: null,
   devOpen: false,
   err: null, // the last press's failure, in the source's words
@@ -32,8 +34,8 @@ const mplay = {
 
 const MUSIC_NAMES = { spotify: 'Spotify', youtube: 'YouTube Music' };
 
-// the parts, in the order Settings lists them (on the bar the bars come after the words, then the controls, a segment of
-// their own)
+// the parts, in the order Settings lists them (on the bar the bars come first, and the controls last, a segment of their
+// own)
 const MUSIC_PARTS = 'cover bars title artist album device progress time controls modes volume next'.split(' ');
 
 const MUSIC_LIST_ONLY = ['album', 'volume', 'next']; // what only the list's foot has the room for
@@ -127,10 +129,10 @@ const musicWhere = ({ device }) =>
     ? `<span class="mwhere">${MI.device}<span>${device.here && device.id ? 'This computer' : esc(device.name)}</span></span>`
     : '';
 
-/** What the bar's segment shows: the parts ticked — the cover, title · artist (paused, the title steps back and
- *  says so in the artist's place: `held` for a question), where it plays, the time, the bars (still when paused; last, so
- *  beside the controls) and the track's progress, a line along its foot (slots `musicFill` writes: never markup, or each
- *  second would redraw them). None ticked, or nothing to show: the note, the title out of sight; signed out, its name. */
+/** What the bar's segment shows: the parts ticked — the bars (still when paused), the cover at their right, title · artist
+ *  (paused, the title steps back and says so in the artist's place: `held` for a question), where it plays, the time and
+ *  the track's progress, a line along its foot (slots `musicFill` writes: never markup, or each second would redraw
+ *  them). None ticked, or nothing to show: the note, the title out of sight; signed out, its name. */
 function musicInner(music, parts) {
   const track = music?.track;
   const has = part => parts.includes(part);
@@ -140,7 +142,7 @@ function musicInner(music, parts) {
   }
 
   if (musicUnset(music) || !track) return NOTE_SVG;
-  const out = [];
+  const out = has('bars') ? [musicEq(music)] : []; // first: at the cover's left
 
   if (has('cover')) {
     out.push(
@@ -160,7 +162,6 @@ function musicInner(music, parts) {
   if (words.length) out.push(`<span class="mt${still ? ' still' : ''}">${words.join(' · ')}</span>`);
   if (has('device')) out.push(musicWhere(music));
   if (has('time')) out.push('<span class="mtm"></span>');
-  if (has('bars')) out.push(musicEq(music)); // last: beside the controls
   const line = has('progress') ? `<span class="mln${still ? ' still' : ''}" aria-hidden="true"><i></i></span>` : '';
 
   return (out.join('') || `${NOTE_SVG}<span class="vh">${esc(track.title)}</span>`) + line;
@@ -507,6 +508,7 @@ function musicOpen() {
   const panel = $('#musicp');
 
   panel.hidden = false;
+  mlibCome();
   musicDraw();
   musicPlaceCard();
   renderBar();
@@ -548,12 +550,19 @@ function musicKey() {
   else musicOpen();
 }
 
+/** The server's word on what plays — a mode just pressed over it: the answer to the press before knows nothing of it. */
+function musicTake(said) {
+  const held = Object.entries(mplay.pressed).map(([mode, { to }]) => [mode, to]);
+
+  state.music = said && { ...said, ...Object.fromEntries(held) };
+}
+
 /** A press on the remote: the summary after it, said at once; a failure (false) in the card, in the source's words. */
 async function musicDo(what, extra = {}) {
   let done = false;
 
   try {
-    state.music = await api('POST', '/api/music', { do: what, ...extra });
+    musicTake(await api('POST', '/api/music', { do: what, ...extra }));
     mplay.err = null;
     done = true;
   } catch (error) {
@@ -568,18 +577,24 @@ async function musicDo(what, extra = {}) {
 /** Shuffle turned, or repeat to its next (or `mode`): shown at once, so two quick presses are two; put back if refused. */
 async function musicMode(what, mode = null) {
   const was = state.music;
-  const said = what === 'shuffle' ? { shuffle: !was.shuffle } : { repeat: mode || repeatNext(was) };
+  const press = { to: what === 'shuffle' ? !was.shuffle : mode || repeatNext(was) };
 
-  state.music = { ...was, ...said };
+  mplay.pressed[what] = press;
+  musicTake(was);
   mplay.queueFor = queueKey(state.music); // read a little later: Spotify's queue follows late
   musicChanged();
+  const done = await musicDo(what, what === 'shuffle' ? { on: press.to } : { mode: press.to });
 
-  if (await musicDo(what, what === 'shuffle' ? { on: said.shuffle } : { mode: said.repeat })) return musicQueueSoon();
-  const [key] = Object.keys(said);
+  if (mplay.pressed[what] === press) {
+    delete mplay.pressed[what];
 
-  if (state.music?.[key] !== said[key]) return;
-  state.music = { ...state.music, [key]: was[key] };
-  musicChanged();
+    if (!done) {
+      state.music = { ...state.music, [what]: was[what] };
+      musicChanged();
+    }
+  }
+
+  if (done) musicQueueSoon();
 }
 
 /** A press on one of the remote's buttons, wherever it is. */
@@ -596,6 +611,7 @@ async function musicQueueLoad() {
 
   if (!(mplay.open || foot) || !id || mplay.queueFor === asked || !musicCan('queue')) return;
   mplay.queueFor = asked;
+  const nth = ++mplay.queueAsks;
   let queue = [];
   let from = null;
 
@@ -603,9 +619,10 @@ async function musicQueueLoad() {
     ({ queue, from } = await api('GET', '/api/music/queue'));
   } catch {} // none said: the card says nothing is queued
 
-  if (mplay.queueFor !== asked) return;
+  if (mplay.queueFor !== asked || mplay.queueAsks !== nth) return; // of a card closed since too: the newest ask's answer
   Object.assign(mplay, { queue, from });
   mplay.queueOf = id;
+  if (mplay.open) mlibQueueIn();
   musicDraw();
   musicStrip();
 }

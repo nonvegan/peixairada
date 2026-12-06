@@ -358,7 +358,7 @@ async function connect() {
       lunchChanged();
     }
 
-    state.music = snapshot.music || null;
+    musicTake(snapshot.music || null);
     musicChanged();
     if (state.paneMusic) post({ type: 'music', do: 'say' }); // what its tab plays, for a server or a page that is new
 
@@ -614,7 +614,7 @@ async function connect() {
   es.addEventListener('music-do', event => post({ ...JSON.parse(event.data), type: 'music' }));
 
   es.addEventListener('music', event => {
-    state.music = JSON.parse(event.data);
+    musicTake(JSON.parse(event.data));
     musicChanged();
   });
 }

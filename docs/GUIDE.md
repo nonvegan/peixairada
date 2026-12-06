@@ -266,11 +266,12 @@ app, a speaker, a browser —; the board shows it and has its buttons: in the st
   API* ticked, the redirect URI `http://127.0.0.1:7333/callback`; its client ID goes in Settings › Music, then *Sign in…*.
   Playing, pausing and skipping want Premium.
 - **Shuffle and repeat** are either side of the buttons, for Spotify: repeat goes from off to the whole list, to this song.
-- **The player's card has three tabs**, for Spotify. *Up next*: a click on a song skips to it. *Search*: songs, artists,
-  albums, playlists. *Library*: your playlists, Liked songs, saved albums, what you played lately. A click on a song plays
-  it and the list goes on from there; **+** adds it to the queue; ··· or a right-click has the rest. The artist's and the
-  album's names under the title open theirs, and the heart saves the song. Signed in before there was a Library tab, you
-  sign in once more there.
+- **The player's card has three tabs**, for Spotify. *Library*: Liked songs, saved albums, what you played lately, your
+  playlists; the card comes up on it while nothing is queued. *Up next*: a click on a song skips to it. *Search*: songs,
+  artists, albums, playlists. A click on a playlist, an album or an artist plays it, the arrow at its end opens it. A click
+  on a song plays it and the list goes on from there; **+** adds it to the queue; ··· or a right-click has the rest. The
+  artist's and the album's names under the title open theirs, and the heart saves the song. Signed in before there was a
+  Library tab, you sign in once more there.
 - **⌥⌘L, then `*`** and a few words finds a song from anywhere: ⏎ plays it, ⌥⏎ adds it to the queue, → opens an artist, an
   album or a playlist. `*` alone lists your playlists.
 - **YouTube Music** has no API: the board drives the player already playing it, with no search, queue or library.
