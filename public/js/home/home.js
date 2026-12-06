@@ -341,7 +341,13 @@ function drawHome() {
   setKids(el.querySelector('.hlist'), list);
   setHtml(el.querySelector('.hlunch'), lunchHomeHtml());
 
+  const playing = !musicIsOff() && !musicUnset() && state.music.track;
+  const song = playing
+    ? `<p class="hday"><button class="hgo" data-go="music" title="The player · ⌥⌘Q">${esc(playing.title)}</button> · ${esc(playing.artist)}${state.music.state === 'playing' ? '' : state.music.ducked === 'pause' ? ' · held while a chat asks you' : ' · paused'}</p>`
+    : '';
+
   setKids(el.querySelector('.hfoot'), [
+    ...(song ? [song] : []),
     `<p class="hday">${day}</p>`,
     '<div class="hkeys"><kbd>⌥⌘L</kbd> anything <s>·</s> <kbd>⌥⌘K</kbd> find <s>·</s> <kbd>⌥⌘N</kbd> new <s>·</s> <kbd>?</kbd> keys <s>·</s> <button class="hgo" data-go="tour" title="The board’s main parts, one at a time — a couple of minutes">the tour</button></div>',
   ]);
@@ -363,6 +369,7 @@ $('#log').addEventListener('click', async event => {
   const go = event.target.closest('#home [data-go]')?.dataset.go;
 
   if (go === 'tour') tourStart();
+  else if (go === 'music') setTimeout(musicOpen);
   else if (go === 'out') {
     home.out = null;
     drawHome();
