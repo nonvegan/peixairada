@@ -150,7 +150,8 @@ export function setNotificationsOn(value) {
 // limits polled over time (and the server polling for them with no page open), `tokens` each reply's four counts and
 // its chat, and with it `names` each chat's name, `projects` its folder and project and `model` each reply's model;
 // `uses` how often each kind of thing is opened or pressed (server/uses.mjs).
-export const TRACKING_KINDS = ['usage', 'tokens', 'names', 'projects', 'model', 'uses'];
+// `credits` (2026-12-06) is a call rather than a record: what is left of the usage credits, asked beside the usage.
+export const TRACKING_KINDS = ['usage', 'credits', 'tokens', 'names', 'projects', 'model', 'uses'];
 export let tracking = Object.fromEntries(TRACKING_KINDS.map(kind => [kind, false]));
 
 // what hangs off the tokens: on only with them

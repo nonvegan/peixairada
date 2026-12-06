@@ -189,7 +189,7 @@ setup file, and how the pictures are made.
   usage opens its panel (a page on a tab steps aside for it; the keys go into it, and Esc puts it away; the launcher's
   *Plan usage* opens it too): what is so (a limit reached and when it is back, else the window furthest ahead of its
   clock), each window's use against an even pace (where it would be by now, spent evenly) — in dollars for a cap in
-  money; extra usage on an Enterprise seat by the month Anthropic documents, from 00:00 UTC on the 1st —, the balance of purchased usage credits, its graph
+  money; extra usage on an Enterprise seat by the month Anthropic documents, from 00:00 UTC on the 1st —, the balance of purchased usage credits if enabled in Settings, its graph
   over time — up to now or the whole window, a click on its *now*; to what is in it or to the cap, a click on its top
   — and the windows before it (‹ ›), the week by product, and your chats' tokens by project. Nothing in it is a
   forecast: every number is the usage call's or the clock's.
@@ -796,7 +796,7 @@ a SQLite file readable by you alone (Node 22.13 or later; an older one keeps non
 
 **What leaves your machine**: only `gh` (PR states, clones, a search for your open PRs every few minutes, and what you
 press in PRs: answers, reviews, a check run again, a merge), the plan-usage call (while a page shows it, and on its
-own while Settings › Usage keeps it), Jira (once you set it up), `claude -p` for a Slack draft you send (its words and its place, through your Claude's Slack connector) and Home's Slack catch-up (at your press: what it finds goes to Claude, as in any chat), and for the watch over your chats' threads while its switch is on, for a thread's last word (at your press: the thread as the chat has it and the PRs' titles), for a PR's second opinion (only with Settings › PRs' switch on: the message that named the PR in a chat
+own while Settings › Usage keeps it), with it your usage credits' balance (once you turn it on there), Jira (once you set it up), `claude -p` for a Slack draft you send (its words and its place, through your Claude's Slack connector) and Home's Slack catch-up (at your press: what it finds goes to Claude, as in any chat), and for the watch over your chats' threads while its switch is on, for a thread's last word (at your press: the thread as the chat has it and the PRs' titles), for a PR's second opinion (only with Settings › PRs' switch on: the message that named the PR in a chat
 that does not own it, the reply after it, both chats' titles and the PR's title, author and branch — to Claude, as
 any of your chats' words go) and for a plugin's question (when you press what asks it), the
 chat's GitHub calls (once you join one — with none, a look for an invitation every ten minutes) and, for a GIF a
