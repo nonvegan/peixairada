@@ -2,8 +2,11 @@
 // by PKCE on a listener of its own, the refresh token kept 0600 in the state folder and never in the setup file, what
 // plays read and its `music` event, the remote, the cover through the server; refused things said by why: a sign-in
 // that is no one's, one you said no to, Premium, no device, Spotify's 429, a refresh token let go. A chat asking you does
-// what Settings › Music says, and its undoing leaves alone what you changed meanwhile; a muted chat does nothing. The
-// sign-in's listener is on the port the app is registered with, said, and a port taken is a 409 that says so.
+// what Settings › Music says — nothing, reduce to its percent, pause and play again or not —, and its undoing leaves
+// alone what you changed meanwhile; a muted chat does nothing, nor does music switched off. The sign-in's listener is on
+// the port the app is registered with, said, its state said (the callback server's mark), and a port taken is a 409
+// that says so. Switched off, nothing is asked of Spotify, a sign-in and a command are refused, and the setup keeps
+// the source, the app and the sign-in for when it is on again.
 import './env.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -32,12 +35,59 @@ test('cleanSetup: a source built, a client ID of 32 hex digits or none yet; null
   });
 
   assert.deepEqual(
-    cleanSetup({ music: { source: 'spotify', onAsk: 'keep' } }, true).setup.music,
+    cleanSetup({ music: { source: 'spotify', onAsk: 'keep', lowerTo: 33, resume: true } }, true).setup.music,
     { source: 'spotify' },
-    'keep playing is the default, not written',
+    'do nothing, 33 % and playing again are the defaults, not written',
+  );
+
+  assert.deepEqual(
+    cleanSetup({ music: { source: 'spotify', onAsk: 'lower', lowerTo: 120 } }, true).setup.music,
+    { source: 'spotify', onAsk: 'lower', lowerTo: 95 },
+    'the percent clamped, 5 to 95',
+  );
+
+  assert.deepEqual(cleanSetup({ music: { source: 'spotify', lowerTo: 2.4 } }, true).setup.music, {
+    source: 'spotify',
+    lowerTo: 5,
+  });
+
+  assert.deepEqual(cleanSetup({ music: { source: 'spotify', onAsk: 'pause', resume: false } }, true).setup.music, {
+    source: 'spotify',
+    onAsk: 'pause',
+    resume: false,
+  });
+
+  // the morning's four, as a file on disk may still hold them: read as today's three
+  assert.deepEqual(cleanSetup({ music: { source: 'spotify', onAsk: 'resume' } }).setup.music, {
+    source: 'spotify',
+    onAsk: 'pause',
+  });
+
+  assert.deepEqual(cleanSetup({ music: { source: 'spotify', onAsk: 'stay' } }).setup.music, {
+    source: 'spotify',
+    onAsk: 'pause',
+    resume: false,
+  });
+
+  assert.deepEqual(
+    cleanSetup({ music: { source: 'spotify', clientId: ID, onAsk: 'shout' } }).setup.music,
+    { source: 'spotify', clientId: ID },
+    'a file: an unknown one is do nothing, the rest kept',
   );
 
   assert.match(cleanSetup({ music: { source: 'spotify', onAsk: 'shout' } }, true).error, /not what a question does/);
+  assert.match(cleanSetup({ music: { source: 'spotify', lowerTo: 'half' } }, true).error, /not a percent/);
+
+  // the switch: off kept with what is set up, or alone with no source; a source still wanted when on
+  assert.deepEqual(cleanSetup({ music: { source: 'spotify', clientId: ID, off: true } }, true).setup.music, {
+    source: 'spotify',
+    clientId: ID,
+    off: true,
+  });
+
+  assert.deepEqual(cleanSetup({ music: { off: true } }, true).setup.music, { off: true });
+  assert.deepEqual(cleanSetup({ music: { source: 'spotify', off: false } }, true).setup.music, { source: 'spotify' });
+  assert.match(cleanSetup({ music: {} }, true).error, /not a source/);
   assert.match(cleanSetup({ music: { source: 'winamp' } }, true).error, /not a source — spotify/);
   assert.match(cleanSetup({ music: { source: 'spotify', clientId: 'abc' } }, true).error, /not a Spotify client ID/);
   assert.equal(cleanSetup({ music: 'spotify' }).setup.music, undefined, 'not strict: a bad one is dropped, not kept');
@@ -111,7 +161,7 @@ test(
     try {
       assert.deepEqual(
         (await srv.api('api/music')).body,
-        { source: null, state: 'off', redirect: null },
+        { source: null, state: 'off', redirect: null, listener: 'off' },
         'no source: off (a test server listens on any port, so no redirect to name)',
       );
 
@@ -310,7 +360,7 @@ test(
 );
 
 test(
-  'a chat asking you: paused and played again, lowered and back, paused for good, kept playing; a muted chat does nothing',
+  'a chat asking you: paused and played again, reduced to its percent and back, paused for good, nothing; a muted chat and music off do nothing',
   { timeout: 90_000 },
   async () => {
     const spotify = await startFakeSpotify();
@@ -346,54 +396,67 @@ test(
     const playing = () => spotify.player.is_playing;
     const still = () => new Promise(resolve => setTimeout(resolve, 1500));
 
+    const app = { source: 'spotify', clientId: spotify.clientId };
+
     try {
-      await putMusic(srv, { source: 'spotify', clientId: spotify.clientId, onAsk: 'resume' });
+      await putMusic(srv, { ...app, onAsk: 'pause' });
       await signIn(srv);
       await waitFor(async () => (await srv.api('api/music')).body.state === 'playing', { what: 'signed in' });
 
-      // pause, and play again once answered
+      // full pause, and play again once answered (its default)
       ask(true);
       await waitFor(() => !playing(), { what: 'paused for the question' });
       assert.equal((await srv.api('api/music')).body.ducked, 'pause');
       ask(false);
       await waitFor(playing, { what: 'playing again once answered' });
 
-      // lower to a third, and back
-      await putMusic(srv, { source: 'spotify', clientId: spotify.clientId, onAsk: 'lower' });
+      // reduced to 50 % of what it was, and back
+      await putMusic(srv, { ...app, onAsk: 'lower', lowerTo: 50 });
       assert.equal(spotify.devices[0].volume_percent, 60);
       ask(true);
-      await waitFor(() => spotify.devices[0].volume_percent === 20, { what: 'lowered to a third' });
+      await waitFor(() => spotify.devices[0].volume_percent === 30, { what: 'reduced to half' });
       assert.equal(playing(), true, 'still playing');
       ask(false);
       await waitFor(() => spotify.devices[0].volume_percent === 60, { what: 'back up' });
 
       // …but a volume you moved meanwhile is yours
       ask(true);
-      await waitFor(() => spotify.devices[0].volume_percent === 20, { what: 'lowered again' });
+      await waitFor(() => spotify.devices[0].volume_percent === 30, { what: 'reduced again' });
       await srv.post('api/music', { do: 'volume', pct: 45 });
       ask(false);
       await waitFor(async () => (await srv.api('api/music')).body.ducked === null, { what: 'undone' });
       await still();
       assert.equal(spotify.devices[0].volume_percent, 45);
 
-      // pause, and stay paused
-      await putMusic(srv, { source: 'spotify', clientId: spotify.clientId, onAsk: 'stay' });
+      // full pause, not to play again
+      await putMusic(srv, { ...app, onAsk: 'pause', resume: false });
       ask(true);
       await waitFor(() => !playing(), { what: 'paused for good' });
       ask(false);
       await still();
       assert.equal(playing(), false, 'still paused once answered');
 
-      // keep playing, the default
+      // do nothing, the default
       await srv.post('api/music', { do: 'play' });
-      await putMusic(srv, { source: 'spotify', clientId: spotify.clientId });
+      await putMusic(srv, app);
       ask(true);
       await still();
       assert.equal(playing(), true, 'kept playing');
       ask(false);
 
+      // music switched off: a question does nothing, and nothing is asked of Spotify
+      await putMusic(srv, { ...app, onAsk: 'pause', off: true });
+      const before = JSON.stringify(spotify.calls);
+
+      ask(true);
+      await still();
+      assert.equal(playing(), true, 'off: the music left be');
+      assert.equal(JSON.stringify(spotify.calls), before, 'off: no call to Spotify');
+      ask(false);
+      await still();
+
       // a muted chat calls you on nothing
-      await putMusic(srv, { source: 'spotify', clientId: spotify.clientId, onAsk: 'resume' });
+      await putMusic(srv, { ...app, onAsk: 'pause' });
       await srv.post(`api/sessions/${chat.id}/mute`, { on: true });
       ask(true);
       await still();
@@ -426,6 +489,7 @@ test("the sign-in's port: the one the app is registered with, said; taken, a 409
     assert.equal((await srv.api('api/music')).body.redirect, redirect, 'said before a source is picked');
     await putMusic(srv, { source: 'spotify', clientId: spotify.clientId });
     assert.equal((await srv.api('api/music')).body.redirect, redirect);
+    assert.equal((await srv.api('api/music')).body.listener, 'off', 'the callback server: off till a sign-in');
 
     // begun twice in a row (Sign in again…): the first listener let go, the port free for the second at once
     for (const time of ['first', 'again']) {
@@ -435,10 +499,12 @@ test("the sign-in's port: the one the app is registered with, said; taken, a 409
       assert.equal(new URL(login.body.url).searchParams.get('redirect_uri'), redirect, `${time}: as registered`);
     }
 
+    assert.equal((await srv.api('api/music')).body.listener, 'on', 'on while a sign-in waits');
     const signed = await signIn(srv);
 
     assert.equal(new URL(signed.back).port, String(port));
     assert.match(signed.words, /Signed in to Spotify/);
+    assert.equal((await srv.api('api/music')).body.listener, 'off', 'off once Spotify sent you back');
 
     // something else on the port: no sign-in, and why
     blocker = createServer();
@@ -448,8 +514,68 @@ test("the sign-in's port: the one the app is registered with, said; taken, a 409
     assert.equal(taken.status, 409);
     assert.equal(taken.body.why, 'port');
     assert.match(taken.body.error, new RegExp(`port ${port} is taken`));
+    assert.equal((await srv.api('api/music')).body.listener, 'taken', 'said taken, till a sign-in starts there');
+
+    // the port free again: a sign-in starts, and the mark is on
+    await new Promise(resolve => blocker.close(resolve));
+    blocker = null;
+    assert.equal((await srv.post('api/music/login', {})).status, 200);
+    assert.equal((await srv.api('api/music')).body.listener, 'on');
   } finally {
     blocker?.close();
+    await srv.stop();
+    await spotify.close();
+  }
+});
+
+test('music switched off: nothing asked of Spotify, a sign-in and a command refused, the setup kept for on again', async () => {
+  const spotify = await startFakeSpotify();
+  const srv = await start(spotify);
+
+  try {
+    await putMusic(srv, { source: 'spotify', clientId: spotify.clientId });
+    await signIn(srv);
+    await waitFor(async () => (await srv.api('api/music')).body.state === 'playing', { what: 'playing' });
+    const events = await musicEvents(srv); // a page listening: the poll would ask
+
+    await waitFor(() => events.snapshot, { what: 'the snapshot' });
+    const off = await putMusic(srv, { source: 'spotify', clientId: spotify.clientId, off: true });
+
+    assert.equal(off.status, 200);
+
+    assert.deepEqual((await srv.api('api/config')).body.music, {
+      source: 'spotify',
+      clientId: spotify.clientId,
+      off: true,
+    });
+
+    const summary = (await srv.api('api/music')).body;
+
+    assert.equal(summary.off, true);
+    assert.equal(summary.state, 'off');
+    assert.equal(summary.track, undefined, 'nothing of what played');
+    const before = JSON.stringify(spotify.calls);
+
+    await new Promise(resolve => setTimeout(resolve, 1500)); // six polls' worth
+    assert.equal(JSON.stringify(spotify.calls), before, 'no call to Spotify while off');
+    const login = await srv.post('api/music/login', {});
+
+    assert.equal(login.status, 409);
+    assert.equal(login.body.why, 'off');
+    assert.match(login.body.error, /music is off/);
+    const act = await srv.post('api/music', { do: 'pause' });
+
+    assert.equal(act.status, 409);
+    assert.equal(act.body.why, 'off');
+    assert.equal((await srv.api('api/music/queue')).body.why, 'off');
+    assert.equal(JSON.stringify(spotify.calls), before, 'none for them either');
+    assert.equal(existsSync(join(srv.dir, 'spotify-token')), true, 'the sign-in kept');
+
+    // on again: what plays is looked at at once, the sign-in as it was
+    await putMusic(srv, { source: 'spotify', clientId: spotify.clientId });
+    await waitFor(async () => (await srv.api('api/music')).body.state === 'playing', { what: 'playing, on again' });
+    assert.equal((await srv.api('api/music')).body.off, undefined);
+  } finally {
     await srv.stop();
     await spotify.close();
   }

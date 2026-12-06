@@ -774,6 +774,7 @@ function renderBar() {
   const st = bar.stats;
   const want = prefs.barStats || [];
   const stat = [];
+  right.push(...musicSeg('right'));
 
   if (want.includes('cpu')) {
     stat.push(
@@ -814,7 +815,6 @@ function renderBar() {
   }
 
   if (stat.length) right.push(`<span class="seg">${stat.join('')}</span>`);
-  right.push(...musicSeg('right')); // music (2026-12-06): what plays, before the usage — its place and look the settings'
 
   if (!usage.off) {
     const ws = (usage.data?.windows || []).filter(win => !uGrant(win));
@@ -860,6 +860,7 @@ function renderBar() {
 
   setHtml($('#sbRight'), right.join(''));
   goatHop();
+  musicFill();
   drawBarPanel();
   fitBar();
 

@@ -55,7 +55,8 @@
     #room .rmeb,
     #room .rmrb,
     #musicp :is(.mpbtn, .mdv),
-    #mstrip .msopen
+    #mstrip :is(.msopen, .mpbtn),
+    #sbMusicCtl .mbc
   ) {
     border: 1px solid color-mix(in srgb, var(--ink) 50%, transparent) !important;
   }
