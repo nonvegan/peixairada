@@ -45,6 +45,8 @@ dialog p.help,
 #room .rmwho,
 #room .rmopt b,
 :is(#musicp, #mstrip) :is(.mpos, .mdur, .qd),
+#mlist :is(.num, .qa),
+.pkrow.lx.song .t,
 :is(#sbMusic, #mstrip) .mtm,
 #musicLower,
 #stitle > .cn,
@@ -78,7 +80,7 @@ dialog p.help,
 #room :is(.rmlog, .rmpeople, .rmemog),
 #tmaker .tmbody,
 #tpaint .tppop,
-#musicp {
+#mlist {
   overscroll-behavior: contain;
 }
 .card .top .tprs,

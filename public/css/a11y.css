@@ -59,7 +59,8 @@
     .pop .sfam,
     #tmaker :is(.tmtab, .tmseg button, .tmr, .tmp, .slink),
     #tpaint .tptabs button,
-    #musicp :is(.mpbtn, .mdv),
+    #musicp :is(.mpbtn, .mdv, .mtabs button),
+    #mlist :is(.madd, .mmore),
     #mstrip :is(.msopen, .mpbtn, .mswhere),
     #sbMusicCtl .mbc
   ) {

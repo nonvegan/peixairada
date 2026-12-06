@@ -127,8 +127,10 @@ async function cloneAndStart({ name, root, org }) {
 // A box says what it searches (2026-10-12): the scope in the placeholder, and the launcher's prefixes in a line under
 // its list, which a placeholder cut off at "@ proje".
 const PICK_FOOT = {
-  launch:
-    '<kbd>&gt;</kbd> actions and switches <kbd>#</kbd> PRs <kbd>@</kbd> projects <kbd>!</kbd> tickets <s>·</s> <kbd>→</kbd> into a menu',
+  launch: () =>
+    $('#pickq').value.startsWith('*') && musicBrowses()
+      ? MLAUNCH_FOOT
+      : `<kbd>&gt;</kbd> actions and switches <kbd>#</kbd> PRs <kbd>@</kbd> projects <kbd>!</kbd> tickets ${musicBrowses() ? '<kbd>*</kbd> music ' : ''}<s>·</s> <kbd>→</kbd> into a menu`,
   chats: () =>
     atIn() >= 0
       ? '<kbd>⏎</kbd> takes the agent, the chats come back <s>·</s> <kbd>⌫</kbd> on the <kbd>@</kbd> goes back without one'
@@ -246,7 +248,7 @@ function pickRender(keep = false) {
     const raw = $('#pickq').value;
 
     const lq = raw
-      .replace(/^[>#@!]/, '')
+      .replace(/^[>#@!*]/, '')
       .trim()
       .toLowerCase();
 
@@ -526,6 +528,7 @@ function pickRender(keep = false) {
   const rows = pick.list.map(row);
 
   const asked = pick.mode === 'chat' && pick.named;
+  const starred = pick.mode === 'launch' && $('#pickq').value.startsWith('*'); // Spotify's search (2026-12-06)
 
   const reading = !asked
     ? ''
@@ -537,8 +540,9 @@ function pickRender(keep = false) {
 
   $('#picklist').innerHTML =
     rows.join('') + (reading && `<div class="none">${esc(reading)}</div>`) ||
-    `<div class="none">no ${PICK_NOUN[pick.mode] || 'project'} matches</div>`;
+    `<div class="none">${starred ? esc(musicLaunchSay()) : `no ${PICK_NOUN[pick.mode] || 'project'} matches`}</div>`;
 
+  if (starred) musicCovers($('#picklist'));
   fillAges($('#picklist'));
   $('#picklist .pkrow.sel')?.scrollIntoView({ block: 'nearest' });
 }
@@ -732,7 +736,7 @@ $('#pickq').addEventListener('input', () => {
     !!$('#pickq').value.trim();
 
   namedAsk();
-  if (pick.mode === 'chats' || pick.mode === 'new') pickHint();
+  if (['chats', 'new', 'launch'].includes(pick.mode)) pickHint();
   pickRender();
   brAsk();
 });
@@ -780,6 +784,14 @@ $('#pickq').addEventListener('keydown', event => {
 
     if (session) chatOnPr(session, pr.url, $('#pickq'));
   } // ⌥⏎ on a PR: a chat on its branch
+  else if (event.key === 'Enter' && event.altKey && MLAUNCH_KINDS.includes(pick.list[pick.sel]?.kind)) {
+    event.preventDefault();
+    musicLaunchAdd(pick.list[pick.sel]);
+  } // …on a song: into the queue
+  else if (event.key === 'ArrowRight' && ['set', 'mine'].includes(pick.list[pick.sel]?.kind) && caretAt(true)) {
+    event.preventDefault();
+    musicLaunchInto(pick.list[pick.sel]);
+  } // → an artist, album or playlist in the player
   else if (event.key === 'Enter') {
     event.preventDefault();
     pickChoose(pick.sel);

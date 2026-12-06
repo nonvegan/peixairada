@@ -14,6 +14,10 @@
 // switch has it off (setup.music.off, 2026-12-06): the source, the app and the sign-in kept for when it is on again.
 // YouTube Music second (2026-12-06, night; server/youtube.mjs): the player already playing it, the app's tab or Linux's
 // media controls. What a source is and can do is `SOURCES`, and the summary's `caps` says it: the page shows no more.
+// Songs picked from the board (2026-12-06, later): a song, an album, an artist or a playlist started (`start`), one added
+// to the queue, the queue skipped along to one, a song liked; what there is to pick — the queue, a search, your library —
+// is server/music-library.mjs. Your library wants permissions the first sign-ins did not ask for (LIBRARY_SCOPES): one
+// kept from before plays on, and the page asks for another there alone (`caps.library`).
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -28,7 +32,18 @@ import { coverFile, YT_ACTS, ytHint, ytLook, ytTab } from './youtube.mjs';
 export const MUSIC_SOURCES = ['spotify', 'youtube']; // the ones built; Apple Music to come
 const SPOTIFY_API = process.env.SPOTIFY_API || 'https://api.spotify.com';
 const SPOTIFY_ACCOUNTS = process.env.SPOTIFY_ACCOUNTS || 'https://accounts.spotify.com';
-const SPOTIFY_SCOPES = 'user-read-playback-state user-modify-playback-state user-read-currently-playing';
+// what the remote asks, and your library
+const PLAYER_ASKS = ['user-read-playback-state', 'user-modify-playback-state', 'user-read-currently-playing'];
+
+const LIBRARY_SCOPES = [
+  'playlist-read-private',
+  'playlist-read-collaborative',
+  'user-library-read',
+  'user-library-modify',
+  'user-read-recently-played',
+];
+
+const SPOTIFY_SCOPES = [...PLAYER_ASKS, ...LIBRARY_SCOPES].join(' ');
 const CLIENT_ID_RE = /^[0-9a-f]{32}$/i; // what Spotify's dashboard hands out
 const TOKEN_FILE = join(dirname(STATE_FILE), 'spotify-token');
 const LOGIN_MS = 10 * 60_000; // a sign-in not finished by then is let go, its listener with it
@@ -39,7 +54,13 @@ export const MUSIC_POLL_MS = Number(process.env.MUSIC_POLL_MS || 5000); // while
 export const MUSIC_TICK_MS = Math.min(1000, MUSIC_POLL_MS);
 const ART_MAX = 2 * 1024 * 1024;
 const ARTS_KEPT = 8;
-const QUEUE_SHOWN = 5; // the player's Up next
+const SKIP_GAP_MS = Number(process.env.MUSIC_SKIP_GAP_MS || 150); // between the skips to a song down the queue: each is a command to a device
+const START_MAX = 50; // songs a start takes by name
+
+export const SONG_URI = /^spotify:(track|episode):[A-Za-z0-9]{1,64}$/;
+const ALBUM_URI = /^spotify:album:[A-Za-z0-9]{1,64}$/;
+
+export const SET_URI = /^spotify:(album|artist|playlist):[A-Za-z0-9]{1,64}$/;
 
 // A chat asking you (2026-12-06, Settings › Music; three ways that evening): do nothing (the default), lower the volume
 // to `lowerTo` % of what it was (33 unless set) and back, or pause — and play again once no chat asks, unless `resume`
@@ -117,6 +138,9 @@ const music = {
   ducked: null, // what a question did, to undo once none asks: {how: pause | lower, back, volume, low}
   ducking: null, // the one doing or undoing in flight
   portTaken: false, // a sign-in found its port taken; till one starts there
+  liked: null, // the song playing, in your Liked songs: {uri, on: true | false | null (asked)}; a new object each ask
+  started: null, // songs started by name, which Spotify has no word for: {name, uris}
+  library: 0, // moves when your library may have: a sign-in or out, a like (server/music-library.mjs keeps by it)
 };
 
 // ---- the sign-in kept ------------------------------------------------------------------------------------------------
@@ -134,6 +158,16 @@ function spotifyKept() {
     return null;
   }
 }
+
+/** The sign-in kept may read your library: one from before the board asked for that may not. */
+export function libraryAllowed() {
+  const scopes = String(spotifyKept()?.scope || '').split(/\s+/);
+
+  return LIBRARY_SCOPES.every(scope => scopes.includes(scope));
+}
+
+export const LIBRARY_WORDS = 'Spotify wants you to sign in again for your library';
+export const libraryStamp = () => music.library;
 
 function keepToken(kept) {
   privateDir(dirname(TOKEN_FILE));
@@ -207,7 +241,7 @@ async function spotifyToken() {
 
 /** One call to the Web API, as you: JSON in and out (none for a 204), a throw that says why — `premium` for a player
  *  command a free account may not give, `device` when nothing is playing anywhere, `rate` with its wait. */
-async function spotifyAsk(method, path, body, again = true) {
+export async function spotifyAsk(method, path, body, again = true) {
   const access = await spotifyToken();
   let response;
 
@@ -247,8 +281,15 @@ async function spotifyAsk(method, path, body, again = true) {
     throw failure(403, 'premium', 'Spotify lets Premium accounts alone play, pause and skip');
   }
 
-  if (answer?.error?.reason === 'NO_ACTIVE_DEVICE' || response.status === 404) throw failure(409, 'device', said);
-  throw failure(502, 'spotify', said);
+  if (answer?.error?.reason === 'NO_ACTIVE_DEVICE') throw failure(409, 'device', said);
+  if (response.status === 404 && path.startsWith('/v1/me/player')) throw failure(409, 'device', said);
+  if (response.status === 404) throw failure(404, 'gone', 'Spotify no longer has it');
+
+  if (response.status === 403 && /scope/i.test(said)) {
+    throw failure(409, 'scope', 'Spotify wants you to sign in again for this');
+  }
+
+  throw Object.assign(failure(502, 'spotify', said), { answered: response.status });
 }
 
 // ---- what plays -------------------------------------------------------------------------------------------------------
@@ -268,23 +309,29 @@ const deviceOf = device =>
     canVolume: device.supports_volume !== false,
   };
 
-/** The track or episode playing, its cover the smallest of at least 160 px (a 72 px square at twice the pixels). */
-function trackOf(item) {
+/** The smallest of Spotify's images of at least `least` px, else the largest. */
+export function imageOf(images, least) {
+  const list = [...(images || [])].sort((left, right) => (left.width || 0) - (right.width || 0));
+
+  return (list.find(image => (image.width || 0) >= least) || list.at(-1))?.url || null;
+}
+
+/** A track or an episode, its cover of at least `least` px (160: the card's 72 px square at twice the pixels). */
+export function trackOf(item, least = 160) {
   if (!item) return null;
   const episode = item.type === 'episode';
-  const images = [...((episode ? item.images || item.show?.images : item.album?.images) || [])];
-
-  images.sort((left, right) => (left.width || 0) - (right.width || 0));
-  const art = images.find(image => (image.width || 0) >= 160) || images.at(-1);
 
   return {
     id: item.id || item.uri,
+    uri: item.uri || null,
     title: item.name || '',
     artist: episode ? item.show?.name || '' : (item.artists || []).map(artist => artist.name).join(', '),
+    artists: episode ? [] : (item.artists || []).map(artist => ({ name: artist.name, uri: artist.uri || null })),
     album: episode ? item.show?.publisher || '' : item.album?.name || '',
+    albumUri: (!episode && item.album?.uri) || null,
     durationMs: item.duration_ms || 0,
     kind: episode ? 'episode' : 'track',
-    artUrl: art?.url || null,
+    artUrl: imageOf(episode ? item.images || item.show?.images : item.album?.images, least),
   };
 }
 
@@ -313,6 +360,7 @@ export function musicSummary() {
     listener,
     state: !ready ? 'signin' : now?.state || 'unknown',
     track: now?.track ? { ...track, art: !!artUrl } : null,
+    liked: track.uri && music.liked?.uri === track.uri ? music.liked.on : null, // null: not known, or not asked
     device: now?.device || null,
     shuffle: !!now?.shuffle,
     repeat: now?.repeat || 'off',
@@ -357,6 +405,7 @@ async function spotifyLook() {
     ? {
         state: player.is_playing ? 'playing' : 'paused',
         track: trackOf(player.item),
+        context: player.context?.uri || null,
         device: deviceOf(player.device),
         shuffle: !!player.shuffle_state,
         repeat: player.repeat_state || 'off',
@@ -411,6 +460,43 @@ const lookSoon = () => {
   for (const ms of [400, 1500]) setTimeout(musicLook, ms).unref(); // Spotify's own state follows a command late
 };
 
+/** Whether the song playing is in your Liked songs, asked with the queue (the player opened, or its next song) — only of
+ *  a sign-in that may. One you like meanwhile is as you said. */
+export async function likedLook() {
+  const uri = music.now?.track?.uri;
+
+  if (!uri || !libraryAllowed()) return;
+  const asked = { uri, on: music.liked?.uri === uri ? music.liked.on : null };
+
+  music.liked = asked;
+
+  try {
+    const [on] = await spotifyAsk('GET', `/v1/me/library/contains?uris=${encodeURIComponent(uri)}`);
+
+    if (music.liked !== asked || asked.on === (on === true)) return;
+    asked.on = on === true;
+    say();
+  } catch {} // not known: the player's heart is as it was
+}
+
+const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+/** Along the queue to a song in it (2026-12-06, later: no call of Spotify's goes to one): skipped to, one at a time, the
+ *  songs before it passed over — by the queue as it is now, the page's may be a song behind. */
+async function skipTo({ uri, nth }, now) {
+  const queue = (await spotifyAsk('GET', '/v1/me/player/queue'))?.queue || [];
+  const at = queue[nth]?.uri === uri ? nth : queue.findIndex(item => item?.uri === uri);
+
+  if (at < 0) throw failure(409, 'moved', 'the queue has moved on — it is no longer there');
+
+  for (let left = at; left >= 0; left--) {
+    await spotifyAsk('POST', '/v1/me/player/next');
+    if (left) await pause(SKIP_GAP_MS);
+  }
+
+  if (now?.state !== 'playing') await spotifyAsk('PUT', '/v1/me/player/play').catch(() => {}); // a skip may have done it
+}
+
 // ---- the remote -------------------------------------------------------------------------------------------------------
 const SPOTIFY_ACTS = {
   play: () => spotifyAsk('PUT', '/v1/me/player/play'),
@@ -420,9 +506,57 @@ const SPOTIFY_ACTS = {
   seek: ({ ms }) => spotifyAsk('PUT', `/v1/me/player/seek?position_ms=${ms}`),
   volume: ({ pct }) => spotifyAsk('PUT', `/v1/me/player/volume?volume_percent=${pct}`),
   device: ({ id }) => spotifyAsk('PUT', '/v1/me/player', { device_ids: [id], play: music.now?.state === 'playing' }),
+  start: ({ what }) => spotifyAsk('PUT', '/v1/me/player/play', what),
+  queue: ({ uri }) => spotifyAsk('POST', `/v1/me/player/queue?uri=${encodeURIComponent(uri)}`),
+  skip: skipTo,
+  // its reference takes the address in the query, its migration guide in the body: both are given
+  like: ({ uri, on }) =>
+    spotifyAsk(on ? 'PUT' : 'DELETE', `/v1/me/library?uris=${encodeURIComponent(uri)}`, { uris: [uri] }),
 };
 
 export const MUSIC_ACTS = [...Object.keys(SPOTIFY_ACTS), 'toggle'];
+
+const bad = words => {
+  throw failure(400, 'bad', words);
+};
+
+const PRESS_OWN = ['bad', 'moved', 'gone', 'scope']; // a press Spotify (or the board) says no to: what plays is as it was
+
+/** What a command takes from its body, checked; those not here take nothing. */
+const ACT_ARGS = {
+  seek: ({ ms }) => (Number.isInteger(ms) && ms >= 0 && ms <= 24 * 3600_000 ? { ms } : bad('expected {ms}')),
+  volume: ({ pct }) => (Number.isInteger(pct) && pct >= 0 && pct <= 100 ? { pct } : bad('expected {pct: 0–100}')),
+  device: ({ id }) => (typeof id === 'string' && /^[\w-]{1,100}$/.test(id) ? { id } : bad('expected {id}')),
+  queue: ({ uri }) => (SONG_URI.test(uri) ? { uri } : bad('expected {uri} of a song')),
+  skip: ({ uri, nth }) =>
+    SONG_URI.test(uri)
+      ? { uri, nth: Number.isInteger(nth) && nth >= 0 ? nth : 0 }
+      : bad('expected {uri, nth} of a song'),
+  like: ({ uri, on }) =>
+    (SONG_URI.test(uri) || ALBUM_URI.test(uri)) && typeof on === 'boolean'
+      ? { uri, on }
+      : bad('expected {uri, on} of a song or an album'),
+
+  /** `{set, uri?}`: an album, an artist or a playlist, from that song on (an artist starts where Spotify starts it);
+   *  `{uris, name?}`: songs, in that order — what Spotify has no set for, `name` what the board calls it. */
+  start({ set, uri, uris, name }) {
+    if (set !== undefined) {
+      if (!SET_URI.test(set)) bad('expected {set} — an album, an artist or a playlist');
+      if (uri !== undefined && !SONG_URI.test(uri)) bad('expected {set, uri} — the song to start from');
+
+      return {
+        what: { context_uri: set, ...(uri && !set.startsWith('spotify:artist:') && { offset: { uri } }) },
+        started: null,
+      };
+    }
+
+    if (!Array.isArray(uris) || !uris.length || uris.length > START_MAX || !uris.every(one => SONG_URI.test(one))) {
+      bad(`expected {uris} — 1 to ${START_MAX} songs`);
+    }
+
+    return { what: { uris }, started: name ? { name: String(name).slice(0, 100), uris } : null };
+  },
+};
 
 // ---- the sources ------------------------------------------------------------------------------------------------------
 // Each: whether it can be asked (`ready`), what plays (`look`, in `music.now`'s shape), its commands (`acts`, each given
@@ -435,7 +569,15 @@ const SOURCES = {
     ready: () => !!spotifyKept(),
     look: spotifyLook,
     acts: () => SPOTIFY_ACTS,
-    caps: () => ({ queue: true, devices: true, seek: true, volume: true, signin: true }),
+    caps: () => ({
+      queue: true,
+      devices: true,
+      seek: true,
+      volume: true,
+      signin: true,
+      browse: true, // songs found and started from here
+      library: libraryAllowed(), // your own: false, the sign-in kept did not ask for it
+    }),
     wake: wakeDevice,
   },
   youtube: {
@@ -450,6 +592,8 @@ const SOURCES = {
       seek: !!now?.canSeek,
       volume: !!now?.device?.canVolume,
       signin: false,
+      browse: false,
+      library: false,
     }),
     hint: () => ytHint(),
   },
@@ -458,24 +602,29 @@ const SOURCES = {
 const sourceNow = () => SOURCES[setup.music?.source] || null;
 
 /** What only some sources have, asked of one that has not. */
-function wants(cap, words) {
+export function wants(cap, words) {
   const source = sourceNow();
 
   if (source && !setup.music.off && !source.caps(music.now)[cap]) throw failure(409, 'cap', `${source.name} ${words}`);
 }
 
-/** A play with no device active: this computer's app, else the first Spotify lists. */
-async function wakeDevice() {
+/** A play, or songs started, with no device active: on this computer's app, else the first Spotify lists. */
+async function wakeDevice(what, args) {
   const devices = ((await spotifyAsk('GET', '/v1/me/player/devices'))?.devices || []).map(deviceOf);
   const pick = devices.find(device => device.here) || devices[0];
 
   if (!pick) throw failure(409, 'device', 'no Spotify app is open — start one, here or on another device');
+
+  if (what === 'start') {
+    return spotifyAsk('PUT', `/v1/me/player/play?device_id=${encodeURIComponent(pick.id)}`, args.what);
+  }
+
   await spotifyAsk('PUT', '/v1/me/player', { device_ids: [pick.id], play: true });
 }
 
-/** `{do, ms?, pct?, id?}`: one command to the source; the summary after it, as it is expected to be (a look follows). A
- *  play with no device active wakes one, where the source can; a `local` one is looked at first, so a toggle turns what
- *  it does now. */
+/** `{do, …}` (its arguments: ACT_ARGS): one command to the source; the summary after it, as it is expected to be (a look
+ *  follows). A play, or songs started, with no device active wakes one, where the source can; a `local` one is looked at
+ *  first, so a toggle turns what it does now. */
 export async function musicAct(body) {
   if (setup.music?.off) throw failure(409, 'off', OFF_WORDS);
   if (!setup.music?.source) throw failure(409, 'off', 'no music source in the setup');
@@ -488,38 +637,30 @@ export async function musicAct(body) {
   if (what === 'device') wants('devices', 'plays on this computer alone');
   if (what === 'seek') wants('seek', 'cannot be moved along from here');
   if (what === 'volume') wants('volume', 'takes no volume from here');
-  const args = {};
-
-  if (what === 'seek') {
-    if (!Number.isInteger(body.ms) || body.ms < 0 || body.ms > 24 * 3600_000) {
-      throw failure(400, 'bad', 'expected {ms}');
-    }
-
-    args.ms = body.ms;
-  } else if (what === 'volume') {
-    if (!Number.isInteger(body.pct) || body.pct < 0 || body.pct > 100) {
-      throw failure(400, 'bad', 'expected {pct: 0–100}');
-    }
-
-    args.pct = body.pct;
-  } else if (what === 'device') {
-    if (typeof body.id !== 'string' || !/^[\w-]{1,100}$/.test(body.id)) throw failure(400, 'bad', 'expected {id}');
-    args.id = body.id;
-  }
+  if (['start', 'queue', 'skip', 'like'].includes(what)) wants('browse', 'picks its songs on its own page');
+  if (what === 'like' && !libraryAllowed()) throw failure(409, 'scope', LIBRARY_WORDS);
+  const args = ACT_ARGS[what]?.(body) || {};
 
   try {
     await source.acts()[what](args, music.now);
   } catch (error) {
-    if (error.why !== 'device' || what !== 'play' || !source.wake) {
-      if (error.why !== 'bad') failed(error);
+    if (error.why !== 'device' || !['play', 'start'].includes(what) || !source.wake) {
+      if (!PRESS_OWN.includes(error.why) && !(error.answered < 500)) failed(error);
       say();
       throw error;
     }
 
-    await source.wake();
+    await source.wake(what, args);
   }
 
   const now = music.now;
+
+  if (what === 'start') music.started = args.started;
+
+  if (what === 'like') {
+    music.library++;
+    if (now?.track?.uri === args.uri) music.liked = { uri: args.uri, on: args.on };
+  }
 
   if (now && (what === 'play' || what === 'pause')) {
     const progressMs = now.state === 'playing' ? now.progressMs + Date.now() - now.at : now.progressMs;
@@ -534,17 +675,8 @@ export async function musicAct(body) {
   return musicSummary();
 }
 
-/** What plays after this, Spotify's queue's first few (it pads the queue with the context's next, repeated). */
-export async function musicQueue() {
-  wants('queue', 'does not say what plays next');
-  const answer = await spotifyAsk('GET', '/v1/me/player/queue');
-
-  return (answer?.queue || []).slice(0, QUEUE_SHOWN).map(item => {
-    const { artUrl, ...track } = trackOf(item);
-
-    return track;
-  });
-}
+/** Where what plays comes from, for the library's module: the set Spotify names, else the songs the board started. */
+export const playingFrom = () => ({ now: music.now, started: music.started });
 
 /** The devices Spotify can play on, for the player's “Play on”. */
 export async function musicDevices() {
@@ -575,13 +707,19 @@ export async function musicArt(id) {
     return setup.music?.source === 'youtube' ? keepArt(track.id, coverFile(url, ART_MAX)) : null;
   }
 
+  return keepArt(track.id, await coverBytes(url));
+}
+
+/** An image from the address a source gave: https (http on loopback, a test's), at most ART_MAX; else null. */
+export async function coverBytes(address) {
+  const url = new URL(address);
+
   if (url.protocol !== 'https:' && !(url.protocol === 'http:' && url.hostname === '127.0.0.1')) return null;
   const response = await fetch(url, { signal: AbortSignal.timeout(15_000) });
   const type = response.headers.get('content-type') || '';
   const bytes = Buffer.from(await response.arrayBuffer());
 
-  if (!response.ok || !/^image\/(jpeg|png|webp|gif)$/.test(type) || bytes.length > ART_MAX) return null;
-  return keepArt(track.id, { type, bytes });
+  return response.ok && /^image\/(jpeg|png|webp|gif)$/.test(type) && bytes.length <= ART_MAX ? { type, bytes } : null;
 }
 
 /** The app's tab of YouTube Music, as the app's page hears it: what plays, at once. Another source, or off: no one's. */
@@ -664,7 +802,7 @@ async function callback(req, res) {
       code_verifier: login.verifier,
     });
 
-    keepToken({ refresh: answer.refresh_token, clientId: login.clientId, scope: answer.scope || '' });
+    keepToken({ refresh: answer.refresh_token, clientId: login.clientId, scope: answer.scope || SPOTIFY_SCOPES });
 
     music.token = {
       access: answer.access_token,
@@ -674,6 +812,8 @@ async function callback(req, res) {
 
     music.error = null;
     music.pauseUntil = 0;
+    music.liked = null;
+    music.library++;
     landing(res, 200, 'Signed in to Spotify. You can close this tab and go back to the board.');
   } catch (error) {
     music.error = { why: 'signin', words: `Spotify refused the sign-in: ${error.message}` };
@@ -753,7 +893,8 @@ export async function spotifyLogin() {
 export function musicLogout() {
   rmSync(TOKEN_FILE, { force: true });
   endLogin();
-  Object.assign(music, { token: null, now: null, error: null, pauseUntil: 0, fails: 0, ducked: null });
+  Object.assign(music, { token: null, now: null, error: null, pauseUntil: 0, fails: 0, ducked: null, liked: null });
+  music.library++;
   say();
 }
 
@@ -839,7 +980,8 @@ export function musicSetupChanged(was = 'null') {
 
   if (sameApp && !!before.off === !!now?.off) return say();
   endLogin();
-  Object.assign(music, { now: null, error: null, pauseUntil: 0, fails: 0, ducked: null, asked: false });
+  Object.assign(music, { now: null, error: null, pauseUntil: 0, fails: 0, ducked: null, asked: false, liked: null });
+  music.library++;
   if (!sameApp) music.token = null;
   say();
   musicLook();

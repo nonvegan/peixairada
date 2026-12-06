@@ -346,9 +346,11 @@
 #musicp {
   position: fixed;
   z-index: 40;
-  width: 340px;
+  display: flex;
+  flex-direction: column;
+  width: 360px;
   box-sizing: border-box;
-  padding: 10px 12px 12px;
+  overflow: hidden;
   border: 1px solid var(--line);
   border-radius: var(--r-4);
   background: var(--panel);
@@ -369,6 +371,10 @@
 }
 #musicp[hidden] {
   display: none;
+}
+#musicp .mtop {
+  flex: none;
+  padding: 10px 12px 12px;
 }
 #musicp .mhd {
   display: flex;
@@ -425,7 +431,7 @@
 }
 #musicp .mnow {
   display: grid;
-  grid-template-columns: 72px minmax(0, 1fr);
+  grid-template-columns: 72px minmax(0, 1fr) auto;
   gap: 12px;
   align-items: center;
 }
@@ -576,50 +582,6 @@
   color: var(--muted);
   font-size: var(--fs-xs);
 }
-#musicp .mq {
-  margin-top: 12px;
-  padding-top: 10px;
-  border-top: 1px solid var(--line);
-}
-#musicp .mq h6 {
-  margin: 0 0 6px;
-  font-size: var(--fs-2xs);
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-#musicp .mq ol {
-  display: grid;
-  gap: 3px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-#musicp .mq li {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  grid-template-areas: 't d' 'a d';
-  column-gap: 8px;
-}
-#musicp .mq .qt {
-  grid-area: t;
-  overflow: hidden;
-  color: var(--ink);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-#musicp .mq .qa {
-  grid-area: a;
-  overflow: hidden;
-  font-size: var(--fs-xs);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-#musicp .mq .qd {
-  grid-area: d;
-  align-self: center;
-  font-size: var(--fs-xs);
-}
 #musicp .mqnone,
 #musicp .mnone p {
   margin: 0;
@@ -709,8 +671,7 @@
 } /* the volume's and the device's glyphs: strokes, as the tab strip draws them */
 /* what the source cannot do (`data-no`, musicCapsMark; 2026-12-06, YouTube Music): not shown, in the card or under the list */
 :is(#musicp, #mstrip)[data-no~='volume'] .mvol,
-:is(#musicp, #mstrip)[data-no~='devices'] .mdev,
-:is(#musicp, #mstrip)[data-no~='queue'] .mq {
+:is(#musicp, #mstrip)[data-no~='devices'] .mdev {
   display: none;
 }
 :is(#musicp, #mstrip)[data-no~='seek'] input[data-m='seek'] {

@@ -1,7 +1,7 @@
 // ---- ⌥⌘L: the launcher, and the sheet of every key (2026-10-10) -------------------------------------------
 // Walker and the Omarchy menu: one box for every chat, project, PR, ticket, action and switch, fuzzy, in sections —
-// `>` narrows it to the actions and switches, `#` to the PRs, `@` to the projects, `!` to the tickets. Empty, it is a
-// menu: → or ⏎ goes into a row with ›, ← (or ⌫ on an empty box) comes back out of one opened from here (ctx.back).
+// `>` narrows it to the actions and switches, `#` to the PRs, `@` to the projects, `!` to the tickets; `*` searches
+// Spotify in their place (2026-12-06; js/music-library.js). Empty, it is a menu: → or ⏎ goes into a row with ›, ← (or ⌫ on an empty box) comes back out of one opened from here (ctx.back).
 // Toggle holds every switch of the settings, ⏎ flips one and the menu stays. The rows are the pickers' own (#pick).
 const SWITCHES = [
   ['notifyOn', 'Notifications'],
@@ -321,6 +321,9 @@ const LAUNCH_SECTIONS = {
   ticket: 'Tickets',
   action: 'Actions',
   toggle: 'Switches',
+  song: 'Songs',
+  set: 'Artists, albums and playlists',
+  mine: 'Your playlists',
   menu: '',
 };
 
@@ -331,6 +334,7 @@ function launchRows(raw) {
   const query = raw.slice(pre.length).trim().toLowerCase();
 
   if (!raw.trim()) return LAUNCH_MENU();
+  if (raw.startsWith('*')) return musicLaunchRows(raw.slice(1));
 
   const best = (items, fields) => {
     const hits = [];
@@ -474,6 +478,28 @@ function launchRow(item, index, sel, mark, heads = pick.mode === 'launch') {
     );
   }
 
+  if (item.kind === 'song') {
+    const { song } = item;
+
+    return row(
+      'song',
+      coverSlot(song.art),
+      `${mark(song.title)}<span class="cur">${mark(song.artist)}</span>`,
+      mlib.added.has(song.uri) ? `${ML.tick} queued` : '',
+      index === pick.sel ? '<kbd>⏎</kbd> play' : mmss(song.durationMs),
+    );
+  }
+
+  if (item.kind === 'set' || item.kind === 'mine') {
+    return row(
+      'song',
+      coverSlot(item.thing.art),
+      `${mark(item.thing.title)}<span class="cur">${esc(item.thing.sub)}</span>`,
+      '',
+      index === pick.sel ? '<kbd>⏎</kbd> play <kbd>→</kbd>' : '→',
+    );
+  }
+
   if (item.kind === 'url') {
     return row(
       'url',
@@ -496,6 +522,10 @@ function launchRow(item, index, sel, mark, heads = pick.mode === 'launch') {
 
 function launchChoose(item) {
   const dlg = $('#pick');
+
+  if (pick.mode === 'launch' && $('#pickq').value.startsWith('*') && (!item || MLAUNCH_KINDS.includes(item.kind))) {
+    return musicLaunchGo(item);
+  }
 
   if (!item) return dlg.close();
 
@@ -543,7 +573,7 @@ function launchChoose(item) {
 // prettier-ignore
 const KEYS = [
   ['⌥⌘K', 'Go to', 'a chat — every project, fuzzy: <em>chk rtr</em> finds <em>checkout retry</em>', 'asking, clauding or ready, in the list\'s order · typed, done chats too · a PR\'s number, its link or a ticket\'s key finds the chat that has it, a PR\'s link or a ticket\'s key every chat whose transcript names it', ['alt:KeyK']],
-  ['⌥⌘L', 'Go to', 'anything — chats, projects, PRs, tickets, actions and switches', '> actions and switches, # PRs, @ projects, ! tickets · empty, a menu: → into a row, ← back', ['alt:KeyL']],
+  ['⌥⌘L', 'Go to', 'anything — chats, projects, PRs, tickets, actions and switches, a song', '> actions and switches, # PRs, @ projects, ! tickets, * a song, artist, album or playlist to play (⏎ now, ⌥⏎ into the queue) · empty, a menu: → into a row, ← back', ['alt:KeyL']],
   ['⌥⌘P', 'Go to', 'a project — or a click on the project\'s name atop the list', 'pressed twice: every project, and from there back · ✎ edits a named one, ＋ makes one', ['alt:KeyP']],
   ['⌥⌘F', 'Go to', 'the list\'s own search, fuzzy', 'the best match leads · ↑↓ walk the cards · ⏎ opens one · esc clears it', ['alt:KeyF']],
   ['⌥⌘N', 'Go to', 'a new chat — the project in view first', 'or one in no folder (the first row), a project, a folder of your repos, or ＋ clone one · then its open chats or ＋ a new one — in the folder, or (←→) in a new worktree on a branch of its own · @ or ＋’s chip: an agent to run it (claude --agent) · ✕ takes a row off the board', ['alt:KeyN'], 'newKey'],
@@ -554,7 +584,7 @@ const KEYS = [
   ['⌥⌘X', 'Go to', 'Space: the board\'s other layout, every chat as a node of its agents', 'in the chat list\'s place, the chats by state, each with a pod per agent type · a click opens the chat on its right, every key as ever, its × or ⌘W closes it · ⌘+ ⌘− zoom the nodes · its agents as lanes under them · again, or ⌥⌘B, back to the list · the status bar\'s Space too', ['alt:KeyX']],
   ['⌥⌘0', 'Go to', 'home — the board\'s facts and your day', 'no chat open · a row opens its chat', ['alt:Digit0']],
   ['⌥⌘M', 'Go to', 'lunch — today\'s menus, on a chalkboard', 'the places you go, read each morning · Going and In 15 min at lunch time · again closes it · Settings › Lunch sets it up', ['alt:KeyM']],
-  ['⌥⌘Q', 'Go to', 'music — the player: what plays, and its remote', 'pressed again, plays or pauses · not set up yet, or off, Settings › Music · its place and parts are the settings\'', ['alt:KeyQ']],
+  ['⌥⌘Q', 'Go to', 'music — the player: what plays, and its remote', 'pressed again, plays or pauses · with Spotify, what is next, a search and your library under it — a song clicked plays · not set up yet, or off, Settings › Music · its place and parts are the settings\'', ['alt:KeyQ']],
   ['⌥⌘Z', 'Go to', 'Zé, the Bruce Lee of Barcelos — a game', 'meat makes him buff, greens thin — down to his bones · three meats in a row bring a Ford Focus, three greens a Mercedes A-Class · four ways to play, ← → on the title, G a second player (the galo, on A D W) · level 3 is ENTER THE DRAGON, every fifth the Avó da Horta · ← → run (twice: a dash), ↑ jumps, ↓ drops, space kicks (held: the nunchaku), P pauses, M the sound, T the music · a chat asking you stops it: ⏎ goes to it · again closes it', ['alt:KeyZ']],
   ['?', 'Go to', 'this list, on a sheet of its own', 'outside a box or a terminal', []],
   ['⌥⌘C', 'This chat', 'its Claude, in its drawer', 'starts it, or takes over one running elsewhere · again from it: its half fills the column, and back', ['alt:KeyC']],

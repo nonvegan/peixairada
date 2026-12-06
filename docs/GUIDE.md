@@ -256,6 +256,26 @@ turns it on. Give it a time (the reminder's), the days, and each place with its 
 Most places post the day's menu only as a story, and Instagram shows a story to no one logged out: the board never logs
 in, so a story reaches it through the Slack channel, as a colleague's screenshot. A place whose story went up says so.
 
+## Music
+
+A remote for what you listen to, off until Settings › Music has a source. The music plays where it always did — Spotify's
+app, a speaker, a browser —; the board shows it and has its buttons: in the status bar, under the chat list, or only when
+**⌥⌘Q** calls it (pressed again, it plays or pauses). It can lower the volume, or pause, while a chat asks you.
+
+- **Spotify** wants an app of your own: on its [dashboard](https://developer.spotify.com/dashboard), *Create app*, *Web
+  API* ticked, the redirect URI `http://127.0.0.1:7333/callback`; its client ID goes in Settings › Music, then *Sign in…*.
+  Playing, pausing and skipping want Premium.
+- **The player's card has three tabs**, for Spotify. *Up next*: a click on a song skips to it. *Search*: songs, artists,
+  albums, playlists. *Library*: your playlists, Liked songs, saved albums, what you played lately. A click on a song plays
+  it and the list goes on from there; **+** adds it to the queue; ··· or a right-click has the rest. The artist's and the
+  album's names under the title open theirs, and the heart saves the song. Signed in before there was a Library tab, you
+  sign in once more there.
+- **⌥⌘L, then `*`** and a few words finds a song from anywhere: ⏎ plays it, ⌥⏎ adds it to the queue, → opens an artist, an
+  album or a playlist. `*` alone lists your playlists.
+- **YouTube Music** has no API: the board drives the player already playing it, with no search, queue or library.
+
+Spotify gives an app of one's own the songs of your own playlists only: one of somebody else's plays, unlisted.
+
 ## Zé's game
 
 **⌥⌘Z** is a break: Zé, the Bruce Lee of Barcelos, eats the meat that falls and gets buff; every vegetable makes him
@@ -285,7 +305,7 @@ sky every three levels and fireworks at a level-up, wherever the Mac has WebGL2.
 | ⌘T · ⌘W | a new tab — a shell, or a page from a page · close the tab you are in (VS Code Web's editors first, as in VS Code) |
 | ⌘2 · ⌘0 | split · close the other half |
 | ⌥⌘B | hide the chat list, and show it again |
-| ⌥⌘L | the launcher: chats, projects, PRs, tickets, actions, switches |
+| ⌥⌘L | the launcher: chats, projects, PRs, tickets, actions, switches — and behind a `*`, a song to play |
 | ⌥⌘A · ⌥⌘D · ⌥⌘0 | the overview: every live chat at once · this chat's changes · home |
 | ⌥⌘X | Space, in the chat list's place: every chat as a node of its agents, filtered by state · ★ in a node's corner (or F) puts it first, with its own chip on top · ✓ in its other corner (or D) ticks it done · a pill on its edge counts its open PRs, pointed at their list, a click opens one beside the chat · ⌘F finds a chat by title, folder, agents or PRs · a node asking you has a pill: its question and answers open from it, a number or a click answers · right-click a node for the card's menu · its title, pointed at, its chat's card · a quiet one fades, its age beside its folder · tied chats joined by a line · State, Project or Last word on top lays the nodes out · in ⌘F, `is:ready`, `pr:changes`, `@security`, `#storefront` are filters · the arrows go by the grid · ⇧-click or ⇧-arrows choose several, a bar ticks, stars or mutes them · the pointer on an agent shows its card · Settings › Space: the sky, its falling stars, planets and comets, the card, the pods · a click opens the chat on the right, its × closes it · ⌘+ ⌘− zoom the nodes · the status bar's Space too, ⌥⌘B back to the list |
 | ⌥⌘M | lunch: today's menus, on a chalkboard |
@@ -416,7 +436,8 @@ with its key (`key`) and VS Code Web's token (`vsweb-token`). What Settings › 
 a SQLite file readable by you alone (Node 22.13 or later; an older one keeps none and says why there).
 
 **What leaves your machine**: only `gh` (PR states, clones), the plan-usage call (while a page shows it, and on its
-own while Settings › Usage keeps it), with it your usage credits' balance (once you turn it on there), Jira (once you set it up), the
+own while Settings › Usage keeps it), with it your usage credits' balance (once you turn it on there), Jira (once you set
+it up), Spotify (once you sign in, while a page shows it), the
 chat's GitHub calls (once you join one — with none, a look for an invitation every ten minutes) and, for a GIF a
 message links, its host's (Giphy, Tenor, Imgur), a `git
 fetch` of the board's own checkout every half hour (its updates) and, with VS Code installed, an hourly look at VS

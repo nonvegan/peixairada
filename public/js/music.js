@@ -7,7 +7,8 @@
 // that night: a small player there, all of it unless unticked — the room is there): the album image, bars, title,
 // artist, where it plays, the track's progress, the time, back · play · next; under the list the album, the volume and
 // what is next too. None, the note alone with the title on hover. A press opens the player — the compact card: the cover,
-// title, artist, album, the seek bar, back · play · next, the volume, the device, Up next —; with no source or no
+// title, artist, album, the seek bar, back · play · next, the volume, the device, and under it what there is to play
+// (Up next, Search, Library: js/music-library.js, 2026-12-06, later) —; with no source or no
 // sign-in yet, Settings › Music. ⌥⌘Q opens it, and pressed again plays or pauses. Settings › Music's switch off (the
 // setup's `off`): none of it, anywhere, and the server asks nothing. What a source cannot do is not drawn (the summary's
 // `caps`, that night): YouTube Music has no queue to say, no devices, no sign-in, and a volume only where its player has
@@ -20,6 +21,7 @@ const mplay = {
   queue: null,
   queueFor: null, // the track whose queue was asked for
   queueOf: null, // the track `queue` follows: the strip's *Next* never names the one playing
+  from: null, // what it plays from: {name, uri}
   devices: null,
   devOpen: false,
   err: null, // the last press's failure, in the source's words
@@ -334,36 +336,46 @@ function musicPanelHtml() {
       ? `<img src="${esc(mplay.art.url)}" alt="The cover of ${esc(track.album || track.title)}">`
       : NOTE_SVG;
 
-  const queue = `<div class="mq"><h6>Up next</h6>${
-    mplay.queue == null
-      ? '<p class="mqnone">…</p>'
-      : !mplay.queue.length
-        ? '<p class="mqnone">Nothing queued</p>'
-        : `<ol>${mplay.queue.map(one => `<li><span class="qt">${esc(one.title)}</span><span class="qa">${esc(one.artist)}</span><span class="qd">${mmss(one.durationMs)}</span></li>`).join('')}</ol>`
-  }</div>`;
+  // the artists and the album are links to their pages, where the source has them; the heart, your Liked songs
+  const link = (uri, name) =>
+    uri && musicBrowses()
+      ? `<button type="button" class="mlk" data-m="go" data-id="${esc(uri)}" data-name="${esc(name)}">${esc(name)}</button>`
+      : esc(name);
 
-  return `${head}<div class="mnow"><div class="mcover">${cover}</div><div class="mmeta"><b class="mtt" title="${esc(track.title)}">${esc(track.title)}</b><span class="mar">${esc(track.artist)}</span><span class="mal">${esc(track.album)}</span></div></div><div class="mseek"><span class="mpos">${mmss(0)}</span><input type="range" data-m="seek" min="0" max="${track.durationMs}" step="1000" aria-label="Position in the track"${musicCan('seek', music) ? '' : ' disabled'}><span class="mdur">${track.durationMs ? mmss(track.durationMs) : ''}</span></div>${controls}${devices}${ducked}${err}${queue}`;
+  const by = track.artists?.length
+    ? track.artists.map(artist => link(artist.uri, artist.name)).join(', ')
+    : esc(track.artist);
+
+  const heart =
+    musicBrowses() && track.kind === 'track'
+      ? `<button type="button" class="mpbtn mheart" data-m="like" aria-pressed="${music.liked === true}" title="${music.liked ? 'In your Liked songs — take it out' : 'Save to Liked songs'}" aria-label="Save to Liked songs">${ML.heart}</button>`
+      : '';
+
+  return `${head}<div class="mnow"><div class="mcover">${cover}</div><div class="mmeta"><b class="mtt" title="${esc(track.title)}">${esc(track.title)}</b><span class="mar">${by}</span><span class="mal">${link(track.albumUri, track.album)}</span></div>${heart}</div><div class="mseek"><span class="mpos">${mmss(0)}</span><input type="range" data-m="seek" min="0" max="${track.durationMs}" step="1000" aria-label="Position in the track"${musicCan('seek', music) ? '' : ' disabled'}><span class="mdur">${track.durationMs ? mmss(track.durationMs) : ''}</span></div>${controls}${devices}${ducked}${err}`;
 }
 
-/** A box drawn when its markup changed, the keys kept on the control they were on. */
+/** A box drawn when its markup changed (true), the keys kept on the control they were on. */
 function musicPut(box, html) {
   const had = box.contains(document.activeElement) ? document.activeElement : null;
 
   const which = had?.dataset.m
-    ? `[data-m="${had.dataset.m}"]${had.dataset.id ? `[data-id="${CSS.escape(had.dataset.id)}"]` : ''}`
+    ? `[data-m="${had.dataset.m}"]${had.dataset.id ? `[data-id="${CSS.escape(had.dataset.id)}"]` : ''}${had.dataset.k ? `[data-k="${had.dataset.k}"]` : ''}`
     : had?.matches('.msopen')
       ? '.msopen'
       : null;
 
-  setHtml(box, html);
+  const drawn = setHtml(box, html);
+
   if (which && !box.contains(had)) box.querySelector(which)?.focus({ preventScroll: true });
+  return drawn;
 }
 
 /** The card drawn, its ranges set (their values are never markup: a draw on each second would rebuild it under a drag). */
 function musicDraw() {
   if (!mplay.open) return;
-  musicPut($('#musicp'), musicPanelHtml());
+  musicPut($('#musicp .mtop'), musicPanelHtml());
   musicTickUi(true);
+  mlibDraw();
 }
 
 /** Each second, in the card and at the list's foot, whichever shows: the place in the track, and with `all` the volume
@@ -405,13 +417,14 @@ function musicPlaceCard() {
   const anchor = $('#sbMusic') || ($('#mstrip').hidden ? null : $('#mstrip'));
   const seen = anchor?.getBoundingClientRect();
   const rect = seen?.height ? seen : null; // the strip out of the layout with the list (⌥⌘B, Space): the bar's end
-  const width = panel.offsetWidth || 340;
+  const width = panel.offsetWidth || 360;
   const barTop = $('#sbar').getBoundingClientRect().top;
   const left = rect ? Math.max(8, Math.min(rect.left, innerWidth - width - 8)) : innerWidth - width - 8;
   const bottom = innerHeight - Math.min(rect ? rect.top : barTop, barTop) + 6;
 
   panel.style.left = `${Math.round(left)}px`;
   panel.style.bottom = `${Math.round(bottom)}px`;
+  panel.style.maxHeight = `${Math.round(innerHeight - bottom - 8)}px`; // a low window: the rows give way
 }
 
 function musicOpen() {
@@ -433,6 +446,7 @@ function musicOpen() {
   panel.querySelector('[data-m="toggle"]')?.focus({ preventScroll: true });
   mplay.queueFor = null;
   musicQueueLoad();
+  if (mlib.tab === 'library') libraryLoad();
 }
 
 function musicClose(back = false) {
@@ -444,7 +458,7 @@ function musicClose(back = false) {
   const had = panel.contains(document.activeElement);
 
   panel.hidden = true;
-  setHtml(panel, '');
+  setHtml(panel.querySelector('.mtop'), '');
   renderBar();
   musicStrip();
   repostPane();
@@ -460,17 +474,21 @@ function musicKey() {
   else musicOpen();
 }
 
-/** A press on the remote: the summary after it, said at once; a failure in the card, in the source's words. */
+/** A press on the remote: the summary after it, said at once; a failure (false) in the card, in the source's words. */
 async function musicDo(what, extra = {}) {
+  let done = false;
+
   try {
     state.music = await api('POST', '/api/music', { do: what, ...extra });
     mplay.err = null;
+    done = true;
   } catch (error) {
     mplay.err = error.message;
     if (!mplay.open && !musicUnset()) note($('#sbMusic') || $('#mstrip') || $('#sbar'), error.message, true);
   }
 
   musicChanged();
+  return done;
 }
 
 /** What is next, once a track: for the card, and for the list's foot when it says it. */
@@ -481,13 +499,14 @@ async function musicQueueLoad() {
   if (!(mplay.open || foot) || !id || mplay.queueFor === id || !musicCan('queue')) return;
   mplay.queueFor = id;
   let queue = [];
+  let from = null;
 
   try {
-    queue = (await api('GET', '/api/music/queue')).queue;
+    ({ queue, from } = await api('GET', '/api/music/queue'));
   } catch {} // none said: the card says nothing is queued
 
   if (mplay.queueFor !== id) return;
-  mplay.queue = queue;
+  Object.assign(mplay, { queue, from });
   mplay.queueOf = id;
   musicDraw();
   musicStrip();
@@ -546,6 +565,7 @@ function musicChanged() {
   if (musicIsOff()) musicClose();
   if (state.paneMusic && state.music && (musicIsOff() || state.music.source !== 'youtube')) musicTabShut();
   musicCapsMark();
+  mlibFollow();
   renderBar();
   musicStrip();
   musicDraw();
@@ -649,6 +669,7 @@ window.peixMusic = said => {
 function musicPress(button) {
   const what = button.dataset.m;
 
+  if (mlibPress(button)) return;
   if (what === 'close') return musicClose(true);
 
   if (what === 'settings') {
@@ -724,9 +745,11 @@ $('#mstrip').addEventListener('click', event => {
 
 // put away by a click anywhere else, or esc in it — before the board's own esc (window's capture runs first). By id: the
 // segment clicked is drawn anew under the click (its `on`), and the path holds the node that was
+const MUSIC_OWN = ['musicp', 'mstrip', 'sbMusic', 'sbMusicCtl', 'ctxm']; // …its rows' menu too
+
 document.addEventListener('click', event => {
   if (!mplay.open) return;
-  if (!event.composedPath().some(el => ['musicp', 'mstrip', 'sbMusic', 'sbMusicCtl'].includes(el.id))) musicClose();
+  if (!event.composedPath().some(el => MUSIC_OWN.includes(el.id))) musicClose();
 });
 
 addEventListener(
@@ -735,7 +758,7 @@ addEventListener(
     if (event.key !== 'Escape' || !mplay.open || document.querySelector('dialog[open]')) return;
     event.preventDefault();
     event.stopPropagation();
-    musicClose(true);
+    if (!mlibEscape()) musicClose(true);
   },
   true,
 );
