@@ -17,6 +17,7 @@ import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { findBin } from './bins.mjs';
 import { failure } from './music.mjs';
+import { DAY_MS, imageType, text, whole } from './music-said.mjs';
 import { sseClients } from './sse.mjs';
 
 const run = promisify(execFile);
@@ -34,13 +35,6 @@ const yt = {
   names: new Map(), // bus name -> Identity: asked once, a name is one process's
   deaf: new Set(), // players that took a volume and did not move
 };
-
-const text = (value, max = 300) => (typeof value === 'string' ? value.slice(0, max) : '');
-
-const whole = (value, max) =>
-  Number.isFinite(Number(value)) ? Math.min(max, Math.max(0, Math.round(Number(value)))) : 0;
-
-const DAY_MS = 24 * 3600_000;
 
 /** A track as the page draws it. Its id is what it says, its cover's address too: a browser gives the cover a moment
  *  after the title, and the page asks for a cover once per id. */
@@ -101,10 +95,12 @@ async function busctl(...args) {
   try {
     return (await run(bin, ['--user', '--json=short', ...args], { timeout: 5000, maxBuffer: 1024 * 1024 })).stdout;
   } catch (error) {
-    const said = String(error.stderr || error.message)
-      .trim()
-      .split('\n')[0]
-      .slice(0, 200);
+    const said = text(
+      String(error.stderr || error.message)
+        .trim()
+        .split('\n')[0],
+      200,
+    );
 
     throw failure(502, 'bus', `the media controls did not answer: ${said}`);
   }
@@ -268,17 +264,6 @@ export const YT_ACTS = {
 };
 
 // ---- the cover -------------------------------------------------------------------------------------------------------
-/** An image's kind by its first bytes: a browser's cover file has no extension. */
-function imageType(bytes) {
-  if (bytes.subarray(0, 8).toString('latin1') === '\x89PNG\r\n\x1a\n') return 'image/png';
-  if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return 'image/jpeg';
-  if (/^GIF8[79]a$/.test(bytes.subarray(0, 6).toString('latin1'))) return 'image/gif';
-
-  return bytes.subarray(0, 4).toString('latin1') === 'RIFF' && bytes.subarray(8, 12).toString('latin1') === 'WEBP'
-    ? 'image/webp'
-    : null;
-}
-
 /** A cover a player left on disk (`file:`): only under the system's temp folder, where a browser puts it — the real path,
  *  a link out of it followed first —, a file, at most `max` bytes, an image by its own bytes. Null: none of that. */
 export function coverFile(url, max) {
