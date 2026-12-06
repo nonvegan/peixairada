@@ -679,3 +679,12 @@
   stroke-linecap: round;
   stroke-linejoin: round;
 } /* the volume's and the device's glyphs: strokes, as the tab strip draws them */
+/* what the source cannot do (`data-no`, musicCapsMark; 2026-12-06, YouTube Music): not shown, in the card or under the list */
+:is(#musicp, #mstrip)[data-no~='volume'] .mvol,
+:is(#musicp, #mstrip)[data-no~='devices'] .mdev,
+:is(#musicp, #mstrip)[data-no~='queue'] .mq {
+  display: none;
+}
+:is(#musicp, #mstrip)[data-no~='seek'] input[data-m='seek'] {
+  pointer-events: none;
+}

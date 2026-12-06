@@ -7,17 +7,23 @@
 // the port the app is registered with, said, its state said (the callback server's mark), and a port taken is a 409
 // that says so. Switched off, nothing is asked of Spotify, a sign-in and a command are refused, and the setup keeps
 // the source, the app and the sign-in for when it is on again.
+// YouTube Music (that night), against a fake session bus (scripts/fakes/fakebusctl.mjs): which player is it, what it
+// plays, its commands, what it cannot do said and refused, its cover from a file under the temp folder and from nowhere
+// else, a question on it; and the Mac app's tab, through a stream that says it is the app's.
 import './env.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { join } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { startTestServer, tmpDir, waitFor } from '../lib/testserver.mjs';
 import { defaultFixture } from '../scripts/fixture.mjs';
+import { fakeBus } from '../scripts/fakes/fakebusctl.mjs';
 import { startFakeSpotify } from '../scripts/fakes/fakespotify.mjs';
 
 const { cleanSetup } = await import('../server.mjs');
+const { noPlayerWords, playerRank } = await import('../server/youtube.mjs');
 const ID = '0123456789abcdef0123456789abcdef';
 
 test('cleanSetup: a source built, a client ID of 32 hex digits or none yet; null is none', () => {
@@ -87,6 +93,15 @@ test('cleanSetup: a source built, a client ID of 32 hex digits or none yet; null
 
   assert.deepEqual(cleanSetup({ music: { off: true } }, true).setup.music, { off: true });
   assert.deepEqual(cleanSetup({ music: { source: 'spotify', off: false } }, true).setup.music, { source: 'spotify' });
+  // YouTube Music needs nothing else; Spotify's app is kept beside it, for going back
+  assert.deepEqual(cleanSetup({ music: { source: 'youtube' } }, true).setup.music, { source: 'youtube' });
+
+  assert.deepEqual(cleanSetup({ music: { source: 'youtube', clientId: ID, onAsk: 'pause' } }, true).setup.music, {
+    source: 'youtube',
+    clientId: ID,
+    onAsk: 'pause',
+  });
+
   assert.match(cleanSetup({ music: {} }, true).error, /not a source/);
   assert.match(cleanSetup({ music: { source: 'winamp' } }, true).error, /not a source — spotify/);
   assert.match(cleanSetup({ music: { source: 'spotify', clientId: 'abc' } }, true).error, /not a Spotify client ID/);
@@ -94,11 +109,11 @@ test('cleanSetup: a source built, a client ID of 32 hex digits or none yet; null
 });
 
 /** The board's event stream: each `music` event's data, in order. */
-async function musicEvents(srv) {
-  const response = await fetch(`${srv.url}events?key=${srv.key}`);
+async function musicEvents(srv, app = false) {
+  const response = await fetch(`${srv.url}events?key=${srv.key}${app ? '&app=1' : ''}`);
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
-  const seen = { all: [], snapshot: null, close: () => reader.cancel().catch(() => {}) };
+  const seen = { all: [], told: [], snapshot: null, close: () => reader.cancel().catch(() => {}) };
   let text = '';
 
   (async () => {
@@ -117,6 +132,7 @@ async function musicEvents(srv) {
         const data = /^data: (.+)$/m.exec(block)?.[1];
 
         if (event === 'music') seen.all.push(JSON.parse(data));
+        if (event === 'music-do') seen.told.push(JSON.parse(data)); // what the app's page passes on to its tab
         if (event === 'snapshot') seen.snapshot = JSON.parse(data).music;
       }
     }
@@ -578,5 +594,347 @@ test('music switched off: nothing asked of Spotify, a sign-in and a command refu
   } finally {
     await srv.stop();
     await spotify.close();
+  }
+});
+
+// ---- YouTube Music ------------------------------------------------------------------------------------------------------
+const CHROMIUM = 'org.mpris.MediaPlayer2.chromium.instance42';
+const YTM_APP = 'org.mpris.MediaPlayer2.YoutubeMusic';
+
+const TRACKS = [
+  { title: 'Low Tide', artist: 'The Sardines', album: 'Harbour', lengthMs: 187_000 },
+  { title: 'Kelp Forest', artist: 'The Sardines', album: 'Harbour', lengthMs: 201_000 },
+];
+
+// the smallest PNG there is
+const PNG = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+  'base64',
+);
+
+const startYt = async (more = {}) => {
+  const srv = await startTestServer({ env: { MUSIC_POLL_MS: '250' }, ...more });
+
+  return { srv, bus: fakeBus(srv.env), now: async () => (await srv.api('api/music')).body };
+};
+
+test('which player is YouTube Music: its page, its app by name, else a browser that names no page', () => {
+  const page = 'https://music.youtube.com/watch?v=x';
+
+  assert.equal(playerRank('org.mpris.MediaPlayer2.firefox.instance_1_2', 'Mozilla Firefox', page), 3);
+  assert.equal(playerRank(YTM_APP, 'Pear Desktop', ''), 2, 'by the name on the bus');
+  assert.equal(playerRank('org.mpris.MediaPlayer2.app', 'YouTube Music', ''), 2, 'by the name it goes by');
+  assert.equal(playerRank(CHROMIUM, 'Chromium', ''), 1);
+  assert.equal(playerRank(CHROMIUM, 'Chromium', 'https://www.youtube.com/watch?v=x'), 0, 'a page that is another');
+  assert.equal(playerRank(CHROMIUM, 'Chromium', 'https://music.youtube.com.evil.test/'), 0);
+  assert.equal(playerRank('org.mpris.MediaPlayer2.vlc', 'VLC media player', ''), 0);
+  assert.equal(playerRank('org.mpris.MediaPlayer2.spotify', 'Spotify', 'https://open.spotify.com/track/x'), 0);
+  assert.match(noPlayerWords(true, false), /in a browser or its app on this computer/);
+  assert.match(noPlayerWords(false, false), /needs the Mac app, .* or Linux/);
+  assert.match(noPlayerWords(false, true), /in a tab here/);
+});
+
+test(
+  'YouTube Music on Linux: the player found on the bus, what plays, its commands, what it cannot do refused',
+  { timeout: 60_000 },
+  async () => {
+    const { srv, bus, now } = await startYt();
+
+    try {
+      const events = await musicEvents(srv);
+
+      bus.set('org.mpris.MediaPlayer2.vlc', {
+        Identity: 'VLC media player',
+        tracks: [{ title: 'A film', artist: '' }],
+      });
+
+      assert.equal((await putMusic(srv, { source: 'youtube' })).status, 200);
+      const none = await waitFor(async () => ((await now()).state === 'idle' ? now() : null), { what: 'looked at' });
+
+      assert.equal(none.needs, null, 'nothing to sign in to');
+      assert.equal(none.track, null, 'a film in VLC is none of it');
+      assert.match(none.hint, /Play YouTube Music in a browser or its app on this computer/);
+      assert.deepEqual(none.caps, { queue: false, devices: false, seek: false, volume: false, signin: false });
+      const play = await srv.post('api/music', { do: 'play' });
+
+      assert.equal(play.status, 409);
+      assert.match(play.body.error, /Play YouTube Music in a browser/);
+
+      // a browser: what it plays, at its place
+      bus.set(CHROMIUM, { Identity: 'Chromium', tracks: TRACKS, positionMs: 60_000, deaf: true });
+      await waitFor(async () => (await now()).state === 'playing', { what: 'the browser found' });
+      const on = await now();
+
+      assert.equal(on.track.title, 'Low Tide');
+      assert.equal(on.track.artist, 'The Sardines');
+      assert.equal(on.track.album, 'Harbour');
+      assert.equal(on.track.durationMs, 187_000);
+      assert.ok(on.progressMs >= 60_000 && on.progressMs < 90_000, `at its place: ${on.progressMs}`);
+      assert.equal(on.device.name, 'Chromium');
+      assert.equal(on.hint, null);
+      assert.deepEqual(on.caps, { queue: false, devices: false, seek: true, volume: false, signin: false });
+      assert.ok(!JSON.stringify(on).includes('/org/fake/'), 'nothing of the bus said to the page');
+      await waitFor(() => events.all.some(one => one.track?.title === 'Low Tide'), { what: 'its event' });
+
+      // the remote
+      assert.equal((await srv.post('api/music', { do: 'toggle' })).body.state, 'paused');
+      assert.equal(bus.player(CHROMIUM).PlaybackStatus, 'Paused');
+      bus.edit(CHROMIUM, { PlaybackStatus: 'Playing', since: Date.now() }); // …and played again from its own page:
+
+      assert.equal(
+        (await srv.post('api/music', { do: 'toggle' })).body.state,
+        'paused',
+        'a toggle turns what it does now',
+      );
+
+      await srv.post('api/music', { do: 'play' });
+      assert.equal(bus.player(CHROMIUM).PlaybackStatus, 'Playing');
+      await srv.post('api/music', { do: 'next' });
+      await waitFor(async () => (await now()).track?.title === 'Kelp Forest', { what: 'the next track' });
+      await srv.post('api/music', { do: 'prev' });
+      await waitFor(async () => (await now()).track?.title === 'Low Tide', { what: 'the one before' });
+      await srv.post('api/music', { do: 'seek', ms: 90_000 });
+      assert.equal(bus.player(CHROMIUM).positionMs, 90_000);
+
+      for (const call of ['Pause', 'Play', 'Next', 'Previous', 'SetPosition ox /org/fake/Track0 90000000']) {
+        assert.ok(
+          bus
+            .log()
+            .some(line => line.endsWith(`${CHROMIUM} /org/mpris/MediaPlayer2 org.mpris.MediaPlayer2.Player ${call}`)),
+          call,
+        );
+      }
+
+      // what it cannot do: said in the summary, and refused
+      for (const body of [
+        { do: 'volume', pct: 40 },
+        { do: 'device', id: 'dev' },
+      ]) {
+        const answer = await srv.post('api/music', body);
+
+        assert.equal(answer.status, 409, JSON.stringify(body));
+        assert.equal(answer.body.why, 'cap');
+      }
+
+      for (const path of ['queue', 'devices']) assert.equal((await srv.api(`api/music/${path}`)).status, 409, path);
+      assert.equal((await srv.post('api/music/login', {})).status, 409, 'no sign-in');
+
+      // its desktop app, surer than a browser that names no page: that one, with a volume
+      bus.set(YTM_APP, { Identity: 'YouTube Music', tracks: [TRACKS[1]], Volume: 0.8, PlaybackStatus: 'Paused' });
+      await waitFor(async () => (await now()).device?.name === 'YouTube Music', { what: 'its own app' });
+      assert.equal((await now()).device.volume, 80);
+      assert.equal((await srv.post('api/music', { do: 'volume', pct: 40 })).body.device.volume, 40);
+      assert.equal(bus.player(YTM_APP).Volume, 0.4);
+
+      // a player that takes a volume and does not move: said, and the volume no longer offered
+      bus.edit(YTM_APP, { deaf: true });
+      const deaf = await srv.post('api/music', { do: 'volume', pct: 70 });
+
+      assert.equal(deaf.status, 409);
+      assert.match(deaf.body.error, /YouTube Music takes no volume from here/);
+      await waitFor(async () => (await now()).caps.volume === false, { what: 'no volume offered' });
+
+      // no bus to ask: said, in its own words
+      bus.fail('Failed to connect to bus: No medium found');
+
+      await waitFor(async () => /No medium found/.test((await now()).error?.words || ''), {
+        what: 'the bus gone, said',
+      });
+
+      events.close();
+    } finally {
+      await srv.stop();
+    }
+  },
+);
+
+test('YouTube Music’s cover: a file a browser left under the temp folder, and nothing else of the disk', async () => {
+  const { srv, bus, now } = await startYt();
+  const dir = tmpDir('peix-art-');
+  const cover = join(dir, '.org.chromium.Chromium.a1b2c3'); // no extension, as Chromium's
+  const words = join(dir, 'words');
+  const outside = join(fileURLToPath(new URL('..', import.meta.url)), 'public', 'vendor');
+  const link = join(dir, 'link');
+
+  writeFileSync(cover, PNG);
+  writeFileSync(words, 'not a picture');
+  symlinkSync(fileURLToPath(new URL('../package.json', import.meta.url)), link);
+
+  const shows = async artUrl => {
+    bus.set(CHROMIUM, { Identity: 'Chromium', tracks: [{ ...TRACKS[0], title: artUrl, artUrl }] });
+
+    const track = await waitFor(async () => ((await now()).track?.title === artUrl ? (await now()).track : null), {
+      what: artUrl,
+    });
+
+    assert.equal(track.art, true);
+    assert.ok(!('artUrl' in track), 'never its address');
+
+    return fetch(`${srv.url}api/music/art?id=${track.id}`, { headers: { 'x-peix-key': srv.key } });
+  };
+
+  try {
+    const events = await musicEvents(srv);
+
+    await putMusic(srv, { source: 'youtube' });
+    const art = await shows(pathToFileURL(cover).href);
+
+    assert.equal(art.status, 200);
+    assert.equal(art.headers.get('content-type'), 'image/png');
+    assert.deepEqual(Buffer.from(await art.arrayBuffer()), PNG);
+
+    for (const [url, why] of [
+      [pathToFileURL(words).href, 'not an image'],
+      [pathToFileURL(link).href, 'a link out of the temp folder'],
+      [pathToFileURL(outside).href, 'a folder elsewhere'],
+      ['file:///etc/hostname', 'a file elsewhere'],
+      [`${pathToFileURL(dir).href}/../../etc/hostname`, 'a path out of it'],
+      [pathToFileURL(dir).href, 'a folder'],
+      ['ftp://127.0.0.1/cover.png', 'another scheme'],
+    ]) {
+      assert.equal((await shows(url)).status, 404, why);
+    }
+
+    events.close();
+  } finally {
+    await srv.stop();
+  }
+});
+
+test(
+  'YouTube Music and a chat asking you: paused and played again in a browser, lowered only where there is a volume',
+  { timeout: 60_000 },
+  async () => {
+    const fx = defaultFixture(tmpDir('peix-fx-'));
+    const chat = fx.chats[1];
+    const reg = join(fx.dir, 'sessions', `${process.pid}.json`);
+
+    const ask = on =>
+      writeFileSync(
+        reg,
+        JSON.stringify({
+          pid: process.pid,
+          sessionId: chat.id,
+          cwd: chat.cwd,
+          startedAt: Date.now(),
+          version: 'fixture',
+          kind: 'interactive',
+          entrypoint: 'cli',
+          status: on ? 'waiting' : 'idle',
+          ...(on && { waitingFor: 'input needed' }),
+          statusUpdatedAt: Date.now(),
+        }),
+      );
+
+    ask(false);
+    const { srv, bus, now } = await startYt({ claudeDir: fx.dir });
+    const still = () => new Promise(resolve => setTimeout(resolve, 1500));
+    const status = () => bus.player(CHROMIUM).PlaybackStatus;
+
+    try {
+      bus.set(CHROMIUM, { Identity: 'Chromium', tracks: TRACKS, deaf: true });
+      await putMusic(srv, { source: 'youtube', onAsk: 'pause' }); // no page listens: the question alone has it looked at
+      ask(true);
+      await waitFor(() => status() === 'Paused', { what: 'paused for the question' });
+      assert.equal((await now()).ducked, 'pause');
+      ask(false);
+      await waitFor(() => status() === 'Playing', { what: 'playing again' });
+
+      // lower, in a browser that has no volume to give: left be
+      await putMusic(srv, { source: 'youtube', onAsk: 'lower', lowerTo: 50 });
+      ask(true);
+      await still();
+      assert.equal(status(), 'Playing');
+      assert.equal((await now()).ducked, null);
+      assert.ok(!bus.log().some(line => line.includes('set-property')), 'no volume asked of it');
+      ask(false);
+      await still();
+
+      // …and in its app, which has one
+      bus.set(YTM_APP, { Identity: 'YouTube Music', tracks: TRACKS, Volume: 0.6 });
+      ask(true);
+      await waitFor(() => bus.player(YTM_APP).Volume === 0.3, { what: 'lowered to half' });
+      ask(false);
+      await waitFor(() => bus.player(YTM_APP).Volume === 0.6, { what: 'and back' });
+    } finally {
+      await srv.stop();
+    }
+  },
+);
+
+test('YouTube Music’s tab in the Mac app: heard through the app’s page, told through its stream, gone with it', async () => {
+  const { srv, bus, now } = await startYt();
+
+  const said = {
+    title: 'Sardine Season',
+    artist: 'The Sardines',
+    album: 'Harbour',
+    art: 'https://lh3.googleusercontent.com/x',
+    playing: true,
+    ms: 30_000,
+    durationMs: 187_000,
+    volume: 70,
+  };
+
+  try {
+    await putMusic(srv, { source: 'youtube' });
+    const page = await musicEvents(srv);
+
+    await srv.post('api/music/tab', said);
+    assert.equal((await now()).track, null, 'no app’s page listens: no tab to be');
+    const app = await musicEvents(srv, true);
+
+    bus.set(CHROMIUM, { Identity: 'Chromium', tracks: TRACKS });
+    await srv.post('api/music/tab', said);
+    const on = await now();
+
+    assert.equal(on.track.title, 'Sardine Season', 'the tab before any browser');
+    assert.equal(on.track.art, true);
+    assert.equal(on.state, 'playing');
+    assert.equal(on.device.volume, 70);
+    assert.deepEqual(on.caps, { queue: false, devices: false, seek: true, volume: true, signin: false });
+
+    // commands go to the app's page alone, not onto the bus
+    assert.equal((await srv.post('api/music', { do: 'toggle' })).body.state, 'paused');
+    await srv.post('api/music', { do: 'next' });
+    await srv.post('api/music', { do: 'seek', ms: 5000 });
+    await srv.post('api/music', { do: 'volume', pct: 0 });
+    await waitFor(() => app.told.length === 4, { what: 'four commands' });
+
+    assert.deepEqual(app.told, [
+      { do: 'pause', value: null },
+      { do: 'next', value: null },
+      { do: 'seek', value: 5000 },
+      { do: 'volume', value: 0 },
+    ]);
+
+    assert.deepEqual(page.told, [], 'a browser’s page is told nothing');
+    assert.ok(!bus.log().some(line => / (Play|Pause|Next|SetPosition)\b/.test(line)), 'nothing said on the bus');
+
+    // everything in it is a page's word: cut and clamped
+    await srv.post('api/music/tab', { title: 'x'.repeat(9000), art: 'file:///etc/hostname', volume: 4000, ms: -5 });
+    const odd = await now();
+
+    assert.equal(odd.track.title.length, 300);
+    assert.equal(odd.track.art, false, 'a cover over https or none');
+    assert.equal(odd.device.volume, 100);
+    assert.equal(odd.progressMs, 0);
+
+    // closed, the next player there is; and the app gone, its tab with it
+    await srv.post('api/music/tab', { gone: true });
+    assert.equal((await now()).device.name, 'Chromium');
+    await srv.post('api/music/tab', said);
+    assert.equal((await now()).track.title, 'Sardine Season');
+    app.close();
+    await waitFor(async () => (await now()).device?.name === 'Chromium', { what: 'the app gone' });
+
+    // another source: no one's word
+    await putMusic(srv, { source: 'spotify' });
+    await srv.post('api/music/tab', said);
+    assert.equal((await now()).state, 'signin');
+    assert.equal((await now()).caps.signin, true);
+    page.close();
+  } finally {
+    await srv.stop();
   }
 });

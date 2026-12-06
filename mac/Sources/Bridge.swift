@@ -80,6 +80,8 @@ extension AppDelegate {
       setPane(chat: body["id"] as? String, keys: body["keys"] as? [String] ?? [], places: places, focus: body["focus"] as? String)
     case "nav":
       paneNav(body["what"] as? String ?? "", key: body["key"] as? String, url: body["url"] as? String)
+    case "music":   // YouTube Music's tab (2026-12-06): play, pause, next, prev, seek, volume, say, close
+      musicDo(body["do"] as? String ?? "", value: body["value"] as? Double ?? 0)
     case "fullscreen":   // Settings › Look's full screen (2026-10-14): the fill, or the system's in a Space of its own
       setSpaceMode(body["space"] as? Bool ?? false)
     case "details":   // About's Copy details (2026-11-04)
