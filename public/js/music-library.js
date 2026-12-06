@@ -360,7 +360,11 @@ function mlibDraw() {
 
   list.setAttribute('aria-labelledby', `mtab-${mlib.tab}`);
   list.classList.toggle('waits', !step && mlib.tab === 'search' && findWaits(mlib.find));
-  if (musicPut(list, html)) musicCovers(list);
+
+  if (musicPut(list, html)) {
+    musicCovers(list);
+    musicPhase(); // the bars of what plays, on its row
+  }
 
   if (mlib.shown !== view) {
     mlib.shown = view;
