@@ -15,6 +15,7 @@ function keepTabs() {
     gh: [...state.paneGh],
     ide: [...state.paneIde],
     wt: [...state.paneWt],
+    music: state.paneMusic,
     labels: [...ideLabels],
     urls: [...paneUrls],
     tabs: [...tabs],
@@ -72,6 +73,7 @@ try {
       for (const [key, value] of entries || []) map.set(key, value);
     }
 
+    state.paneMusic = kept.music === true;
     for (const [id, entries] of kept.homes || []) homes.set(id, new Map(entries));
 
     for (const [set, ids] of [

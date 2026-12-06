@@ -1015,6 +1015,7 @@ function closeTab(session, key) {
     return;
   }
 
+  if (isMusicTab(key)) return musicTabShut();
   if (key === 'changes') changesOpen.delete(session.id);
   else if (key === 'timeline') timelineOpen.delete(session.id);
   else if (isAgentTab(key)) {
