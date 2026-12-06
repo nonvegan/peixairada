@@ -25,6 +25,7 @@ import { hostname } from 'node:os';
 import { dirname, join } from 'node:path';
 import { STATE_FILE } from './env.mjs';
 import { privateDir } from './key.mjs';
+import { coverBytes, DAY_MS, listOf, text, uriOf, whole } from './music-said.mjs';
 import { setup } from './setup.mjs';
 import { broadcast, sseClients } from './sse.mjs';
 import { coverFile, YT_ACTS, ytHint, ytLook, ytTab } from './youtube.mjs';
@@ -52,7 +53,7 @@ const REDIRECT = REDIRECT_PORT ? `http://127.0.0.1:${REDIRECT_PORT}/callback` : 
 
 export const MUSIC_POLL_MS = Number(process.env.MUSIC_POLL_MS || 5000); // while it plays; four times that while it does not
 export const MUSIC_TICK_MS = Math.min(1000, MUSIC_POLL_MS);
-const ART_MAX = 2 * 1024 * 1024;
+export const ART_MAX = 2 * 1024 * 1024;
 const ARTS_KEPT = 8;
 const SKIP_GAP_MS = Number(process.env.MUSIC_SKIP_GAP_MS || 150); // between the skips to a song down the queue: each is a command to a device
 const REPEATS = ['off', 'context', 'track']; // none, the album or playlist, the song: Spotify's words
@@ -62,6 +63,7 @@ const START_MAX = 50; // songs a start takes by name
 
 export const SONG_URI = /^spotify:(track|episode):[A-Za-z0-9]{1,64}$/;
 const ALBUM_URI = /^spotify:album:[A-Za-z0-9]{1,64}$/;
+const ARTIST_URI = /^spotify:artist:[A-Za-z0-9]{1,64}$/;
 
 export const SET_URI = /^spotify:(album|artist|playlist):[A-Za-z0-9]{1,64}$/;
 
@@ -189,15 +191,17 @@ async function tokenCall(form) {
     method: 'POST',
     headers: { 'content-type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams(form),
+    redirect: 'error', // a sign-in goes to Spotify and nowhere on
     signal: AbortSignal.timeout(15_000),
   });
 
   const answer = await response.json().catch(() => ({}));
 
   if (!response.ok || !answer.access_token) {
-    throw Object.assign(new Error(answer.error_description || answer.error || `Spotify answered ${response.status}`), {
-      grant: answer.error === 'invalid_grant',
-    });
+    throw Object.assign(
+      new Error(text(answer.error_description) || text(answer.error) || `Spotify answered ${response.status}`),
+      { grant: answer.error === 'invalid_grant' },
+    );
   }
 
   return answer;
@@ -254,6 +258,7 @@ export async function spotifyAsk(method, path, body, again = true) {
       method,
       headers: { authorization: `Bearer ${access}`, ...(body && { 'content-type': 'application/json' }) },
       body: body ? JSON.stringify(body) : undefined,
+      redirect: 'error',
       signal: AbortSignal.timeout(15_000),
     });
   } catch (error) {
@@ -265,15 +270,15 @@ export async function spotifyAsk(method, path, body, again = true) {
     return spotifyAsk(method, path, body, false);
   }
 
-  const text = await response.text();
+  const raw = await response.text();
   let answer = null;
 
   try {
-    answer = text ? JSON.parse(text) : null;
+    answer = raw ? JSON.parse(raw) : null;
   } catch {}
 
   if (response.ok) return answer;
-  const said = answer?.error?.message || `Spotify answered ${response.status}`;
+  const said = text(answer?.error?.message) || `Spotify answered ${response.status}`;
 
   if (response.status === 429) {
     const wait = Number(response.headers.get('retry-after')) || 30;
@@ -303,13 +308,15 @@ const HOST_NAME = hostname()
   .replace(/\.(local|lan|home)$/i, '')
   .toLowerCase();
 
+const DEVICE_ID = /^[\w-]{1,100}$/;
+
 /** A device as the page draws it; `here` when it is this computer's app, which Spotify names after the computer. */
 const deviceOf = device =>
   device && {
-    id: device.id,
-    name: device.name,
-    kind: device.type,
-    volume: device.volume_percent ?? null,
+    id: uriOf(device.id, DEVICE_ID),
+    name: text(device.name, 100),
+    kind: text(device.type, 40),
+    volume: device.volume_percent == null ? null : whole(device.volume_percent, 100),
     active: !!device.is_active,
     here: device.type === 'Computer' && String(device.name).toLowerCase() === HOST_NAME,
     canVolume: device.supports_volume !== false,
@@ -317,25 +324,33 @@ const deviceOf = device =>
 
 /** The smallest of Spotify's images of at least `least` px, else the largest. */
 export function imageOf(images, least) {
-  const list = [...(images || [])].sort((left, right) => (left.width || 0) - (right.width || 0));
+  const list = listOf(images).sort((left, right) => (left.width || 0) - (right.width || 0));
+  const url = (list.find(image => (image.width || 0) >= least) || list.at(-1))?.url;
 
-  return (list.find(image => (image.width || 0) >= least) || list.at(-1))?.url || null;
+  return typeof url === 'string' && url.length < 2000 ? url : null;
 }
 
-/** A track or an episode, its cover of at least `least` px (160: the card's 72 px square at twice the pixels). */
+/** A track or an episode, its cover of at least `least` px (160: the card's 72 px square at twice the pixels). A file of
+ *  your own has no address (Spotify's for it is its name, its artist's and its album's, in whoever's words) and no id of
+ *  Spotify's: one made of them. */
 export function trackOf(item, least = 160) {
   if (!item) return null;
   const episode = item.type === 'episode';
+  const uri = uriOf(item.uri, SONG_URI);
+
+  const artists = episode
+    ? []
+    : listOf(item.artists).map(artist => ({ name: text(artist.name), uri: uriOf(artist.uri, ARTIST_URI) }));
 
   return {
-    id: item.id || item.uri,
-    uri: item.uri || null,
-    title: item.name || '',
-    artist: episode ? item.show?.name || '' : (item.artists || []).map(artist => artist.name).join(', '),
-    artists: episode ? [] : (item.artists || []).map(artist => ({ name: artist.name, uri: artist.uri || null })),
-    album: episode ? item.show?.publisher || '' : item.album?.name || '',
-    albumUri: (!episode && item.album?.uri) || null,
-    durationMs: item.duration_ms || 0,
+    id: uri ? uri.split(':')[2] : createHash('sha256').update(`${item.uri} ${item.name}`).digest('hex').slice(0, 20),
+    uri,
+    title: text(item.name),
+    artist: episode ? text(item.show?.name) : text(artists.map(artist => artist.name).join(', ')),
+    artists,
+    album: text(episode ? item.show?.publisher : item.album?.name),
+    albumUri: episode ? null : uriOf(item.album?.uri, ALBUM_URI),
+    durationMs: whole(item.duration_ms, DAY_MS),
     kind: episode ? 'episode' : 'track',
     artUrl: imageOf(episode ? item.images || item.show?.images : item.album?.images, least),
   };
@@ -419,13 +434,13 @@ async function spotifyLook() {
     ? {
         state: player.is_playing ? 'playing' : 'paused',
         track: trackOf(player.item),
-        context: player.context?.uri || null,
+        context: text(player.context?.uri) || null,
         device: deviceOf(player.device),
         shuffle: !!player.shuffle_state,
         repeat: REPEATS.includes(player.repeat_state) ? player.repeat_state : 'off',
         cannot: Object.keys(MODE_FLAGS).filter(mode => player.actions?.disallows?.[MODE_FLAGS[mode]] === true),
         ...modesHeld(),
-        progressMs: player.progress_ms ?? 0,
+        progressMs: whole(player.progress_ms, DAY_MS),
         at: Date.now(),
       }
     : { state: 'idle', track: null, device: null, at: Date.now() };
@@ -542,9 +557,9 @@ const PRESS_OWN = ['bad', 'moved', 'gone', 'scope']; // a press Spotify (or the 
 
 /** What a command takes from its body, checked; those not here take nothing. */
 const ACT_ARGS = {
-  seek: ({ ms }) => (Number.isInteger(ms) && ms >= 0 && ms <= 24 * 3600_000 ? { ms } : bad('expected {ms}')),
+  seek: ({ ms }) => (Number.isInteger(ms) && ms >= 0 && ms <= DAY_MS ? { ms } : bad('expected {ms}')),
   volume: ({ pct }) => (Number.isInteger(pct) && pct >= 0 && pct <= 100 ? { pct } : bad('expected {pct: 0–100}')),
-  device: ({ id }) => (typeof id === 'string' && /^[\w-]{1,100}$/.test(id) ? { id } : bad('expected {id}')),
+  device: ({ id }) => (uriOf(id, DEVICE_ID) ? { id } : bad('expected {id}')),
   queue: ({ uri }) => (SONG_URI.test(uri) ? { uri } : bad('expected {uri} of a song')),
   shuffle: ({ on }) => (typeof on === 'boolean' ? { on } : bad('expected {on}')),
   repeat: ({ mode }) => (REPEATS.includes(mode) ? { mode } : bad(`expected {mode: ${REPEATS.join(' | ')}}`)),
@@ -574,7 +589,7 @@ const ACT_ARGS = {
       bad(`expected {uris} — 1 to ${START_MAX} songs`);
     }
 
-    return { what: { uris }, started: name ? { name: String(name).slice(0, 100), uris } : null };
+    return { what: { uris }, started: name ? { name: text(name, 100), uris } : null };
   },
 };
 
@@ -633,7 +648,7 @@ export function wants(cap, words) {
 /** A play, or songs started, with no device active: on this computer's app, else the first Spotify lists. */
 async function wakeDevice(what, args) {
   const devices = ((await spotifyAsk('GET', '/v1/me/player/devices'))?.devices || []).map(deviceOf);
-  const pick = devices.find(device => device.here) || devices[0];
+  const pick = devices.find(device => device.here && device.id) || devices.find(device => device.id);
 
   if (!pick) throw failure(409, 'device', 'no Spotify app is open — start one, here or on another device');
 
@@ -723,32 +738,19 @@ const keepArt = (id, art) => {
 };
 
 /** The cover of what plays now, fetched by the server (the page's CSP lets no new host in) — only the address the source
- *  gave for it, https (http on loopback, a test's), an image, at most ART_MAX; for YouTube Music, whose browser leaves it
+ *  gave for it, and that at its own hosts (`coverUrl`), an image, at most ART_MAX; for YouTube Music, whose browser leaves it
  *  on disk, a file too (`coverFile`: under the temp folder alone). Null: none. */
 export async function musicArt(id) {
   const track = music.now?.track;
 
   if (!track?.artUrl || (id && id !== track.id)) return null; // another's: the page asks again for the one it shows
   if (arts.has(track.id)) return arts.get(track.id);
-  const url = new URL(track.artUrl);
 
-  if (url.protocol === 'file:') {
-    return setup.music?.source === 'youtube' ? keepArt(track.id, coverFile(url, ART_MAX)) : null;
+  if (/^file:/i.test(track.artUrl)) {
+    return setup.music?.source === 'youtube' ? keepArt(track.id, coverFile(track.artUrl, ART_MAX)) : null;
   }
 
-  return keepArt(track.id, await coverBytes(url));
-}
-
-/** An image from the address a source gave: https (http on loopback, a test's), at most ART_MAX; else null. */
-export async function coverBytes(address) {
-  const url = new URL(address);
-
-  if (url.protocol !== 'https:' && !(url.protocol === 'http:' && url.hostname === '127.0.0.1')) return null;
-  const response = await fetch(url, { signal: AbortSignal.timeout(15_000) });
-  const type = response.headers.get('content-type') || '';
-  const bytes = Buffer.from(await response.arrayBuffer());
-
-  return response.ok && /^image\/(jpeg|png|webp|gif)$/.test(type) && bytes.length <= ART_MAX ? { type, bytes } : null;
+  return keepArt(track.id, await coverBytes(track.artUrl, ART_MAX));
 }
 
 /** The app's tab of YouTube Music, as the app's page hears it: what plays, at once. Another source, or off: no one's. */
