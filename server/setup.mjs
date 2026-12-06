@@ -18,6 +18,7 @@ import { chatReset } from './chat.mjs';
 import { folderCache, isDir } from './folders.mjs';
 import { jiraReset } from './jira.mjs';
 import { cleanLunch, lunchSetupChanged } from './lunch.mjs';
+import { cleanMusic, musicSetupChanged } from './music.mjs';
 import { cleanLoops, cleanRules, DEFAULT_RULES } from './loops/model.mjs';
 import { broadcast } from './sse.mjs';
 import { pinned, projects, sessions } from './state.mjs';
@@ -168,6 +169,20 @@ export function cleanSetup(config, strict = false, toMake = new Set()) {
     }
   }
 
+  if ('music' in config) {
+    // music (2026-12-06): the source and, for Spotify, your app's client ID — or null, none; the sign-in is kept apart
+    const music = config.music;
+
+    if (music === null) out.music = null;
+    else {
+      const cleaned = cleanMusic(music);
+
+      if (cleaned.error) {
+        if (strict) return fail(`music: ${cleaned.error}`);
+      } else out.music = cleaned.music;
+    }
+  }
+
   if ('colors' in config) {
     // the board's colours (2026-12-13): an accent and a ground over Graphite's, each #rrggbb, either left out for
     // Graphite's own — or null, none
@@ -271,6 +286,7 @@ export const boardConfig = () => ({
   jira: setup.jira ?? null,
   chat: setup.chat ?? null,
   lunch: setup.lunch ?? null,
+  music: setup.music ?? null,
   colors: setup.colors ?? null,
   loops: setup.loops ?? null, // null: never named, the recipes' (loops/engine.mjs boardLoops)
   loopRules: { ...DEFAULT_RULES, ...(setup.loopRules || {}) },
@@ -320,6 +336,7 @@ export function saveConfig() {
   if ('jira' in setup) out.jira = setup.jira;
   if ('chat' in setup) out.chat = setup.chat;
   if ('lunch' in setup) out.lunch = setup.lunch;
+  if ('music' in setup) out.music = setup.music;
   if ('colors' in setup) out.colors = setup.colors;
   if ('loops' in setup) out.loops = setup.loops;
   if ('loopRules' in setup) out.loopRules = setup.loopRules;
@@ -406,6 +423,7 @@ export function reloadConfig() {
   const jiraWas = JSON.stringify(setup.jira ?? null);
   const chatWas = setup.chat?.repo ?? null;
   const lunchWas = JSON.stringify(setup.lunch ?? null);
+  const musicWas = JSON.stringify(setup.music ?? null);
   const read = readConfigFile();
 
   if (read.error) {
@@ -424,6 +442,7 @@ export function reloadConfig() {
   if (JSON.stringify(setup.jira ?? null) !== jiraWas) jiraReset(); // a root or a colour is no new site (2026-10-14)
   if ((setup.chat?.repo ?? null) !== chatWas) chatReset();
   if (JSON.stringify(setup.lunch ?? null) !== lunchWas) lunchSetupChanged(lunchWas);
+  if (JSON.stringify(setup.music ?? null) !== musicWas) musicSetupChanged(musicWas);
 }
 
 /** Every folder the board knows: its chats', its named projects' and its pinned ones. */

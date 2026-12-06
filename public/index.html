@@ -70,6 +70,7 @@
 <!--#include file="css/small-print.css" -->
 <!--#include file="css/a11y.css" -->
 <!--#include file="css/lunch.css" -->
+<!--#include file="css/music.css" -->
 <!--#include file="css/lunch-setup.css" -->
 <!--#include file="css/highlight.css" -->
 </style>
@@ -83,6 +84,7 @@
     <div id="tline" aria-label="The list's days — point to read them, drag to scroll, click one to go there"><div class="tl-catch"></div><div class="tl-thumb"></div><div class="tl-labs"></div></div>
     <div id="lpasks" hidden role="region" aria-label="Your loops that ask you something"></div>
     <div id="slist"></div>
+    <div id="mstrip" hidden></div>
     <div id="prsl" hidden role="region" aria-label="Pull requests — every PR of yours, by what it needs"></div>
     <div class="tl-glass"></div>
     <div class="sedge up" id="sup"><button data-dir="-1"></button></div>
@@ -138,6 +140,7 @@
 </main>
 <span class="vh" role="status" id="agSay"></span><span class="vh" role="status" id="prioSay"></span>
 <footer id="sbar"><div id="sbLeft"></div><div id="sbPeople" role="group" aria-label="The people on the PRs of the chats in view" hidden></div><div id="sbSwim" role="group" aria-label="The fish’s lane"></div><div id="sbRight"></div><div id="sbPanel"></div></footer>
+<div id="musicp" role="dialog" aria-label="Music" hidden></div>
 <dialog id="settings" class="pop" aria-labelledby="spTitle" tabindex="-1">
   <aside class="snav">
     <label class="sfind"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.5 1.5a5 5 0 1 0 3.03 8.97l3.5 3.5 1.06-1.06-3.5-3.5A5 5 0 0 0 6.5 1.5Zm0 1.5a3.5 3.5 0 1 1 0 7 3.5 3.5 0 0 1 0-7Z"/></svg><input type="search" id="sq" placeholder="Search" aria-label="Search the settings" aria-controls="sbody" autocomplete="off" spellcheck="false"></label>
@@ -152,6 +155,7 @@
       <button role="tab" data-tab="prs" aria-selected="false" aria-controls="spPrs" id="stPrs" tabindex="-1" style="--sic: var(--idle)"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" d="M4.5 5.5v5M11.5 10.500V7a2 2 0 0 0-2-2H7.500M9 3.200 7.300 5 9 6.800"/><circle cx="4.5" cy="3.750" r="1.750" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="4.5" cy="12.250" r="1.750" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="11.5" cy="12.250" r="1.750" fill="none" stroke="currentColor" stroke-width="1.5"/></svg><span>PRs</span><b class="sn"></b></button>
       <button role="tab" data-tab="chat" aria-selected="false" aria-controls="spChat" id="stChat" tabindex="-1" style="--sic: var(--accent)"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 3.6A1.6 1.6 0 0 1 4.1 2h7.8a1.6 1.6 0 0 1 1.6 1.6v5.8A1.6 1.6 0 0 1 11.9 11H7.2l-3.2 3v-3a1.6 1.6 0 0 1-1.5-1.6Z"/></svg><span>Chat</span><b class="sn"></b></button>
       <button role="tab" data-tab="lunch" aria-selected="false" aria-controls="spLunch" id="stLunch" tabindex="-1" style="--sic: var(--working)"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.6 1.5v4.2c0 .9.6 1.6 1.4 1.8v7h1.4v-7c.8-.2 1.4-.9 1.4-1.8V1.5H6.7v3.8h-.6V1.5H5.3v3.8h-.6V1.5Zm7.9 0C10 2.1 9.2 3.8 9.2 6v3h1.6v5.5h1.4v-13Z"/></svg><span>Lunch</span><b class="sn"></b></button>
+      <button role="tab" data-tab="music" aria-selected="false" aria-controls="spMusic" id="stMusic" tabindex="-1" style="--sic: var(--accent)"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M5.25 3.6 13.75 1.8v8.4h-1.5V4.95L6.75 6.2v5.7h-1.5Z"/><ellipse cx="4.3" cy="11.9" rx="2.05" ry="1.6"/><ellipse cx="11.3" cy="10.3" rx="2.05" ry="1.6"/></svg><span>Music</span><b class="sn"></b></button>
       <button role="tab" data-tab="usage" aria-selected="false" aria-controls="spUsage" id="stUsage" tabindex="-1" style="--sic: var(--spend)"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 13.5h12V15H2Zm1-4h2.4V12H3Zm3.8-3h2.4V12H6.8Zm3.8-4H13V12h-2.4Z"/></svg><span>Usage</span><b class="sn"></b></button>
       <button role="tab" data-tab="loops" aria-selected="false" aria-controls="spLoops" id="stLoops" tabindex="-1" style="--sic: var(--accent)"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" d="M13 8a5 5 0 1 1-1.5-3.6M13 2.5v2.8h-2.8"/></svg><span>Loops</span><b class="sn"></b></button>
       <button role="tab" data-tab="system" aria-selected="false" aria-controls="spSystem" id="stSystem" tabindex="-1" style="--sic: var(--idle)"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path fill-rule="evenodd" d="M8 .8 14 3v4.6c0 3.5-2.5 6.1-6 7.6-3.5-1.5-6-4.1-6-7.6V3Zm2.7 4.6L7.2 9 5.4 7.2 4.3 8.3l2.9 2.9 4.6-4.7Z"/></svg><span>Updates &amp; access</span><b class="sn"></b></button>
@@ -274,6 +278,21 @@
       <div class="spane" data-tab="lunch" hidden role="tabpanel" id="spLunch" aria-labelledby="stLunch">
         <h5 class="sph">Lunch</h5>
         <div id="lunchSet" class="setup"></div>
+      </div>
+      <div class="spane" data-tab="music" hidden role="tabpanel" id="spMusic" aria-labelledby="stMusic">
+        <h5 class="sph">Music</h5>
+        <section class="sgrp"><h6 class="sgh" id="sgMusicSrc">Source</h6><div class="slist" role="group" aria-labelledby="sgMusicSrc">
+          <div class="srow set" id="musicSrcRow" data-kw="music spotify apple youtube player song play source remote"><label class="sl" for="musicSrc"><b>Play from</b><small>The board is its remote: the music plays in the source’s own app, here or on another device</small></label><span class="ssel"><select id="musicSrc"><option value="">None</option><option value="spotify">Spotify</option><option value="apple" disabled>Apple Music — to come</option><option value="youtube" disabled>YouTube Music — to come</option></select></span></div>
+          <div class="srow set sub" id="musicIdRow" data-kw="spotify client id app developer dashboard"><label class="sl" for="musicId"><b>Your Spotify app’s client ID</b><small data-d="From your app’s page on Spotify’s dashboard — below, how to make one" data-off="Pick a source above"></small></label><input type="text" id="musicId" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="32 letters and digits"></div>
+          <div class="srow set sub stat" id="musicSignRow" data-kw="spotify sign in out account login logout premium"><span class="sl"><b id="musicSignWord">Not signed in</b><small id="musicSignSay" data-d="" data-off="Your app’s client ID first"></small></span><button type="button" class="btn" id="musicSign">Sign in…</button></div>
+        </div><p class="sgf" id="musicHow">Spotify asks each of us for an app of our own: on <a href="https://developer.spotify.com/dashboard" id="musicDash">its dashboard</a>, <i>Create app</i> — any name, <i>Web API</i> ticked, and the redirect URI <code>http://127.0.0.1/callback</code>, as written, no port. Its client ID goes above. Playing, pausing and skipping want Premium; the sign-in is kept on this computer, never in the setup file.</p></section>
+        <section class="sgrp"><h6 class="sgh" id="sgMusicBoard">On the board</h6><div class="slist" role="group" aria-labelledby="sgMusicBoard">
+          <div class="srow set" id="musicPlaceRow" data-kw="music where place status bar left right list strip hidden called"><label class="sl" for="musicPlace"><b>The player lives</b><small>Where what plays shows; a click on it opens the player</small></label><span class="ssel"><select id="musicPlace"><option value="right">In the status bar, right</option><option value="left">In the status bar, left</option><option value="list">Under the chat list</option><option value="called">Only when called — ⌥⌘Q</option></select></span></div>
+          <div class="srow set sub" id="musicSegRow" data-kw="music look segment bars equalizer cover note title artist"><label class="sl" for="musicSeg"><b>It shows</b><small data-d="The title on hover, whichever" data-off="Nothing shows till ⌥⌘Q or the launcher calls it"></small></label><span class="ssel"><select id="musicSeg"><option value="bars">Bars, title · artist</option><option value="cover">The cover and the title</option><option value="note">A note alone</option></select></span></div>
+        </div></section>
+        <section class="sgrp"><h6 class="sgh" id="sgMusicAsk">A chat asking you</h6><div class="slist" role="group" aria-labelledby="sgMusicAsk">
+          <div class="srow set" id="musicAskRow" data-kw="music question asking pause lower volume quiet answer"><label class="sl" for="musicAsk"><b>When a chat asks you</b><small data-d="Done by the board, whichever window is in front; undone once no chat asks — but not what you changed meanwhile" data-off="Once a source is set"></small></label><span class="ssel"><select id="musicAsk"><option value="keep">Keep playing</option><option value="resume">Pause, and play again once answered</option><option value="lower">Lower it to a third till answered</option><option value="stay">Pause, and leave it paused</option></select></span></div>
+        </div><p class="sgf">A muted chat asking leaves the music be.</p></section>
       </div>
       <div class="spane" data-tab="usage" hidden role="tabpanel" id="spUsage" aria-labelledby="stUsage">
         <h5 class="sph">Usage</h5>
@@ -530,6 +549,7 @@
 <!--#include file="js/room.js" -->
 <!--#include file="js/alerts.js" -->
 <!--#include file="js/lunch.js" -->
+<!--#include file="js/music.js" -->
 <!--#include file="js/arrive.js" -->
 <!--#include file="js/rail.js" -->
 <!--#include file="js/tabs-reload.js" -->

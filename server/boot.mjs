@@ -11,6 +11,7 @@ import { booted, server } from './http.mjs';
 import { sweepTickets } from './jira.mjs';
 import { KEY_FILE, keyFile, keyRequired, privateDir, requireKey, setBoardKey } from './key.mjs';
 import { LUNCH_DIR, LUNCH_TICK_MS, lunchTick } from './lunch.mjs';
+import { MUSIC_TICK_MS, musicHeard, musicTick } from './music.mjs';
 import { LOOPS_TICK_MS, loopsTick } from './loops/engine.mjs';
 import { loadStore } from './loops/store.mjs';
 import { adoptRounds } from './loops/goals/engine.mjs';
@@ -21,9 +22,12 @@ import { pollRepos, REPOS_POLL_MS } from './repos.mjs';
 import { CONFIG_POLL_MS, loadConfig, reloadConfig } from './setup.mjs';
 import { armSnoozes, wakeAll } from './snooze.mjs';
 import { schedulePush } from './sse.mjs';
+import { statusOf } from './sessions.mjs';
 import {
   awakeOn,
+  isDone,
   loadState,
+  mutedChats,
   pruneChatMarks,
   saveState,
   seenSince,
@@ -193,6 +197,19 @@ export async function main() {
   setInterval(pollRepos, REPOS_POLL_MS);
   setInterval(reloadConfig, CONFIG_POLL_MS);
   setInterval(lunchTick, LUNCH_TICK_MS);
+
+  // music (2026-12-06): what plays, looked at only while a page listens; a chat asking you, as Settings › Music says
+  // (one muted calls you on nothing, so not on this either)
+  setInterval(() => {
+    musicHeard(() =>
+      [...sessions.values()].some(
+        session => session.alive && !isDone(session) && !mutedChats[session.id] && statusOf(session) === 'needs-input',
+      ),
+    );
+
+    musicTick();
+  }, MUSIC_TICK_MS);
+
   setInterval(loopsTick, LOOPS_TICK_MS);
   setTimeout(loopsTick, Math.min(5000, LOOPS_TICK_MS)); // the loops' clock (2026-12-14): a run due, and one the Mac slept through
   setTimeout(lunchTick, Math.min(5000, LUNCH_TICK_MS)); // lunch's clock (2026-10-18): the morning's looks, the reminder   // a stat against the board's own record of it: a save-by-rename, a file not there yet, one made and gone between two looks
