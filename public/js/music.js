@@ -123,6 +123,15 @@ function musicWords(music) {
 const musicEq = music =>
   `<span class="meq${music.state === 'playing' ? '' : ' still'}" aria-hidden="true"><i></i><i></i><i></i></span>`;
 
+/** Bars made anew go on where the old ones were (2026-12-06): the status bar is redrawn whenever one of its numbers moves,
+ *  every 3 s with the CPU's, and they started over each time. After a draw; once for each made. */
+function musicPhase() {
+  const fresh = [...document.querySelectorAll('.meq:not(.still)')].filter(bars => !bars._phased);
+
+  for (const bars of fresh) bars._phased = true;
+  if (fresh.length) phaseAnims();
+}
+
 /** Where it plays: this computer said so, any other device — or the player here, whose id is none — by its name. */
 const musicWhere = ({ device }) =>
   device
@@ -316,6 +325,7 @@ function musicStrip() {
 /** The time and the progress line, written where they show — after each draw, and each second while it plays. A step a
  *  second moves the line a pixel or so: no animation runs for it. */
 function musicFill() {
+  musicPhase();
   const music = state.music;
   const length = music?.track?.durationMs; // none: a live stream
   const said = music?.track ? `${mmss(musicAt(music))}${length ? ` / ${mmss(length)}` : ''}` : '';

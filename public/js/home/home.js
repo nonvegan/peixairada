@@ -188,6 +188,7 @@ function drawHome() {
 
   el.querySelector('.hgrid')?.style.setProperty('--now', at(now));
   setHtml(el.querySelector('.hlunch'), lunchHomeHtml());
+  musicPhase();
 }
 
 const HOME_GO = {
