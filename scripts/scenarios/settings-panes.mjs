@@ -134,6 +134,7 @@ export default async function (ctx) {
       prs: '-',
       chat: '-',
       lunch: '1',
+      music: '-',
       usage: '-',
       loops: '1',
       system: '-',
