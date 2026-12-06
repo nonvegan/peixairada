@@ -2,11 +2,13 @@
 // by PKCE on a listener of its own, the refresh token kept 0600 in the state folder and never in the setup file, what
 // plays read and its `music` event, the remote, the cover through the server; refused things said by why: a sign-in
 // that is no one's, one you said no to, Premium, no device, Spotify's 429, a refresh token let go. A chat asking you does
-// what Settings › Music says, and its undoing leaves alone what you changed meanwhile; a muted chat does nothing.
+// what Settings › Music says, and its undoing leaves alone what you changed meanwhile; a muted chat does nothing. The
+// sign-in's listener is on the port the app is registered with, said, and a port taken is a 409 that says so.
 import './env.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
 import { join } from 'node:path';
 import { startTestServer, tmpDir, waitFor } from '../lib/testserver.mjs';
 import { defaultFixture } from '../scripts/fixture.mjs';
@@ -107,7 +109,11 @@ test(
     const srv = await start(spotify);
 
     try {
-      assert.deepEqual((await srv.api('api/music')).body, { source: null, state: 'off' }, 'no source: off');
+      assert.deepEqual(
+        (await srv.api('api/music')).body,
+        { source: null, state: 'off', redirect: null },
+        'no source: off (a test server listens on any port, so no redirect to name)',
+      );
 
       const put = await srv.api('api/config', {
         method: 'PUT',
@@ -398,3 +404,53 @@ test(
     }
   },
 );
+
+/** A port nothing listens on just now. */
+const freePort = () =>
+  new Promise(resolve => {
+    const probe = createServer().listen(0, '127.0.0.1', () => {
+      const { port } = probe.address();
+
+      probe.close(() => resolve(port));
+    });
+  });
+
+test("the sign-in's port: the one the app is registered with, said; taken, a 409 that says so", async () => {
+  const spotify = await startFakeSpotify();
+  const port = await freePort();
+  const srv = await start(spotify, { SPOTIFY_REDIRECT_PORT: String(port) });
+  const redirect = `http://127.0.0.1:${port}/callback`;
+  let blocker = null;
+
+  try {
+    assert.equal((await srv.api('api/music')).body.redirect, redirect, 'said before a source is picked');
+    await putMusic(srv, { source: 'spotify', clientId: spotify.clientId });
+    assert.equal((await srv.api('api/music')).body.redirect, redirect);
+
+    // begun twice in a row (Sign in again…): the first listener let go, the port free for the second at once
+    for (const time of ['first', 'again']) {
+      const login = await srv.post('api/music/login', {});
+
+      assert.equal(login.status, 200, `${time}: ${JSON.stringify(login.body)}`);
+      assert.equal(new URL(login.body.url).searchParams.get('redirect_uri'), redirect, `${time}: as registered`);
+    }
+
+    const signed = await signIn(srv);
+
+    assert.equal(new URL(signed.back).port, String(port));
+    assert.match(signed.words, /Signed in to Spotify/);
+
+    // something else on the port: no sign-in, and why
+    blocker = createServer();
+    await new Promise(resolve => blocker.listen(port, '127.0.0.1', resolve));
+    const taken = await srv.post('api/music/login', {});
+
+    assert.equal(taken.status, 409);
+    assert.equal(taken.body.why, 'port');
+    assert.match(taken.body.error, new RegExp(`port ${port} is taken`));
+  } finally {
+    blocker?.close();
+    await srv.stop();
+    await spotify.close();
+  }
+});
