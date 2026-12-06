@@ -35,6 +35,7 @@ export { folderBack, putBack } from './server/folders.mjs';
 export { ticketsIn } from './server/jira.mjs';
 export { handoffText } from './server/links.mjs';
 export { cleanLunch, closedOn, dayKey, dishesOn, lunchPhase, readerArgs, readerDenies } from './server/lunch.mjs';
+export { cleanMusic } from './server/music.mjs';
 export { away, idleMs } from './server/loops/away.mjs';
 export { holdOf, loopRules, loopsSummary, loopsTick, startRun } from './server/loops/engine.mjs';
 export { cleanLoop, cleanLoops, cleanRules, cronWords, inQuiet, quietEnd } from './server/loops/model.mjs';

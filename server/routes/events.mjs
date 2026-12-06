@@ -9,6 +9,7 @@ import { clones, cloneState } from '../folders.mjs';
 import { json, NEXT } from '../http.mjs';
 import { keyState } from '../key.mjs';
 import { lunchSummary } from '../lunch.mjs';
+import { musicSummary } from '../music.mjs';
 import { loopsSummary } from '../loops/engine.mjs';
 import { nativeNotify } from '../notify.mjs';
 import { repoUrls } from '../repos.mjs';
@@ -70,6 +71,7 @@ export async function eventRoutes(req, res, url, path) {
       config: boardConfig(),
       chat: chatSummary(),
       lunch: lunchSummary(),
+      music: musicSummary(),
       loops: loopsSummary(),
       about: aboutInfo(),
       awake: awakeState(),

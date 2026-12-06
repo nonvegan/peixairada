@@ -759,6 +759,8 @@ function renderBar() {
     chatSeg(), // the chat (2026-10-17)
   ];
 
+  left.push(...musicSeg('left'));
+
   const right = [
     ...[...state.clones.values()].map(
       clone =>
@@ -812,6 +814,7 @@ function renderBar() {
   }
 
   if (stat.length) right.push(`<span class="seg">${stat.join('')}</span>`);
+  right.push(...musicSeg('right')); // music (2026-12-06): what plays, before the usage — its place and look the settings'
 
   if (!usage.off) {
     const ws = (usage.data?.windows || []).filter(win => !uGrant(win));

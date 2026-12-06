@@ -44,6 +44,7 @@ dialog p.help,
 #rpop,
 #room .rmwho,
 #room .rmopt b,
+#musicp :is(.mpos, .mdur, .qd),
 #sbar .uw .l3 .upn,
 .skarun :is(.z, .a),
 #prsl .pplh i,
@@ -78,7 +79,8 @@ dialog p.help,
 #lplist,
 #lppage,
 #prsl,
-#sbar .askp {
+#sbar .askp,
+#musicp {
   overscroll-behavior: contain;
 }
 /* thin scrollbars in the ink at no weight: a box that hides its scrollbar (the tab strip, a card's PR matrix) keeps it

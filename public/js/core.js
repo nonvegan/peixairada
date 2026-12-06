@@ -146,6 +146,7 @@ const state = {
   key: null,
   chat: { on: false, repo: null, room: null, unread: 0, invites: [] },
   lunch: /** @type {Lunch} */ ({ on: false, set: false, places: [] }),
+  music: null, // what plays and its source, the server's (2026-12-06, server/music.mjs)
   priority: [],
 };
 
@@ -208,6 +209,8 @@ const prefs = {
   sounds: false,
   barStats: ['cpu', 'mem'],
   goat: true, // Ronaldo's goals to go on the status bar (2026-12-16, goat.js)
+  musicPlace: 'right', // where what plays shows (2026-12-06): right · left (the status bar's), list (a strip at its foot), called
+  musicSeg: 'bars', // …and how: bars (and title · artist) · cover (and the title) · note (the title on hover)
   peopleCompact: true,
   changesScope: 'turn',
   editor: 'vscode',
