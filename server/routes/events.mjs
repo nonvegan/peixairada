@@ -82,6 +82,7 @@ export async function eventRoutes(req, res, url, path) {
     res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', connection: 'keep-alive' });
     res.write(`event: snapshot\ndata: ${snap}\n\n`);
     res.keyed = !!(req.headers['x-peix-key'] || url.searchParams.get('key')); // one come in with no key goes when it is required (requireKey)
+    res.app = url.searchParams.get('app') === '1'; // the Mac app's page, which holds YouTube Music's tab (2026-12-06)
     sseClients.add(res);
     const ping = setInterval(() => res.write(': ping\n\n'), 25_000);
 

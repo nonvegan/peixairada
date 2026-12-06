@@ -53,6 +53,7 @@ extension AppDelegate {
     if w.responds(to: Selector(("setInspectable:"))) { w.setValue(true, forKey: "inspectable") }
     closeWhenEmpty(w, key)
     if key.hasPrefix("ide:") { keyboardMap.install(on: w) }   // the editor: which layout the keys type in
+    hearMusic(w, key)
     w.translatesAutoresizingMaskIntoConstraints = false
     w.isHidden = true
     w.wantsLayer = true
@@ -69,13 +70,17 @@ extension AppDelegate {
     // Every navigation, a link followed or a pushState inside GitHub included: the strip shows where the view is.
     paneObs[key] = w.observe(\.url) { [weak self] v, _ in self?.tellPaneUrl(key, v.url?.absoluteString) }
     while paneViews.count > AppDelegate.paneViewsMax, let old = paneOrder.first(where: { !paneKeys.contains($0) && $0 != key }) {
-      if let v = paneViews[old] { gestureAt[ObjectIdentifier(v)] = nil }
-      paneViews[old]?.removeFromSuperview(); paneViews[old] = nil; paneOrder.removeAll { $0 == old }
-      paneObs[old]?.invalidate(); paneObs[old] = nil
-      paneFrameC[old] = nil; paneRects[old] = nil
-      logLine("pane: let go of \(old)")
+      letGoPane(old)
     }
     return (w, true)
+  }
+  /// A page's view ended, and all kept for it: one too many, or the music's tab closed (2026-12-06).
+  func letGoPane(_ key: String) {
+    if let v = paneViews[key] { gestureAt[ObjectIdentifier(v)] = nil }
+    paneViews[key]?.removeFromSuperview(); paneViews[key] = nil; paneOrder.removeAll { $0 == key }
+    paneObs[key]?.invalidate(); paneObs[key] = nil
+    paneFrameC[key] = nil; paneRects[key] = nil
+    logLine("pane: let go of \(key)")
   }
   /// The page's word on the pane: the open chat's pages, which of them are up and where, and which has the keys.
   /// A page shown for the first time loads then; a switch between loaded pages loads nothing. Nothing up hides the
@@ -144,7 +149,7 @@ extension AppDelegate {
     let ucc = w.configuration.userContentController
     guard key.hasPrefix("ide:"), !ucc.userScripts.contains(where: { $0.source == AppDelegate.editorEmptyScript }) else { return }
     ucc.addUserScript(WKUserScript(source: AppDelegate.editorEmptyScript, injectionTime: .atDocumentStart, forMainFrameOnly: true))
-    ucc.add(EditorEmpty { [weak self] in self?.editorEmpty($0) }, name: "peixPaneClose")
+    ucc.add(PaneWord { [weak self] in self?.editorEmpty($0) }, name: "peixPaneClose")
   }
   /// Heard from an editor's view: its main frame, at the origin of the page its key opened, and nothing else.
   private func editorEmpty(_ m: WKScriptMessage) {
@@ -295,9 +300,10 @@ final class PaneDelegate: NSObject, WKNavigationDelegate, WKUIDelegate {
   }
 }
 
-/// What an editor's view says when ⌘W finds it empty (2026-10-14, AppDelegate.closeWhenEmpty): a page in the pane is not
-/// the board, so it is heard apart from the board's bridge.
-final class EditorEmpty: NSObject, WKScriptMessageHandler {
+/// What a script of the shell's says from a page in the pane — an editor's view when ⌘W finds it empty (2026-10-14,
+/// AppDelegate.closeWhenEmpty), what the music's tab plays (2026-12-06, hearMusic): a page in the pane is not the board, so
+/// it is heard apart from the board's bridge.
+final class PaneWord: NSObject, WKScriptMessageHandler {
   private let heard: (WKScriptMessage) -> Void
   init(_ heard: @escaping (WKScriptMessage) -> Void) { self.heard = heard }
   func userContentController(_ ucc: WKUserContentController, didReceive m: WKScriptMessage) { heard(m) }

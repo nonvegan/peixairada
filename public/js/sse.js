@@ -255,7 +255,7 @@ const connectSoon = () => setTimeout(connect, Math.min(5000, 250 * 2 ** streamTr
 
 async function connect() {
   await keySafe();
-  const es = (stream = new EventSource(keyed('/events')));
+  const es = (stream = new EventSource(keyed(inApp ? '/events?app=1' : '/events')));
 
   es.onopen = () => {
     streamTries = 0;
@@ -360,6 +360,7 @@ async function connect() {
 
     state.music = snapshot.music || null;
     musicChanged();
+    if (state.paneMusic) post({ type: 'music', do: 'say' }); // what its tab plays, for a server or a page that is new
 
     state.clones = new Map((snapshot.clones || []).map(clone => [clone.dir, clone])); // the clones under way, a reload in the middle of one
     state.editors = snapshot.editors || null;
@@ -608,6 +609,9 @@ async function connect() {
   });
 
   es.addEventListener('chatmsgs', event => chatMsgs(JSON.parse(event.data)));
+
+  // the app's alone (the server's `app`): a command for YouTube Music's tab, which the shell holds (2026-12-06)
+  es.addEventListener('music-do', event => post({ type: 'music', ...JSON.parse(event.data) }));
 
   es.addEventListener('music', event => {
     state.music = JSON.parse(event.data);

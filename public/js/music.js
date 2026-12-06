@@ -1,4 +1,4 @@
-// Music on the board (2026-12-06): what plays, from the source Settings › Music names (Spotify first), and its remote.
+// Music on the board (2026-12-06): what plays, from the source Settings › Music names (Spotify, YouTube Music), and its remote.
 // The server is the remote's hand (server/music.mjs): the page draws what it says — the snapshot's `music`, each
 // `music` event — counts the progress itself between them, and asks `/api/music` for each press. Where it lives is
 // yours (prefs.musicPlace): the status bar's right, left of the machine's meters (the default), its left, the chat
@@ -9,7 +9,10 @@
 // what is next too. None, the note alone with the title on hover. A press opens the player — the compact card: the cover,
 // title, artist, album, the seek bar, back · play · next, the volume, the device, Up next —; with no source or no
 // sign-in yet, Settings › Music. ⌥⌘Q opens it, and pressed again plays or pauses. Settings › Music's switch off (the
-// setup's `off`): none of it, anywhere, and the server asks nothing.
+// setup's `off`): none of it, anywhere, and the server asks nothing. What a source cannot do is not drawn (the summary's
+// `caps`, that night): YouTube Music has no queue to say, no devices, no sign-in, and a volume only where its player has
+// one. In the app it plays in a tab of the pane (`musicTabOpen`), the board's and no chat's, heard and told through the
+// shell (`window.peixMusic`, the `music` post; mac/Sources/Music.swift).
 const mplay = {
   open: false,
   art: null, // {id, url}: the cover shown, a blob: of the server's bytes (the CSP lets in no new host)
@@ -24,7 +27,7 @@ const mplay = {
   opener: null,
 };
 
-const MUSIC_NAMES = { spotify: 'Spotify' };
+const MUSIC_NAMES = { spotify: 'Spotify', youtube: 'YouTube Music' };
 
 // the parts, in the order drawn (on the bar the controls are a segment of their own, before the rest)
 const MUSIC_PARTS = 'cover bars title artist album device progress time controls volume next'.split(' ');
@@ -175,6 +178,9 @@ function musicSeg(place) {
   ];
 }
 
+/** What the source can do (its `caps`; one that says none can): a queue to say, devices, a place to seek to, a volume. */
+const musicCan = (cap, music = state.music) => music?.caps?.[cap] !== false;
+
 /** The volume cannot be set from here: no device, or one that takes none. */
 const musicVolOff = music => !music.device || music.device.canVolume === false || music.device.volume == null;
 
@@ -186,7 +192,8 @@ const musicVol = music =>
  *  play · next and the volume beside the cover; the seek bar between its times; what is next and where it plays. Each a
  *  part you tick. With no words ticked the cover is the button; with neither, the title is there all the same. */
 function musicStripHtml(music, track, parts) {
-  const has = part => parts.includes(part);
+  const cap = { volume: 'volume', next: 'queue' }; // a part the source has nothing for is as one not ticked
+  const has = part => parts.includes(part) && (!cap[part] || musicCan(cap[part], music));
   const still = music.state !== 'playing';
   const opens = `aria-haspopup="dialog" aria-expanded="${mplay.open}" title="${esc(musicWords(music))}"`;
   const on = mplay.open ? ' open' : '';
@@ -213,7 +220,7 @@ function musicStripHtml(music, track, parts) {
       : '';
 
   const seek = has('progress')
-    ? `<div class="mseek">${has('time') ? '<span class="mpos"></span>' : ''}<input type="range" data-m="seek" min="0" max="${track.durationMs}" step="1000" aria-label="Position in the track">${has('time') ? `<span class="mdur">${mmss(track.durationMs)}</span>` : ''}</div>`
+    ? `<div class="mseek">${has('time') ? '<span class="mpos"></span>' : ''}<input type="range" data-m="seek" min="0" max="${track.durationMs}" step="1000" aria-label="Position in the track"${musicCan('seek', music) ? '' : ' disabled'}>${has('time') ? `<span class="mdur">${track.durationMs ? mmss(track.durationMs) : ''}</span>` : ''}</div>`
     : has('time')
       ? '<div class="mseek"><span class="mtm"></span></div>'
       : '';
@@ -260,8 +267,9 @@ function musicStrip() {
  *  second moves the line a pixel or so: no animation runs for it. */
 function musicFill() {
   const music = state.music;
-  const said = music?.track ? `${mmss(musicAt(music))} / ${mmss(music.track.durationMs)}` : '';
-  const part = music?.track?.durationMs ? musicAt(music) / music.track.durationMs : 0;
+  const length = music?.track?.durationMs; // none: a live stream
+  const said = music?.track ? `${mmss(musicAt(music))}${length ? ` / ${mmss(length)}` : ''}` : '';
+  const part = length ? musicAt(music) / music.track.durationMs : 0;
 
   for (const slot of document.querySelectorAll('#sbMusic .mtm, #mstrip .mtm')) {
     if (slot.textContent !== said) slot.textContent = said;
@@ -281,6 +289,7 @@ function musicPanelHtml() {
     return `${head}<div class="mnone"><p>${esc(musicWords(music).replace(/^[^—]+— /, ''))}.</p><button type="button" class="btn" data-m="settings">Settings › Music</button></div>`;
   }
 
+  if (music.source === 'youtube' && !music.device) return head + musicNoPlayerHtml(music);
   const said = mplay.err || (music.error && music.error.why !== 'signin' ? music.error.words : null);
   const err = said ? `<p class="merr" role="status">${esc(said)}</p>` : '';
 
@@ -327,7 +336,7 @@ function musicPanelHtml() {
         : `<ol>${mplay.queue.map(one => `<li><span class="qt">${esc(one.title)}</span><span class="qa">${esc(one.artist)}</span><span class="qd">${mmss(one.durationMs)}</span></li>`).join('')}</ol>`
   }</div>`;
 
-  return `${head}<div class="mnow"><div class="mcover">${cover}</div><div class="mmeta"><b class="mtt" title="${esc(track.title)}">${esc(track.title)}</b><span class="mar">${esc(track.artist)}</span><span class="mal">${esc(track.album)}</span></div></div><div class="mseek"><span class="mpos">${mmss(0)}</span><input type="range" data-m="seek" min="0" max="${track.durationMs}" step="1000" aria-label="Position in the track"><span class="mdur">${mmss(track.durationMs)}</span></div>${controls}${devices}${ducked}${err}${queue}`;
+  return `${head}<div class="mnow"><div class="mcover">${cover}</div><div class="mmeta"><b class="mtt" title="${esc(track.title)}">${esc(track.title)}</b><span class="mar">${esc(track.artist)}</span><span class="mal">${esc(track.album)}</span></div></div><div class="mseek"><span class="mpos">${mmss(0)}</span><input type="range" data-m="seek" min="0" max="${track.durationMs}" step="1000" aria-label="Position in the track"${musicCan('seek', music) ? '' : ' disabled'}><span class="mdur">${track.durationMs ? mmss(track.durationMs) : ''}</span></div>${controls}${devices}${ducked}${err}${queue}`;
 }
 
 /** A box drawn when its markup changed, the keys kept on the control they were on. */
@@ -463,7 +472,7 @@ async function musicQueueLoad() {
   const id = state.music?.track?.id || null;
   const foot = prefs.musicPlace === 'list' && !musicIsOff() && musicPartsOf('musicListParts').includes('next');
 
-  if (!(mplay.open || foot) || !id || mplay.queueFor === id) return;
+  if (!(mplay.open || foot) || !id || mplay.queueFor === id || !musicCan('queue')) return;
   mplay.queueFor = id;
   let queue = [];
 
@@ -522,6 +531,8 @@ async function musicArtLoad() {
 /** What plays moved, or the setup: every place it shows follows (turned off, the card goes). */
 function musicChanged() {
   if (musicIsOff()) musicClose();
+  if (state.paneMusic && state.music && (musicIsOff() || state.music.source !== 'youtube')) musicTabShut();
+  musicCapsMark();
   renderBar();
   musicStrip();
   musicDraw();
@@ -556,8 +567,70 @@ function musicRows() {
           { name: 'Next track', sub: ` — after ${track.title}`, fn: () => musicDo('next') },
         ]
       : []),
+    ...(music.source === 'youtube'
+      ? [{ name: 'Open YouTube Music', sub: inApp ? ' — its tab' : ' — in this browser', fn: musicTabOpen }]
+      : []),
   ];
 }
+
+// ---- what a source cannot do -------------------------------------------------------------------------------------------
+/** On the boxes that show what plays, what its source cannot do (`data-no`, from the summary's `caps`: queue, devices,
+ *  seek, volume, signin): the CSS takes it out of them, whatever their markup. */
+function musicCapsMark() {
+  const caps = state.music?.caps || {};
+
+  const not = Object.keys(caps)
+    .filter(cap => !caps[cap])
+    .join(' ');
+
+  for (const box of [$('#musicp'), $('#mstrip')]) if (box.dataset.no !== not) box.dataset.no = not;
+}
+
+/** The card with no player of YouTube Music's to press: how to have one, and its page. */
+function musicNoPlayerHtml(music) {
+  const said = mplay.err || music.error?.words;
+
+  return `<div class="mnone"><p>${esc(music.hint || 'Nothing playing')}.</p><button type="button" class="btn" data-m="home">Open YouTube Music</button></div>${said && said !== music.hint ? `<p class="merr" role="status">${esc(said)}</p>` : ''}`;
+}
+
+// ---- YouTube Music's tab -----------------------------------------------------------------------------------------------
+/** Where it plays, brought up: in the app its tab, beside the chat the first time, in every chat's strip after — and no
+ *  second one; in a browser a tab of the browser's, which Linux's media controls then say to the server. */
+function musicTabOpen() {
+  if (!inApp) return musicOut(pageUrl(MUSIC_TAB));
+  const session = state.sessions.get(state.current);
+
+  $('#settings').close();
+  musicClose();
+  if (!session) return note($('#sbMusic') || $('#sbar'), 'Open a chat first: YouTube Music is a tab beside it', true);
+  if (state.paneMusic) return openTab(session, MUSIC_TAB);
+  state.paneMusic = true;
+  openNewTab(session, MUSIC_TAB);
+  syncTerm(session);
+}
+
+/** Its tab closed, or another source picked: out of every strip, and the shell lets its view go — a page only hidden
+ *  would play on. */
+function musicTabShut() {
+  if (!state.paneMusic) return;
+  state.paneMusic = false;
+  for (const halves of homes.values()) halves.delete(MUSIC_TAB);
+  const session = state.sessions.get(state.current);
+
+  if (session) syncTerm(session);
+  post({ type: 'music', do: 'close' });
+  api('POST', '/api/music/tab', { gone: true }).catch(() => {});
+}
+
+/** The shell's word on what its tab plays, a JSON string as the script in that page wrote it: the server's to keep, so a
+ *  question pauses it too and every page shows it. */
+window.peixMusic = said => {
+  if (!state.paneMusic) return;
+
+  try {
+    api('POST', '/api/music/tab', JSON.parse(said)).catch(() => {}); // the server away: it is asked again on the next snapshot
+  } catch {}
+};
 
 // ---- presses -----------------------------------------------------------------------------------------------------------
 function musicPress(button) {
@@ -570,6 +643,7 @@ function musicPress(button) {
     return settingsAt('music', '#musicSrcRow');
   }
 
+  if (what === 'home') return musicTabOpen();
   if (what === 'devices') return musicDevicesLoad();
 
   if (what === 'device') {
@@ -685,6 +759,20 @@ function musicListenSync(music, off) {
         : 'Callback server: off — it opens when you sign in';
 }
 
+/** YouTube Music's row: the player the board found, or how to have one. */
+function musicYtSync(music, off) {
+  const device = music.device;
+
+  musicRowOff('#musicYtRow', off, MUSIC_OFF_WHY);
+
+  $('#musicYtWord').textContent = !device
+    ? 'No player yet'
+    : `${music.state === 'playing' ? 'Playing' : 'Ready'} in ${device.name}`;
+
+  if (off) return;
+  $('#musicYtSay').textContent = music.error?.words || music.hint || music.track?.title || 'Nothing playing';
+}
+
 function musicSetSync() {
   const cfg = state.config?.music || null;
   const music = state.music || { state: 'off' };
@@ -698,6 +786,12 @@ function musicSetSync() {
   if (music.redirect) $('#musicRedirect').textContent = music.redirect; // the server's port, as it listens
   if (document.activeElement !== idBox) idBox.value = cfg?.clientId || '';
   musicRowOff('#musicSrcRow', off, MUSIC_OFF_WHY);
+  const youtube = cfg?.source === 'youtube';
+
+  // YouTube Music has no app's ID, no sign-in and no callback of the board's: its own row in their place
+  for (const sel of ['#musicIdRow', '#musicSignRow', '#musicHow']) $(sel).hidden = youtube;
+  for (const sel of ['#musicYtRow', '#musicYtHow']) $(sel).hidden = !youtube;
+  if (youtube) musicYtSync(music, off);
   musicRowOff('#musicIdRow', off || !cfg?.source, off ? MUSIC_OFF_WHY : undefined);
 
   musicRowOff(
@@ -755,10 +849,15 @@ function musicSetSync() {
   musicRowOff('#musicAskRow', off || !cfg?.source, off ? MUSIC_OFF_WHY : undefined);
   if (document.activeElement !== lowerBox) lowerBox.value = String(cfg?.lowerTo ?? 33);
 
+  // a player with no volume to give cannot be lowered: said here, not found out at the next question
+  const deaf = youtube && music.device && !music.caps?.volume ? `${music.device.name} takes no volume from here` : null;
+
+  $('#musicAsk option[value="lower"]').disabled = !!deaf;
+
   musicRowOff(
     '#musicLowerRow',
-    off || !cfg?.source || onAsk !== 'lower',
-    off ? MUSIC_OFF_WHY : !cfg?.source ? 'Once a source is set' : undefined,
+    off || !cfg?.source || onAsk !== 'lower' || !!deaf,
+    off ? MUSIC_OFF_WHY : !cfg?.source ? 'Once a source is set' : deaf || undefined,
   );
 
   $('#musicResume').checked = cfg?.resume !== false;
@@ -806,6 +905,8 @@ $('#musicSign').addEventListener('click', async event => {
 
   musicChanged();
 });
+
+$('#musicYtOpen').addEventListener('click', musicTabOpen);
 
 $('#musicDash').addEventListener('click', event => {
   event.preventDefault();

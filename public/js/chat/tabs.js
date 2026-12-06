@@ -37,7 +37,10 @@ const homeOf = (session, key) => {
 const keysIn = (session, half) =>
   !isSplit(session) ? (half ? [] : tabKeys(session)) : tabKeys(session).filter(key => homeOf(session, key) === half);
 
-const isPaneTab = key => /^(gh\d*|ide):/.test(key || '');
+// YouTube Music's tab in the app (2026-12-06): one, the board's and no chat's — in every chat's strip while it is open
+const MUSIC_TAB = 'music:https://music.youtube.com/';
+const isMusicTab = key => key === MUSIC_TAB;
+const isPaneTab = key => /^(gh\d*|ide|music):/.test(key || '');
 const isPageTab = key => /^gh\d*:/.test(key || ''); // a web page's: gh:<url>, or gh2:<url>… for the same page again
 
 /** What each half is showing, read against the tabs it actually has now: a key that is gone falls away, and a
@@ -150,6 +153,7 @@ const paneKeys = session =>
         ...(state.paneGh.get(session.id) || []),
         ...(ideKey(session) ? [ideKey(session)] : []),
         ...(state.paneWt.get(session.id) || []).map(url => `ide:${url}`),
+        ...(state.paneMusic ? [MUSIC_TAB] : []),
       ];
 
 // A blank tab (2026-10-13, ⌘T on a page): a browser's new tab — nothing on it yet, its address a box with the keys in
@@ -504,6 +508,10 @@ const paneLabel = url => {
   }
 };
 
+/** A half has a tab of its chat's to hold it open — the music's, in every chat, only in the one it was put there in. */
+const holdsHalf = (session, half) =>
+  keysIn(session, half).some(key => !isMusicTab(key) || homes.get(session.id)?.has(key));
+
 // Keep the pane right for the viewed chat: the body under the strip — its zsh on that tab, its claude drawer while
 // it runs here (attached under a page's tab too: the native pane covers it, nothing re-attaches on the way back), the
 // transcript otherwise — then the strip, then the shell's word (postPane). Runs on every open and SSE update, so it
@@ -511,7 +519,7 @@ const paneLabel = url => {
 function syncTerm(session) {
   // the zsh exited, the page was forgotten, the last tab was dragged out: a split of the board's own goes with its half
   if (isTiled(session)) foldTiles(session);
-  else if (session && autoSplit.has(session.id) && (!keysIn(session, 0).length || !keysIn(session, 1).length)) {
+  else if (session && autoSplit.has(session.id) && (!holdsHalf(session, 0) || !holdsHalf(session, 1))) {
     const shown = placeOf(session);
 
     unsplit(session, shown[0] || shown[1]);
@@ -719,17 +727,31 @@ function renderTabs(session, place = placeOf(session)) {
                           'Close this page',
                           GH_PR.test(paneUrl(key)) ? ICON.pr : ICON.globe,
                         )
-                      : isBlankTab(key)
-                        ? tab(key, 'New tab', 'A new tab, nothing on it yet · ⌘T', 'Close this tab', ICON.globe)
-                        : ideLabel(key)
-                          ? tab(
-                              key,
-                              ideLabel(key),
-                              `${ideName(pageUrl(key))} — a worktree — in VS Code Web`,
-                              'Close the editor',
-                              ICON.vscode,
-                            )
-                          : tab(key, 'VS Code', `${session.cwd} in VS Code Web · ⌥⌘E`, 'Close the editor', ICON.vscode),
+                      : isMusicTab(key)
+                        ? tab(
+                            key,
+                            'YouTube Music',
+                            'YouTube Music, here whichever chat is open',
+                            'Close YouTube Music — it stops playing',
+                            NOTE_SVG,
+                          )
+                        : isBlankTab(key)
+                          ? tab(key, 'New tab', 'A new tab, nothing on it yet · ⌘T', 'Close this tab', ICON.globe)
+                          : ideLabel(key)
+                            ? tab(
+                                key,
+                                ideLabel(key),
+                                `${ideName(pageUrl(key))} — a worktree — in VS Code Web`,
+                                'Close the editor',
+                                ICON.vscode,
+                              )
+                            : tab(
+                                key,
+                                'VS Code',
+                                `${session.cwd} in VS Code Web · ⌥⌘E`,
+                                'Close the editor',
+                                ICON.vscode,
+                              ),
       )
       .join('')}${two && !keys.length ? '<span class="pdrop">drop a tab here</span>' : ''}${
       plusKind(session, cur) === 'page'

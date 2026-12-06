@@ -13,7 +13,8 @@ server/update.mjs, build.sh's `SOURCE`).
 * **A file per concern** (2026-11-25): `main.swift` the globals (`kPort`, the keys, the log, `handOn`) and the start;
   `AppDelegate.swift` every stored property, the launch, front and back, nobody looking, the watchdog;
   `ServerController.swift`; `Window.swift` (`buildWindow`, `wearBar`, `BoardWindow`); `FullScreen.swift` (⌃⌘F,
-  the fill, `dockTick`); `Lights.swift`; `Pane.swift` (the pane's views, `PaneDelegate`); `FindBar.swift`; `Keys.swift`
+  the fill, `dockTick`); `Lights.swift`; `Pane.swift` (the pane's views, `PaneDelegate`);
+  `Music.swift` (YouTube Music's tab); `FindBar.swift`; `Keys.swift`
   (the key monitors, `boardKeys`, `hotkeyCode`, `KeyboardMap`); `Bridge.swift` (`toBoard`, the hub's messages);
   `BoardView.swift` (the board's view: its load, key and navigation, `BoardWebView`); `StatusItem.swift` (the fish, its menu, the badge);
   `Menus.swift`; `Notifications.swift`.
@@ -89,6 +90,12 @@ server/update.mjs, build.sh's `SOURCE`).
   page's new window is a tab beside it (`PaneDelegate.open` → `peixPaneOpen`); a link ⌘-clicked one behind it, the
   page staying in front, ⇧⌘ in front (2026-12-10, `PaneDelegate.behind`); a link to another host the page's to judge
   (`PaneDelegate.linkOut` → `peixLinkOut`). → `shell-checks/pane-place.mjs`, `pane-cmd-click.mjs` (the probe's `policy`).
+* **YouTube Music is one tab of the pane's** (2026-12-06; `music:`, `hearMusic`, `musicDo`): in every chat's strip, so never
+  evicted while it is open; closed, its view goes at once (`letGoPane`), where another page's lingers — hidden, it would
+  play on. `musicScript` says what plays to `peixMusic` → the board's `window.peixMusic`, and does what the page's
+  `{type: 'music', do, value}` asks; in a content world of its own, heard from `https://music.youtube.com`'s main
+  frame alone. **Not compiled or run yet** (written on Linux; the script alone was run, in Chrome, on a stand-in page).
+  → `scenarios/music-tab.mjs`.
 * **The board starts at the window's top** (2026-11-27; under the bar 2026-11-16 till then), a window's bar clear over
   it. **A theme's bar** (Flashbang; the page's `{type: 'titlebar', color}`, `wearBar`): that colour the
   window's ground and WebKit's; null puts back `ground`. Kept as `peixairada.titlebar` beside `peixairada.dark`, worn

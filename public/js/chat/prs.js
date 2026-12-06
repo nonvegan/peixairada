@@ -72,7 +72,10 @@ const inBoard = url =>
     return site.startsWith(kept) && (kept.endsWith('/') || /^(?:$|[/?#:])/.test(site.slice(kept.length)));
   });
 
-window.peixLinkOut = url => inApp && IN_PANE.test(url) && !inBoard(url);
+// …but Google's sign-in, asked for in YouTube Music's tab (2026-12-06): done in the browser, the tab would not have it
+const MUSIC_SIGNIN = /^https:\/\/(?:accounts\.(?:google|youtube)|consent\.youtube)\.com\//i;
+
+window.peixLinkOut = url => inApp && IN_PANE.test(url) && !inBoard(url) && !(state.paneMusic && MUSIC_SIGNIN.test(url));
 
 const pagesPick = () => {
   for (const button of document.querySelectorAll('#pagesPick [data-out]')) {

@@ -94,6 +94,7 @@ const state = {
   paneGh: new Map(),
   paneIde: new Map(),
   paneWt: new Map(),
+  paneMusic: false, // YouTube Music's tab is open in the app's pane (2026-12-06): the board's, in every chat's strip
   paneVisible: false,
   paneLeft: 0,
   fill: false,

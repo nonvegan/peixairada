@@ -1,6 +1,15 @@
 // Routes: music (2026-12-06) — what plays, the remote, the devices, the cover, signing in and out.
 import { json, jsonBody, NEXT } from '../http.mjs';
-import { musicAct, musicArt, musicDevices, musicLogout, musicQueue, musicSummary, spotifyLogin } from '../music.mjs';
+import {
+  musicAct,
+  musicArt,
+  musicDevices,
+  musicLogout,
+  musicQueue,
+  musicSummary,
+  musicTab,
+  spotifyLogin,
+} from '../music.mjs';
 
 /** A failure as the page reads it: the source's own words and why (`signin`, `premium`, `device`, `rate`…). */
 const refuse = (res, error) => {
@@ -49,6 +58,13 @@ export async function musicRoutes(req, res, url, path) {
     if (!art) return json(res, 404, { error: 'no cover' });
     res.writeHead(200, { 'content-type': art.type, 'cache-control': 'no-store', 'content-length': art.bytes.length });
     return res.end(art.bytes);
+  }
+
+  // YouTube Music's tab in the app, as the app's page hears it: {title, artist, album, art, playing, ms, durationMs,
+  // volume}, or {gone} once closed
+  if (req.method === 'POST' && path === '/api/music/tab') {
+    await musicTab(await jsonBody(req));
+    return json(res, 200, { ok: true });
   }
 
   // a sign-in: {url} of Spotify's page, for the page to open in the browser
