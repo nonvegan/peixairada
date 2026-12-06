@@ -123,6 +123,18 @@ export default async function (ctx) {
 
     out.shotDefault = await ctx.shot('bar-default', await barClip(ctx));
 
+    // the bar redrawn — every 3 s, by the CPU's number — makes the bars anew: they go on where they were, all on one clock
+    await ctx.evaluate(`${find('#sbMusic .meq')}.dataset.old = '1'; ${find('#sbRight')}._drawn = null`);
+
+    await ctx.waitFor(`!!${find('#sbMusic .meq:not([data-old])')}`, { what: 'the bar redrawn' });
+    await ctx.evaluate(`new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => done(true))))`);
+
+    out.barsFrom = await ctx.evaluate(
+      `[...document.querySelectorAll('#sbMusic .meq i, #home .meq i')].map(bar => bar.getAnimations()[0]?.startTime)`,
+    );
+
+    ctx.assert.deepEqual(out.barsFrom, [0, 0, 0, 0, 0, 0], 'the bars never start over');
+
     // the track's progress, a line along its foot
     await setParts(ctx, ['bars', 'title', 'artist', 'progress']);
     await ctx.waitFor(`!!${find('#sbMusic .mln i')}?.style.transform`, { what: 'the line' });
