@@ -7,7 +7,7 @@
 // Covers: Spotify's addresses stay here (`coverKey`); the page asks for a key's bytes (its CSP lets in no new host).
 import { createHash } from 'node:crypto';
 import {
-  coverBytes,
+  ART_MAX,
   failure,
   imageOf,
   LIBRARY_WORDS,
@@ -21,11 +21,13 @@ import {
   trackOf,
   wants,
 } from './music.mjs';
+import { coverBytes, coverUrl, listOf, text, uriOf, whole } from './music-said.mjs';
 
 const QUEUE_SHOWN = 12;
 const FOUND = { songs: 8, artists: 3, albums: 5, playlists: 5 }; // a search's, of the ten of each Spotify gives
 const PAGE = 50; // Spotify's most for a list; ten for an artist's albums
 const PLAYLISTS_MAX = 200;
+const MANY = 1_000_000; // songs: a count past it is none
 const KEEP_MS = 60_000; // your library as read, and a name by its address
 const THUMB = 64; // px: a row's 32 px square at twice the pixels
 const COVERS_MAX = 2000; // addresses kept
@@ -45,7 +47,7 @@ const covers = new Map(); // key -> {url, art: {type, bytes} | undefined}
 function coverKey(images, least = THUMB) {
   const url = imageOf(images, least);
 
-  if (!url) return null;
+  if (!coverUrl(url)) return null;
   const key = createHash('sha256').update(url).digest('hex').slice(0, 24);
 
   if (!covers.has(key)) covers.set(key, { url });
@@ -60,7 +62,7 @@ export async function musicCover(key) {
   if (!cover) return null;
 
   if (!cover.art) {
-    cover.art = (await coverBytes(cover.url)) || undefined;
+    cover.art = (await coverBytes(cover.url, ART_MAX)) || undefined;
     const full = [...covers.values()].filter(one => one.art);
 
     if (full.length > COVERS_HELD) full[0].art = undefined;
@@ -73,21 +75,25 @@ export async function musicCover(key) {
 function songOf(item, album) {
   const from = album && item ? { ...item, album } : item;
 
-  if (!from || !SONG_URI.test(from.uri || '')) return null;
+  if (!uriOf(from?.uri, SONG_URI)) return null;
   const { artUrl, ...song } = trackOf(from);
 
   return { ...song, art: coverKey(from.type === 'episode' ? from.images || from.show?.images : from.album?.images) };
 }
 
-const names = artists => (artists || []).map(artist => artist.name).join(', ');
-const ALBUM_KIND = { album: 'Album', single: 'Single', compilation: 'Compilation' };
-const year = date => String(date || '').slice(0, 4);
+const names = artists =>
+  text(
+    listOf(artists)
+      .map(artist => text(artist.name))
+      .join(', '),
+  );
+
+const ALBUM_KIND = { __proto__: null, album: 'Album', single: 'Single', compilation: 'Compilation' };
+const year = date => /^\d{4}/.exec(date)?.[0] || '';
 const songs = count => (count === 1 ? '1 song' : `${count} songs`);
 
 const thing = (item, kind, sub) =>
-  item && SET_URI.test(item.uri || '')
-    ? { kind, uri: item.uri, title: item.name || '', sub, art: coverKey(item.images) }
-    : null;
+  uriOf(item?.uri, SET_URI) ? { kind, uri: item.uri, title: text(item.name), sub, art: coverKey(item.images) } : null;
 
 const artistOf = item => thing(item, 'artist', 'Artist');
 
@@ -108,7 +114,7 @@ function playlistOf(item, me) {
   const row = thing(
     item,
     'playlist',
-    mine ? songs(count ?? 0) : `Playlist · ${item?.owner?.display_name || 'Spotify'}`,
+    mine ? songs(whole(count, MANY)) : `Playlist · ${text(item?.owner?.display_name) || 'Spotify'}`,
   );
 
   return row && { ...row, mine };
@@ -170,7 +176,7 @@ async function fromName() {
       },
     );
 
-    kept.set(uri, answer?.name || null);
+    kept.set(uri, text(answer?.name) || null);
   }
 
   return kept.get(uri) ? { name: kept.get(uri), uri } : null;
@@ -187,7 +193,7 @@ export async function musicQueue() {
     fromName().catch(() => null), // what it plays from is an extra
   ]);
 
-  const all = answer?.queue || [];
+  const all = Array.isArray(answer?.queue) ? answer.queue : []; // a place in it is a place in Spotify's
   const now = playingFrom().now;
   // the song on repeat is no news of what comes next: it is left out till another one is
   const other = now?.repeat === 'track' ? all.findIndex(item => item?.uri !== now.track?.uri) : 0;
@@ -210,10 +216,10 @@ export async function musicSearch(words) {
   );
 
   return {
-    songs: some((answer?.tracks?.items || []).map(item => songOf(item))).slice(0, FOUND.songs),
-    artists: some((answer?.artists?.items || []).map(artistOf)).slice(0, FOUND.artists),
-    albums: some((answer?.albums?.items || []).map(item => albumOf(item))).slice(0, FOUND.albums),
-    playlists: some((answer?.playlists?.items || []).map(item => playlistOf(item, keep().me))).slice(
+    songs: some(listOf(answer?.tracks?.items).map(item => songOf(item))).slice(0, FOUND.songs),
+    artists: some(listOf(answer?.artists?.items).map(artistOf)).slice(0, FOUND.artists),
+    albums: some(listOf(answer?.albums?.items).map(item => albumOf(item))).slice(0, FOUND.albums),
+    playlists: some(listOf(answer?.playlists?.items).map(item => playlistOf(item, keep().me))).slice(
       0,
       FOUND.playlists,
     ),
@@ -235,15 +241,15 @@ export async function musicLibrary() {
     spotifyAsk('GET', `/v1/me/playlists?limit=${PAGE}`),
   ]);
 
-  const lists = [...(first?.items || [])];
+  const lists = listOf(first?.items);
 
   for (let from = PAGE; from < Math.min(first?.total || 0, PLAYLISTS_MAX); from += PAGE) {
-    lists.push(...((await spotifyAsk('GET', `/v1/me/playlists?limit=${PAGE}&offset=${from}`))?.items || []));
+    lists.push(...listOf((await spotifyAsk('GET', `/v1/me/playlists?limit=${PAGE}&offset=${from}`))?.items));
   }
 
   const library = {
-    liked: liked?.total ?? 0,
-    albums: albums?.total ?? 0,
+    liked: whole(liked?.total, MANY),
+    albums: whole(albums?.total, MANY),
     playlists: some(lists.map(item => playlistOf(item, me))),
   };
 
@@ -254,9 +260,10 @@ export async function musicLibrary() {
 // ---- one opened -------------------------------------------------------------------------------------------------------
 /** A page of a list of Spotify's: its items, and where the next page starts (null: none). */
 const paged = (answer, from) => {
-  const count = answer?.items?.length || 0;
+  const all = Array.isArray(answer?.items) ? answer.items : [];
+  const next = from + all.length;
 
-  return { items: answer?.items || [], next: count && from + count < (answer?.total || 0) ? from + count : null };
+  return { items: all.filter(Boolean), next: all.length && next < whole(answer?.total, MANY) ? next : null };
 };
 
 const YOURS = {
@@ -266,7 +273,7 @@ const YOURS = {
 
     return {
       title: 'Liked songs',
-      sub: songs(answer?.total ?? 0),
+      sub: songs(whole(answer?.total, MANY)),
       songs: some(items.map(one => songOf(one.track))),
       next,
     };
@@ -278,7 +285,7 @@ const YOURS = {
 
     return {
       title: 'Albums',
-      sub: `${answer?.total ?? 0} saved`,
+      sub: `${whole(answer?.total, MANY)} saved`,
       things: some(items.map(one => albumOf(one.album))),
       next,
     };
@@ -289,7 +296,7 @@ const YOURS = {
     const answer = await spotifyAsk('GET', `/v1/me/player/recently-played?limit=${PAGE}`);
     const seen = new Map();
 
-    for (const song of some((answer?.items || []).map(one => songOf(one.track)))) {
+    for (const song of some(listOf(answer?.items).map(one => songOf(one.track)))) {
       if (!seen.has(song.uri)) seen.set(song.uri, song);
     }
 
@@ -320,8 +327,8 @@ const OPENS = {
     const { items, next } = paged(album?.tracks, 0);
 
     return {
-      title: album?.name || '',
-      sub: [names(album?.artists), year(album?.release_date), songs(album?.total_tracks ?? items.length)]
+      title: text(album?.name),
+      sub: [names(album?.artists), year(album?.release_date), songs(whole(album?.total_tracks ?? items.length, MANY))]
         .filter(Boolean)
         .join(' · '),
       art: coverKey(album?.images, 160),
@@ -344,17 +351,17 @@ const OPENS = {
     }
 
     const [artist, albums] = await Promise.all([spotifyAsk('GET', `/v1/artists/${id}`), asked]);
-    const by = `artist:"${String(artist?.name || '').replaceAll('"', ' ')}"`;
+    const by = `artist:"${text(artist?.name, 150).replaceAll('"', ' ')}"`;
     const found = await spotifyAsk('GET', `/v1/search?${query({ q: by, type: 'track', limit: 10 })}`);
     const { items, next } = paged(albums, 0);
 
     return {
-      title: artist?.name || '',
+      title: text(artist?.name),
       sub: 'Artist',
       art: coverKey(artist?.images, 160),
       songs: some(
-        (found?.tracks?.items || [])
-          .filter(item => item?.artists?.some(one => one.uri === uri))
+        listOf(found?.tracks?.items)
+          .filter(item => listOf(item.artists).some(one => one.uri === uri))
           .map(item => songOf(item)),
       ),
       things: some(items.map(item => albumOf(item, false))),
@@ -389,10 +396,10 @@ const OPENS = {
     const { items, next } = paged(answer, 0);
 
     return {
-      title: list?.name || '',
+      title: text(list?.name),
       sub: answer
-        ? `${songs(answer.total ?? items.length)}${list?.owner?.id === me ? ' · yours' : ''}`
-        : `Playlist by ${list?.owner?.display_name || 'Spotify'}`,
+        ? `${songs(whole(answer.total ?? items.length, MANY))}${list?.owner?.id === me ? ' · yours' : ''}`
+        : `Playlist by ${text(list?.owner?.display_name) || 'Spotify'}`,
       art: coverKey(list?.images, 160),
       closed: !answer,
       songs: rows(items),

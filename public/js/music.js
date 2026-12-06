@@ -261,7 +261,7 @@ function musicStripHtml(music, track, parts) {
     buttons || has('volume') ? `<div class="msctl">${buttons}${has('volume') ? musicVol(music) : ''}</div>` : '';
 
   const seek = has('progress')
-    ? `<div class="mseek">${has('time') ? '<span class="mpos"></span>' : ''}<input type="range" data-m="seek" min="0" max="${track.durationMs}" step="1000" aria-label="Position in the track"${musicCan('seek', music) ? '' : ' disabled'}>${has('time') ? `<span class="mdur">${track.durationMs ? mmss(track.durationMs) : ''}</span>` : ''}</div>`
+    ? `<div class="mseek">${has('time') ? '<span class="mpos"></span>' : ''}<input type="range" data-m="seek" min="0" max="${Number(track.durationMs) || 0}" step="1000" aria-label="Position in the track"${musicCan('seek', music) ? '' : ' disabled'}>${has('time') ? `<span class="mdur">${track.durationMs ? mmss(track.durationMs) : ''}</span>` : ''}</div>`
     : has('time')
       ? '<div class="mseek"><span class="mtm"></span></div>'
       : '';
@@ -408,7 +408,7 @@ function musicPanelHtml() {
     : esc(track.artist);
 
   const heart =
-    musicBrowses() && track.kind === 'track'
+    musicBrowses() && track.kind === 'track' && track.uri
       ? `<button type="button" class="mpbtn mheart" data-m="like" aria-pressed="${music.liked === true}" title="${music.liked ? 'In your Liked songs — take it out' : 'Save to Liked songs'}" aria-label="Save to Liked songs">${ML.heart}</button>`
       : '';
 
@@ -416,7 +416,7 @@ function musicPanelHtml() {
 
   const seek = stripHas('progress')
     ? ''
-    : `<div class="mseek"><span class="mpos">${mmss(0)}</span><input type="range" data-m="seek" min="0" max="${track.durationMs}" step="1000" aria-label="Position in the track"${musicCan('seek', music) ? '' : ' disabled'}><span class="mdur">${track.durationMs ? mmss(track.durationMs) : ''}</span></div>`;
+    : `<div class="mseek"><span class="mpos">${mmss(0)}</span><input type="range" data-m="seek" min="0" max="${Number(track.durationMs) || 0}" step="1000" aria-label="Position in the track"${musicCan('seek', music) ? '' : ' disabled'}><span class="mdur">${track.durationMs ? mmss(track.durationMs) : ''}</span></div>`;
 
   return `${head}<div class="mnow${image ? '' : ' bare'}">${image}<div class="mmeta"><b class="mtt" title="${esc(track.title)}">${esc(track.title)}</b><span class="mar">${by}</span><span class="mal">${link(track.albumUri, track.album)}</span></div>${heart}</div>${seek}${controls}${devices}${ducked}${err}`;
 }

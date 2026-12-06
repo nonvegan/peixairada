@@ -12,7 +12,8 @@
 // `grant` (the scopes given whatever was asked: a sign-in from before the board asked for your library),
 // `premium` (false: a player command is PREMIUM_REQUIRED), `expire()` (the next call's access token is refused, 401),
 // `player.actions = {disallows: {toggling_shuffle: true, …}}` (what cannot be turned for what plays: a 403),
-// `limit(s)` (the next call is a 429 with Retry-After), `revoke()` (every refresh token refused). `calls` counts
+// `limit(s)` (the next call is a 429 with Retry-After), `revoke()` (every refresh token refused), `image(id, res)` (true: it
+// answered for that cover itself — another type, a redirect, too much of it). `calls` counts
 // `METHOD path`; `bodies` holds each JSON body by the same key. The queue is what was added, then the tracks after the one
 // playing, round.
 import { createHash, randomBytes } from 'node:crypto';
@@ -50,6 +51,7 @@ export async function startFakeSpotify({ premium = true, deny = false, playing =
     deny,
     grant,
     player: playing ? { is_playing: true, progress_ms: 30_000, shuffle_state: false, repeat_state: 'off' } : null,
+    image: null,
     expireNext: false,
     limitNext: 0,
     expire() {
@@ -194,6 +196,7 @@ export async function startFakeSpotify({ premium = true, deny = false, playing =
       }
 
       if (where.pathname.startsWith('/image/')) {
+        if (fake.image?.(where.pathname.split('/')[2], res)) return;
         res.writeHead(200, { 'content-type': 'image/png' });
         return res.end(cover(where.pathname.split('/')[2]));
       }

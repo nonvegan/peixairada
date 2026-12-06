@@ -611,7 +611,7 @@ async function connect() {
   es.addEventListener('chatmsgs', event => chatMsgs(JSON.parse(event.data)));
 
   // the app's alone (the server's `app`): a command for YouTube Music's tab, which the shell holds (2026-12-06)
-  es.addEventListener('music-do', event => post({ type: 'music', ...JSON.parse(event.data) }));
+  es.addEventListener('music-do', event => post({ ...JSON.parse(event.data), type: 'music' }));
 
   es.addEventListener('music', event => {
     state.music = JSON.parse(event.data);

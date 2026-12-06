@@ -4,6 +4,7 @@
 // page is fifty. `read(key, where, scopes)` answers `{status, body}`, or null for a call that is not one of these.
 //   liked · albums   your Liked songs and albums, uris, the newest first (the library calls change them)
 //   played           what you played lately, songs, the newest first
+//   named            the artists and the albums by id, to be renamed
 import { deflateSync } from 'node:zlib';
 
 export const ME = 'angler';
@@ -176,6 +177,7 @@ export function makeCatalog(host) {
     lists,
     song,
     plain,
+    named: { artists: ARTISTS, albums: ALBUMS },
     liked: ['Tidepool', 'Riptide Lullaby', 'Night Trawler'].map(name => song(name).uri),
     albums: ['spotify:album:nets', 'spotify:album:logbook'],
     played: ['Cold Water', 'Tidepool', 'Cold Water', 'Day 1'].map(song),

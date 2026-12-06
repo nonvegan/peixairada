@@ -95,14 +95,17 @@
   text-transform: uppercase;
 }
 #mlist .mfrom {
+  display: flex; /* a long name ends in …, its "from" staying */
+  gap: 0.35em;
   margin: 0;
   padding: 6px 12px 4px;
-  overflow: hidden;
   font-size: var(--fs-xs);
-  text-overflow: ellipsis;
   white-space: nowrap;
 }
 #mlist .mfrom :is(b, .mlk) {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   color: var(--ink);
   font-weight: 600;
 }
@@ -340,13 +343,16 @@
 #musicp .mlk {
   display: inline;
   max-width: 100%;
+  overflow: hidden;
   padding: 0;
   border: 0;
   background: none;
   color: inherit;
   font: inherit;
   text-decoration: underline dotted;
+  text-overflow: ellipsis;
   text-underline-offset: 3px;
+  vertical-align: bottom;
   cursor: pointer;
 }
 #musicp .mlk:hover {
