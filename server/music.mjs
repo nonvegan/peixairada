@@ -55,6 +55,9 @@ export const MUSIC_TICK_MS = Math.min(1000, MUSIC_POLL_MS);
 const ART_MAX = 2 * 1024 * 1024;
 const ARTS_KEPT = 8;
 const SKIP_GAP_MS = Number(process.env.MUSIC_SKIP_GAP_MS || 150); // between the skips to a song down the queue: each is a command to a device
+const REPEATS = ['off', 'context', 'track']; // none, the album or playlist, the song: Spotify's words
+const MODE_FLAGS = { shuffle: 'toggling_shuffle', context: 'toggling_repeat_context', track: 'toggling_repeat_track' };
+const MODES_HOLD_MS = 1200; // a shuffle or repeat just pressed, kept over a look that does not know of it yet
 const START_MAX = 50; // songs a start takes by name
 
 export const SONG_URI = /^spotify:(track|episode):[A-Za-z0-9]{1,64}$/;
@@ -123,7 +126,7 @@ export function cleanMusic(input, strict = true) {
 const musicOn = () => !!setup.music?.source && !setup.music.off;
 
 const music = {
-  now: null, // the last look: {state: playing | paused | idle, track, device, shuffle, repeat, progressMs, at}; YouTube's player and canSeek too
+  now: null, // the last look: {state: playing | paused | idle, track, device, shuffle, repeat, cannot, progressMs, at}; YouTube's player and canSeek too
   error: null, // {why: signin | premium | device | rate | network | spotify | bus | volume, words}
   login: null, // a sign-in under way: {state, verifier, redirect, clientId, server, timer}
   token: null, // {access, refresh, expiresAt}: the access token in hand, for the refresh token kept
@@ -139,6 +142,7 @@ const music = {
   ducking: null, // the one doing or undoing in flight
   portTaken: false, // a sign-in found its port taken; till one starts there
   liked: null, // the song playing, in your Liked songs: {uri, on: true | false | null (asked)}; a new object each ask
+  modes: null, // a shuffle or repeat pressed: {shuffle?, repeat?, at} (`modesHeld`)
   started: null, // songs started by name, which Spotify has no word for: {name, uris}
   library: 0, // moves when your library may have: a sign-in or out, a like (server/music-library.mjs keeps by it)
 };
@@ -289,7 +293,9 @@ export async function spotifyAsk(method, path, body, again = true) {
     throw failure(409, 'scope', 'Spotify wants you to sign in again for this');
   }
 
-  throw Object.assign(failure(502, 'spotify', said), { answered: response.status });
+  const words = /restriction violated/i.test(said) ? 'Spotify does not allow that for what plays' : said;
+
+  throw Object.assign(failure(502, 'spotify', words), { answered: response.status });
 }
 
 // ---- what plays -------------------------------------------------------------------------------------------------------
@@ -364,6 +370,7 @@ export function musicSummary() {
     device: now?.device || null,
     shuffle: !!now?.shuffle,
     repeat: now?.repeat || 'off',
+    cannot: now?.cannot || [], // shuffle, context, track: what Spotify does not let be turned for what plays
     progressMs: now?.progressMs ?? 0,
     at: now?.at || 0,
     error: music.error,
@@ -398,6 +405,13 @@ function failed(error) {
   music.error = { why, words: error.message };
 }
 
+const modesHeld = () => {
+  if (!music.modes || Date.now() - music.modes.at > MODES_HOLD_MS) return {};
+  const { at: _at, ...modes } = music.modes;
+
+  return modes;
+};
+
 async function spotifyLook() {
   const player = await spotifyAsk('GET', '/v1/me/player?additional_types=episode');
 
@@ -408,7 +422,9 @@ async function spotifyLook() {
         context: player.context?.uri || null,
         device: deviceOf(player.device),
         shuffle: !!player.shuffle_state,
-        repeat: player.repeat_state || 'off',
+        repeat: REPEATS.includes(player.repeat_state) ? player.repeat_state : 'off',
+        cannot: Object.keys(MODE_FLAGS).filter(mode => player.actions?.disallows?.[MODE_FLAGS[mode]] === true),
+        ...modesHeld(),
         progressMs: player.progress_ms ?? 0,
         at: Date.now(),
       }
@@ -509,6 +525,8 @@ const SPOTIFY_ACTS = {
   start: ({ what }) => spotifyAsk('PUT', '/v1/me/player/play', what),
   queue: ({ uri }) => spotifyAsk('POST', `/v1/me/player/queue?uri=${encodeURIComponent(uri)}`),
   skip: skipTo,
+  shuffle: ({ on }) => spotifyAsk('PUT', `/v1/me/player/shuffle?state=${on}`),
+  repeat: ({ mode }) => spotifyAsk('PUT', `/v1/me/player/repeat?state=${mode}`),
   // its reference takes the address in the query, its migration guide in the body: both are given
   like: ({ uri, on }) =>
     spotifyAsk(on ? 'PUT' : 'DELETE', `/v1/me/library?uris=${encodeURIComponent(uri)}`, { uris: [uri] }),
@@ -528,6 +546,8 @@ const ACT_ARGS = {
   volume: ({ pct }) => (Number.isInteger(pct) && pct >= 0 && pct <= 100 ? { pct } : bad('expected {pct: 0–100}')),
   device: ({ id }) => (typeof id === 'string' && /^[\w-]{1,100}$/.test(id) ? { id } : bad('expected {id}')),
   queue: ({ uri }) => (SONG_URI.test(uri) ? { uri } : bad('expected {uri} of a song')),
+  shuffle: ({ on }) => (typeof on === 'boolean' ? { on } : bad('expected {on}')),
+  repeat: ({ mode }) => (REPEATS.includes(mode) ? { mode } : bad(`expected {mode: ${REPEATS.join(' | ')}}`)),
   skip: ({ uri, nth }) =>
     SONG_URI.test(uri)
       ? { uri, nth: Number.isInteger(nth) && nth >= 0 ? nth : 0 }
@@ -575,6 +595,7 @@ const SOURCES = {
       seek: true,
       volume: true,
       signin: true,
+      modes: true, // shuffle and repeat
       browse: true, // songs found and started from here
       library: libraryAllowed(), // your own: false, the sign-in kept did not ask for it
     }),
@@ -592,6 +613,7 @@ const SOURCES = {
       seek: !!now?.canSeek,
       volume: !!now?.device?.canVolume,
       signin: false,
+      modes: false,
       browse: false,
       library: false,
     }),
@@ -637,6 +659,7 @@ export async function musicAct(body) {
   if (what === 'device') wants('devices', 'plays on this computer alone');
   if (what === 'seek') wants('seek', 'cannot be moved along from here');
   if (what === 'volume') wants('volume', 'takes no volume from here');
+  if (what === 'shuffle' || what === 'repeat') wants('modes', 'is shuffled and repeated on its own page');
   if (['start', 'queue', 'skip', 'like'].includes(what)) wants('browse', 'picks its songs on its own page');
   if (what === 'like' && !libraryAllowed()) throw failure(409, 'scope', LIBRARY_WORDS);
   const args = ACT_ARGS[what]?.(body) || {};
@@ -668,6 +691,12 @@ export async function musicAct(body) {
     music.now = { ...now, state: what === 'play' ? 'playing' : 'paused', progressMs, at: Date.now() };
   } else if (now && what === 'seek') music.now = { ...now, progressMs: args.ms, at: Date.now() };
   else if (now?.device && what === 'volume') music.now = { ...now, device: { ...now.device, volume: args.pct } };
+  else if (what === 'shuffle' || what === 'repeat') {
+    const said = what === 'shuffle' ? { shuffle: args.on } : { repeat: args.mode };
+
+    music.modes = { ...modesHeld(), ...said, at: Date.now() };
+    if (now) music.now = { ...now, ...said };
+  }
 
   music.error = null;
   say();
