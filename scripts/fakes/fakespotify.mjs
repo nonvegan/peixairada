@@ -1,42 +1,33 @@
 // A stand-in for Spotify (2026-12-06): its accounts service (the authorize page, the token call) and the Web API's player
-// calls the board makes, on one loopback port, for the tests and the scenarios.
+// calls the board makes, on one loopback port, for the tests and the scenarios; what there is to play and the reads of it
+// are spotifycatalog.mjs's (`catalog`).
 //   import { startFakeSpotify } from './fakespotify.mjs';
 //   const spotify = await startFakeSpotify({ premium: true });
 //   … SPOTIFY_API = SPOTIFY_ACCOUNTS = spotify.url, setup.music = { source: 'spotify', clientId: spotify.clientId } …
 //   await spotify.close();
 // `/authorize` answers as a signed-in user who says yes (`deny` says no): a 302 to the redirect with a code and the state.
 // `/api/token` checks the code's PKCE verifier and redirect, and turns refresh tokens (the old one no longer works).
-// The player is `player` (null: nothing anywhere, a 204), its tracks `tracks`; `devices` lists what can play. Knobs:
+// The player is `player` (null: nothing anywhere, a 204), `tracks` what it goes through and `index` where it is, `context`
+// the set they are (null: songs started by name), `queued` what was added; `devices` lists what can play. Knobs:
+// `grant` (the scopes given whatever was asked: a sign-in from before the board asked for your library),
 // `premium` (false: a player command is PREMIUM_REQUIRED), `expire()` (the next call's access token is refused, 401),
 // `limit(s)` (the next call is a 429 with Retry-After), `revoke()` (every refresh token refused). `calls` counts
-// `METHOD path`; `bodies` holds each JSON body by the same key. The queue is the tracks after the one playing, round.
+// `METHOD path`; `bodies` holds each JSON body by the same key. The queue is what was added, then the tracks after the one
+// playing, round.
 import { createHash, randomBytes } from 'node:crypto';
 import { createServer } from 'node:http';
 import { hostname } from 'node:os';
+import { cover, makeCatalog } from './spotifycatalog.mjs';
 
-const PNG = Buffer.from(
-  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
-  'base64',
-);
-
-export async function startFakeSpotify({ premium = true, deny = false, playing = true } = {}) {
+export async function startFakeSpotify({ premium = true, deny = false, playing = true, grant = null } = {}) {
   const clientId = randomBytes(16).toString('hex');
   const calls = {};
   const bodies = {};
-  const codes = new Map(); // code -> {challenge, redirect}
-  const refreshes = new Set();
-  const access = new Set();
+  const codes = new Map(); // code -> {challenge, redirect, scope}
+  const refreshes = new Map(); // token -> the scopes it carries, as `access`
+  const access = new Map();
   let url = '';
-
-  const tracks = ['Low Tide', 'Sardine Season', 'Kelp Forest'].map((name, index) => ({
-    type: 'track',
-    id: `track${index}`,
-    uri: `spotify:track:track${index}`,
-    name,
-    duration_ms: 200_000 + index * 10_000,
-    artists: [{ name: 'The Anchovies' }],
-    album: { name: 'Brackish', images: [{ url: '', width: 300, height: 300 }] },
-  }));
+  const catalog = makeCatalog(() => url);
 
   const devices = [
     { id: 'dev-here', name: hostname().replace(/\.local$/, ''), type: 'Computer', volume_percent: 60, is_active: true },
@@ -47,11 +38,16 @@ export async function startFakeSpotify({ premium = true, deny = false, playing =
     clientId,
     calls,
     bodies,
-    tracks,
+    catalog,
+    tracks: catalog.lists.friday.songs,
+    context: 'spotify:playlist:friday',
+    index: 0,
+    queued: [],
+    over: null, // one of `queued`, playing
     devices,
     premium,
     deny,
-    index: 0,
+    grant,
     player: playing ? { is_playing: true, progress_ms: 30_000, shuffle_state: false, repeat_state: 'off' } : null,
     expireNext: false,
     limitNext: 0,
@@ -66,16 +62,39 @@ export async function startFakeSpotify({ premium = true, deny = false, playing =
       access.clear();
     },
     get refreshes() {
-      return [...refreshes];
+      return [...refreshes.keys()];
     },
   };
 
-  const playerNow = () => {
-    if (!fake.player) return null;
-    const item = { ...tracks[fake.index] };
+  const current = () => catalog.plain(fake.over || fake.tracks[fake.index]);
 
-    item.album = { ...item.album, images: [{ url: `${url}/image/${item.id}`, width: 300, height: 300 }] };
-    return { ...fake.player, item, device: devices.find(device => device.is_active) || null };
+  const playerNow = () =>
+    fake.player && {
+      ...fake.player,
+      item: current(),
+      context: fake.context && { type: fake.context.split(':')[1], uri: fake.context },
+      device: devices.find(device => device.is_active) || null,
+    };
+
+  const step = by => {
+    if (by > 0 && fake.queued.length) fake.over = fake.queued.shift();
+    else {
+      if (by > 0 || !fake.over) fake.index = (fake.index + by + fake.tracks.length) % fake.tracks.length;
+      fake.over = null;
+    }
+
+    fake.player.progress_ms = 0;
+  };
+
+  /** A play with something to play: a set, from a song of it on, or songs by name. False: not here. */
+  const startAt = ({ context_uri: set, offset, uris }) => {
+    const songs = set ? catalog.of(set) : uris.map(uri => catalog.songs.find(one => one.uri === uri));
+
+    if (!songs?.length || songs.includes(undefined)) return false;
+    Object.assign(fake, { tracks: songs, context: set || null, over: null });
+    fake.index = Math.max(0, offset?.uri ? songs.findIndex(one => one.uri === offset.uri) : 0);
+    fake.player.progress_ms = 0;
+    return true;
   };
 
   const server = createServer((req, res) => {
@@ -110,7 +129,12 @@ export async function startFakeSpotify({ premium = true, deny = false, playing =
         else {
           const code = randomBytes(12).toString('hex');
 
-          codes.set(code, { challenge: ask.get('code_challenge'), redirect: ask.get('redirect_uri') });
+          codes.set(code, {
+            challenge: ask.get('code_challenge'),
+            redirect: ask.get('redirect_uri'),
+            scope: fake.grant ?? ask.get('scope'),
+          });
+
           back.searchParams.set('code', code);
         }
 
@@ -124,6 +148,7 @@ export async function startFakeSpotify({ premium = true, deny = false, playing =
 
         if (form.get('client_id') !== clientId) return send(400, { error: 'invalid_client' });
         let ok = false;
+        let scope = '';
 
         if (form.get('grant_type') === 'authorization_code') {
           const given = codes.get(form.get('code'));
@@ -136,7 +161,10 @@ export async function startFakeSpotify({ premium = true, deny = false, playing =
             createHash('sha256')
               .update(form.get('code_verifier') || '')
               .digest('base64url') === given.challenge;
+
+          scope = given?.scope;
         } else if (form.get('grant_type') === 'refresh_token') {
+          scope = refreshes.get(form.get('refresh_token'));
           ok = refreshes.delete(form.get('refresh_token'));
         }
 
@@ -144,21 +172,21 @@ export async function startFakeSpotify({ premium = true, deny = false, playing =
         const token = randomBytes(12).toString('hex');
         const refresh = randomBytes(12).toString('hex');
 
-        access.add(token);
-        refreshes.add(refresh);
+        access.set(token, scope);
+        refreshes.set(refresh, scope);
 
         return send(200, {
           access_token: token,
           token_type: 'Bearer',
           expires_in: 3600,
           refresh_token: refresh,
-          scope: 'user-read-playback-state user-modify-playback-state',
+          scope,
         });
       }
 
       if (where.pathname.startsWith('/image/')) {
         res.writeHead(200, { 'content-type': 'image/png' });
-        return res.end(PNG);
+        return res.end(cover(where.pathname.split('/')[2]));
       }
 
       const bearer = (req.headers.authorization || '').replace(/^Bearer /, '');
@@ -181,15 +209,18 @@ export async function startFakeSpotify({ premium = true, deny = false, playing =
       if (key === 'GET /v1/me/player/devices') return send(200, { devices });
 
       if (key === 'GET /v1/me/player/queue') {
-        const after = [1, 2, 3, 4, 5, 6].map(step => tracks[(fake.index + step) % tracks.length]); // padded, as Spotify's is
+        const after = Array.from({ length: 20 }, (_, at) => fake.tracks[(fake.index + at + 1) % fake.tracks.length]); // padded, as Spotify's is
 
         return send(200, {
-          currently_playing: fake.player ? tracks[fake.index] : null,
-          queue: fake.player ? after : [],
+          currently_playing: fake.player ? current() : null,
+          queue: fake.player ? [...fake.queued, ...after].slice(0, 20).map(catalog.plain) : [],
         });
       }
 
-      const command = /^\/v1\/me\/player(\/(play|pause|next|previous|seek|volume))?$/.test(where.pathname);
+      const read = catalog.read(key, where, access.get(bearer) || '');
+
+      if (read) return send(read.status, read.body);
+      const command = /^\/v1\/me\/player(\/(play|pause|next|previous|seek|volume|queue))?$/.test(where.pathname);
 
       if (!command) return send(404, { error: { status: 404, message: 'Service not found' } });
 
@@ -208,23 +239,40 @@ export async function startFakeSpotify({ premium = true, deny = false, playing =
         return send(204);
       }
 
+      const onto = devices.find(device => device.id === where.searchParams.get('device_id'));
+
+      if (onto) {
+        for (const device of devices) device.is_active = device === onto;
+        fake.player ||= { is_playing: false, progress_ms: 0, shuffle_state: false, repeat_state: 'off' };
+      }
+
       if (!fake.player || !devices.some(device => device.is_active)) {
         return send(404, {
           error: { status: 404, message: 'Player command failed: No active device found', reason: 'NO_ACTIVE_DEVICE' },
         });
       }
 
-      if (key === 'PUT /v1/me/player/play') fake.player.is_playing = true;
+      if (key === 'PUT /v1/me/player/play') {
+        if (raw && !startAt(bodies[key])) return send(400, { error: { status: 400, message: 'Invalid context uri' } });
+        fake.player.is_playing = true;
+      }
+
+      if (key === 'POST /v1/me/player/queue') {
+        const song = catalog.songs.find(one => one.uri === where.searchParams.get('uri'));
+
+        if (!song) return send(400, { error: { status: 400, message: 'Invalid track uri' } });
+        fake.queued.push(song);
+      }
+
       if (key === 'PUT /v1/me/player/pause') fake.player.is_playing = false;
-      if (key === 'POST /v1/me/player/next') fake.index = (fake.index + 1) % tracks.length;
-      if (key === 'POST /v1/me/player/previous') fake.index = (fake.index + tracks.length - 1) % tracks.length;
+      if (key === 'POST /v1/me/player/next') step(1);
+      if (key === 'POST /v1/me/player/previous') step(-1);
       if (key === 'PUT /v1/me/player/seek') fake.player.progress_ms = Number(where.searchParams.get('position_ms'));
 
       if (key === 'PUT /v1/me/player/volume') {
         devices.find(device => device.is_active).volume_percent = Number(where.searchParams.get('volume_percent'));
       }
 
-      if (/next|previous/.test(key)) fake.player.progress_ms = 0;
       return send(204);
     });
   });

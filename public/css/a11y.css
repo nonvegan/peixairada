@@ -54,7 +54,8 @@
     #room .rmrc,
     #room .rmeb,
     #room .rmrb,
-    #musicp :is(.mpbtn, .mdv),
+    #musicp :is(.mpbtn, .mdv, .mtabs button),
+    #mlist :is(.madd, .mmore),
     #mstrip :is(.msopen, .mpbtn, .mswhere),
     #sbMusicCtl .mbc
   ) {

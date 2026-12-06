@@ -150,8 +150,8 @@ export default async function (ctx) {
     });
 
     await ctx.waitFor(`${find('#musicp .mcover img')}?.src.startsWith('blob:')`, { what: 'the cover' });
-    await ctx.waitFor(`document.querySelectorAll('#musicp .mq li').length === 5`, { what: 'Up next' });
-    out.next = await ctx.evaluate(`${find('#musicp .mq li .qt')}.textContent`);
+    await ctx.waitFor(`document.querySelectorAll('#mlist .mrow').length === 12`, { what: 'Up next' });
+    out.next = await ctx.evaluate(`${find('#mlist .mrow .qt')}.textContent`);
     out.pos = await ctx.evaluate(`${find('#musicp .mpos')}.textContent`);
     await ctx.settle();
     out.shotCard = await ctx.shot('card');
@@ -172,7 +172,7 @@ export default async function (ctx) {
     // next: the card and Up next follow
     await click('#musicp [data-m="next"]');
     await ctx.waitFor(`${find('#musicp .mtt')}?.textContent === 'Sardine Season'`, { what: 'the next track' });
-    await ctx.waitFor(`${find('#musicp .mq li .qt')}?.textContent === 'Kelp Forest'`, { what: 'Up next moved on' });
+    await ctx.waitFor(`${find('#mlist .mrow .qt')}?.textContent === 'Kelp Forest'`, { what: 'Up next moved on' });
 
     // the devices
     await click('#musicp [data-m="devices"]');

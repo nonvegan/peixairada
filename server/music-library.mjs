@@ -1,0 +1,414 @@
+// What there is to play, for the player (2026-12-06, later): what is next and where it comes from, a search, your library
+// — Liked songs, albums, what you played lately, your playlists —, and an album, an artist or a playlist opened. Read
+// only, and only when the page asks: nothing here is polled. Starting one is server/music.mjs's (`start`, `queue`,
+// `skip`, `like`). Spotify's limits since 2026-02 for an app of one's own, and what is done about each: a search gives ten
+// of a kind at most; an artist has no top tracks, so their songs are a search's by their name; a playlist's songs are its
+// owner's and collaborators' alone, so another's is `closed` — it plays all the same, and its songs are then the queue's.
+// Covers: Spotify's addresses stay here (`coverKey`); the page asks for a key's bytes (its CSP lets in no new host).
+import { createHash } from 'node:crypto';
+import {
+  coverBytes,
+  failure,
+  imageOf,
+  LIBRARY_WORDS,
+  libraryAllowed,
+  libraryStamp,
+  likedLook,
+  playingFrom,
+  SET_URI,
+  SONG_URI,
+  spotifyAsk,
+  trackOf,
+  wants,
+} from './music.mjs';
+
+const QUEUE_SHOWN = 12;
+const FOUND = { songs: 8, artists: 3, albums: 5, playlists: 5 }; // a search's, of the ten of each Spotify gives
+const PAGE = 50; // Spotify's most for a list; ten for an artist's albums
+const PLAYLISTS_MAX = 200;
+const KEEP_MS = 60_000; // your library as read, and a name by its address
+const THUMB = 64; // px: a row's 32 px square at twice the pixels
+const COVERS_MAX = 2000; // addresses kept
+const COVERS_HELD = 300; // …and bytes
+
+let held = { stamp: -1 };
+
+/** What is kept of the sign-in and your library as they are now: they move, and it is another — an answer still on its
+ *  way to the old one is lost with it. */
+function keep() {
+  if (held.stamp !== libraryStamp()) held = { stamp: libraryStamp(), at: 0, library: null, me: null, names: new Map() };
+  return held;
+}
+
+const covers = new Map(); // key -> {url, art: {type, bytes} | undefined}
+
+function coverKey(images, least = THUMB) {
+  const url = imageOf(images, least);
+
+  if (!url) return null;
+  const key = createHash('sha256').update(url).digest('hex').slice(0, 24);
+
+  if (!covers.has(key)) covers.set(key, { url });
+  if (covers.size > COVERS_MAX) covers.delete(covers.keys().next().value);
+  return key;
+}
+
+/** A row's cover by its key; null for one the board never named. */
+export async function musicCover(key) {
+  const cover = covers.get(key);
+
+  if (!cover) return null;
+
+  if (!cover.art) {
+    cover.art = (await coverBytes(cover.url)) || undefined;
+    const full = [...covers.values()].filter(one => one.art);
+
+    if (full.length > COVERS_HELD) full[0].art = undefined;
+  }
+
+  return cover.art || null;
+}
+
+/** A song as a row: none for what Spotify cannot be asked to play (a file of your own, a song gone from a playlist). */
+function songOf(item, album) {
+  const from = album && item ? { ...item, album } : item;
+
+  if (!from || !SONG_URI.test(from.uri || '')) return null;
+  const { artUrl, ...song } = trackOf(from);
+
+  return { ...song, art: coverKey(from.type === 'episode' ? from.images || from.show?.images : from.album?.images) };
+}
+
+const names = artists => (artists || []).map(artist => artist.name).join(', ');
+const ALBUM_KIND = { album: 'Album', single: 'Single', compilation: 'Compilation' };
+const year = date => String(date || '').slice(0, 4);
+const songs = count => (count === 1 ? '1 song' : `${count} songs`);
+
+const thing = (item, kind, sub) =>
+  item && SET_URI.test(item.uri || '')
+    ? { kind, uri: item.uri, title: item.name || '', sub, art: coverKey(item.images) }
+    : null;
+
+const artistOf = item => thing(item, 'artist', 'Artist');
+
+const albumOf = (item, by = true) =>
+  thing(
+    item,
+    'album',
+    [ALBUM_KIND[item?.album_type] || 'Album', year(item?.release_date), by && names(item?.artists)]
+      .filter(Boolean)
+      .join(' · '),
+  );
+
+/** A playlist: yours with how many songs, another's with whose. */
+function playlistOf(item, me) {
+  const mine = !!me && item?.owner?.id === me;
+  const count = item?.items?.total ?? item?.tracks?.total; // `tracks` till 2026-02
+
+  const row = thing(
+    item,
+    'playlist',
+    mine ? songs(count ?? 0) : `Playlist · ${item?.owner?.display_name || 'Spotify'}`,
+  );
+
+  return row && { ...row, mine };
+}
+
+const some = list => (list || []).filter(Boolean);
+const query = fields => new URLSearchParams(fields).toString();
+
+/** Your Spotify id, once a sign-in: whose playlist one is. Null: not said, and none is called yours. */
+async function meId() {
+  const kept = keep();
+
+  kept.me ||= await spotifyAsk('GET', '/v1/me').then(
+    me => me?.id || null,
+    () => null,
+  );
+
+  return kept.me;
+}
+
+function browses() {
+  wants('browse', 'picks its songs on its own page');
+}
+
+function reads() {
+  browses();
+  if (!libraryAllowed()) throw failure(409, 'scope', LIBRARY_WORDS);
+}
+
+// ---- what is next -----------------------------------------------------------------------------------------------------
+/** The name of the set playing: your own words for the songs the board started, the song's for its album or artist,
+ *  asked of Spotify for a playlist; none for one it does not say (its own mixes). */
+async function fromName() {
+  const { now, started } = playingFrom();
+  const track = now?.track;
+  const uri = now?.context;
+
+  if (!track) return null;
+
+  if (!uri) {
+    return started?.uris.includes(track.uri) ? { name: started.name, uri: null } : null;
+  }
+
+  if (/^spotify:user:[^:]+:collection$/.test(uri) || uri === 'spotify:collection') {
+    return { name: 'Liked songs', uri: 'liked' };
+  }
+
+  if (uri === track.albumUri) return { name: track.album, uri };
+  if (!SET_URI.test(uri)) return null;
+  const kept = keep().names;
+
+  if (!kept.has(uri)) {
+    const [, kind, id] = uri.split(':');
+
+    const answer = await spotifyAsk('GET', `/v1/${kind}s/${id}${kind === 'playlist' ? '?fields=name' : ''}`).catch(
+      error => {
+        if (error.why === 'gone') return null;
+        throw error;
+      },
+    );
+
+    kept.set(uri, answer?.name || null);
+  }
+
+  return kept.get(uri) ? { name: kept.get(uri), uri } : null;
+}
+
+/** `{queue, from}`: what plays after this, Spotify's queue's first (it pads the queue with the set's next, repeated), each
+ *  with its place in it (`nth`: a file of your own is in the queue and no row), and what it plays from. The player asks as it opens: so is whether you like the song. */
+export async function musicQueue() {
+  wants('queue', 'does not say what plays next');
+  likedLook();
+
+  const [answer, from] = await Promise.all([
+    spotifyAsk('GET', '/v1/me/player/queue'),
+    fromName().catch(() => null), // what it plays from is an extra
+  ]);
+
+  const rows = (answer?.queue || []).slice(0, QUEUE_SHOWN).map((item, nth) => ({ song: songOf(item), nth }));
+
+  return { queue: rows.filter(row => row.song).map(({ song, nth }) => ({ ...song, nth })), from };
+}
+
+// ---- a search ---------------------------------------------------------------------------------------------------------
+export async function musicSearch(words) {
+  browses();
+  const asked = String(words || '').trim();
+
+  if (!asked || asked.length > 200) throw failure(400, 'bad', 'expected ?q= — what to look for, 200 letters at most');
+
+  const answer = await spotifyAsk(
+    'GET',
+    `/v1/search?${query({ q: asked, type: 'track,artist,album,playlist', limit: 10 })}`,
+  );
+
+  return {
+    songs: some((answer?.tracks?.items || []).map(item => songOf(item))).slice(0, FOUND.songs),
+    artists: some((answer?.artists?.items || []).map(artistOf)).slice(0, FOUND.artists),
+    albums: some((answer?.albums?.items || []).map(item => albumOf(item))).slice(0, FOUND.albums),
+    playlists: some((answer?.playlists?.items || []).map(item => playlistOf(item, keep().me))).slice(
+      0,
+      FOUND.playlists,
+    ),
+  };
+}
+
+// ---- your library -----------------------------------------------------------------------------------------------------
+/** `{liked, albums, playlists}`: how many Liked songs and albums, and every playlist of yours or that you follow. */
+export async function musicLibrary() {
+  reads();
+  const kept = keep();
+
+  if (kept.library && Date.now() - kept.at < KEEP_MS) return kept.library;
+
+  const [me, liked, albums, first] = await Promise.all([
+    meId(),
+    spotifyAsk('GET', '/v1/me/tracks?limit=1'),
+    spotifyAsk('GET', '/v1/me/albums?limit=1'),
+    spotifyAsk('GET', `/v1/me/playlists?limit=${PAGE}`),
+  ]);
+
+  const lists = [...(first?.items || [])];
+
+  for (let from = PAGE; from < Math.min(first?.total || 0, PLAYLISTS_MAX); from += PAGE) {
+    lists.push(...((await spotifyAsk('GET', `/v1/me/playlists?limit=${PAGE}&offset=${from}`))?.items || []));
+  }
+
+  const library = {
+    liked: liked?.total ?? 0,
+    albums: albums?.total ?? 0,
+    playlists: some(lists.map(item => playlistOf(item, me))),
+  };
+
+  Object.assign(kept, { library, at: Date.now() });
+  return library;
+}
+
+// ---- one opened -------------------------------------------------------------------------------------------------------
+/** A page of a list of Spotify's: its items, and where the next page starts (null: none). */
+const paged = (answer, from) => {
+  const count = answer?.items?.length || 0;
+
+  return { items: answer?.items || [], next: count && from + count < (answer?.total || 0) ? from + count : null };
+};
+
+const YOURS = {
+  async liked(from) {
+    const answer = await spotifyAsk('GET', `/v1/me/tracks?limit=${PAGE}&offset=${from}`);
+    const { items, next } = paged(answer, from);
+
+    return {
+      title: 'Liked songs',
+      sub: songs(answer?.total ?? 0),
+      songs: some(items.map(one => songOf(one.track))),
+      next,
+    };
+  },
+
+  async albums(from) {
+    const answer = await spotifyAsk('GET', `/v1/me/albums?limit=${PAGE}&offset=${from}`);
+    const { items, next } = paged(answer, from);
+
+    return {
+      title: 'Albums',
+      sub: `${answer?.total ?? 0} saved`,
+      things: some(items.map(one => albumOf(one.album))),
+      next,
+    };
+  },
+
+  /** The last fifty played, each song once, the newest first. */
+  async recent() {
+    const answer = await spotifyAsk('GET', `/v1/me/player/recently-played?limit=${PAGE}`);
+    const seen = new Map();
+
+    for (const song of some((answer?.items || []).map(one => songOf(one.track)))) {
+      if (!seen.has(song.uri)) seen.set(song.uri, song);
+    }
+
+    return { title: 'Played lately', sub: 'the newest first', songs: [...seen.values()], next: null };
+  },
+};
+
+const OPENS = {
+  async album(uri, id, from) {
+    if (from) {
+      const [album, answer] = await Promise.all([
+        spotifyAsk('GET', `/v1/albums/${id}`),
+        spotifyAsk('GET', `/v1/albums/${id}/tracks?limit=${PAGE}&offset=${from}`),
+      ]);
+
+      const { items, next } = paged(answer, from);
+
+      return { songs: some(items.map(item => songOf(item, album))), next };
+    }
+
+    const [album, saved] = await Promise.all([
+      spotifyAsk('GET', `/v1/albums/${id}`),
+      libraryAllowed()
+        ? spotifyAsk('GET', `/v1/me/library/contains?uris=${encodeURIComponent(uri)}`).catch(() => null)
+        : null,
+    ]);
+
+    const { items, next } = paged(album?.tracks, 0);
+
+    return {
+      title: album?.name || '',
+      sub: [names(album?.artists), year(album?.release_date), songs(album?.total_tracks ?? items.length)]
+        .filter(Boolean)
+        .join(' · '),
+      art: coverKey(album?.images, 160),
+      saved: saved ? saved[0] === true : null,
+      songs: some(items.map(item => songOf(item, album))),
+      next,
+    };
+  },
+
+  async artist(uri, id, from) {
+    const asked = spotifyAsk(
+      'GET',
+      `/v1/artists/${id}/albums?${query({ include_groups: 'album,single', limit: 10, offset: from })}`,
+    );
+
+    if (from) {
+      const { items, next } = paged(await asked, from);
+
+      return { things: some(items.map(item => albumOf(item, false))), next };
+    }
+
+    const [artist, albums] = await Promise.all([spotifyAsk('GET', `/v1/artists/${id}`), asked]);
+    const by = `artist:"${String(artist?.name || '').replaceAll('"', ' ')}"`;
+    const found = await spotifyAsk('GET', `/v1/search?${query({ q: by, type: 'track', limit: 10 })}`);
+    const { items, next } = paged(albums, 0);
+
+    return {
+      title: artist?.name || '',
+      sub: 'Artist',
+      art: coverKey(artist?.images, 160),
+      songs: some(
+        (found?.tracks?.items || [])
+          .filter(item => item?.artists?.some(one => one.uri === uri))
+          .map(item => songOf(item)),
+      ),
+      things: some(items.map(item => albumOf(item, false))),
+      next,
+    };
+  },
+
+  /** Its songs, unless it is neither yours nor one you work on: Spotify then says no (403), and it is `closed`. */
+  async playlist(uri, id, from) {
+    const listed = spotifyAsk(
+      'GET',
+      `/v1/playlists/${id}/items?limit=${PAGE}&offset=${from}&additional_types=track,episode`,
+    ).catch(error => {
+      if (error.answered === 403 || error.why === 'scope') return null;
+      throw error;
+    });
+
+    const rows = items => some(items.map(one => songOf(one?.item || one?.track))); // `track` till 2026-02
+
+    if (from) {
+      const { items, next } = paged(await listed, from);
+
+      return { songs: rows(items), next };
+    }
+
+    const [list, answer, me] = await Promise.all([
+      spotifyAsk('GET', `/v1/playlists/${id}?fields=name,images,owner(id,display_name)`),
+      listed,
+      meId(),
+    ]);
+
+    const { items, next } = paged(answer, 0);
+
+    return {
+      title: list?.name || '',
+      sub: answer
+        ? `${songs(answer.total ?? items.length)}${list?.owner?.id === me ? ' · yours' : ''}`
+        : `Playlist by ${list?.owner?.display_name || 'Spotify'}`,
+      art: coverKey(list?.images, 160),
+      closed: !answer,
+      songs: rows(items),
+      next,
+    };
+  },
+};
+
+/** One opened: `liked`, `albums` or `recent` of your library, or an album's, artist's or playlist's address; from a place
+ *  in it, its next page. `{what, title, sub, art, songs?, things?, next, closed?, saved?}`. */
+export async function musicOpened(what, start = 0) {
+  const from = Number.isInteger(start) && start > 0 && start <= 100_000 ? start : 0;
+
+  if (Object.hasOwn(YOURS, what)) {
+    reads();
+    return { what, ...(await YOURS[what](from)) };
+  }
+
+  browses();
+  if (!SET_URI.test(what)) throw failure(400, 'bad', 'expected ?what= — liked, albums, recent, or a Spotify address');
+  const [, kind, id] = what.split(':');
+
+  return { what, ...(await OPENS[kind](what, id, from)) };
+}

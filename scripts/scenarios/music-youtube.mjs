@@ -83,7 +83,7 @@ export default async function (ctx) {
   ctx.assert.equal(await text('#musicp .mhd b'), 'YouTube Music');
   ctx.assert.equal(await text('#musicp .mon'), 'on Chromium');
 
-  for (const sel of ['.mq', '[data-m="devices"]', '[data-m="volume"]']) {
+  for (const sel of ['.mlow', '.mheart', '[data-m="devices"]', '[data-m="volume"]']) {
     ctx.assert.equal(await seen(`#musicp ${sel}`), false, `${sel}: not its to do`);
   }
 

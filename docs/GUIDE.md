@@ -403,6 +403,26 @@ turns it on. Give it a time (the reminder's), the days, and each place with its 
 Most places post the day's menu only as a story, and Instagram shows a story to no one logged out: the board never logs
 in, so a story reaches it through the Slack channel, as a colleague's screenshot. A place whose story went up says so.
 
+## Music
+
+A remote for what you listen to, off until Settings › Music has a source. The music plays where it always did — Spotify's
+app, a speaker, a browser —; the board shows it and has its buttons: in the status bar, under the chat list, or only when
+**⌥⌘Q** calls it (pressed again, it plays or pauses). It can lower the volume, or pause, while a chat asks you.
+
+- **Spotify** wants an app of your own: on its [dashboard](https://developer.spotify.com/dashboard), *Create app*, *Web
+  API* ticked, the redirect URI `http://127.0.0.1:7333/callback`; its client ID goes in Settings › Music, then *Sign in…*.
+  Playing, pausing and skipping want Premium.
+- **The player's card has three tabs**, for Spotify. *Up next*: a click on a song skips to it. *Search*: songs, artists,
+  albums, playlists. *Library*: your playlists, Liked songs, saved albums, what you played lately. A click on a song plays
+  it and the list goes on from there; **+** adds it to the queue; ··· or a right-click has the rest. The artist's and the
+  album's names under the title open theirs, and the heart saves the song. Signed in before there was a Library tab, you
+  sign in once more there.
+- **⌥⌘L, then `*`** and a few words finds a song from anywhere: ⏎ plays it, ⌥⏎ adds it to the queue, → opens an artist, an
+  album or a playlist. `*` alone lists your playlists.
+- **YouTube Music** has no API: the board drives the player already playing it, with no search, queue or library.
+
+Spotify gives an app of one's own the songs of your own playlists only: one of somebody else's plays, unlisted.
+
 ## Keys
 
 | Key | Does |
@@ -421,7 +441,7 @@ in, so a story reaches it through the Slack channel, as a colleague's screenshot
 | ⇧⌘⏎ | the pane you are in fills the column, and back |
 | ⌥⌘B | hide the chat list, and show it again (the rail's list switch too) |
 | ⌥⌘F | the open chat's properties, shown or hidden (the switch at the header's right end too); in a narrow window, over the chat |
-| ⌥⌘L | the launcher: chats, projects, skills, PRs, tickets, actions, switches |
+| ⌥⌘L | the launcher: chats, projects, skills, PRs, tickets, actions, switches, `*` music |
 | ⌥⌘D · ⌥⌘J | this chat's changes · its timeline, the chat and its PRs in one order: a lane per stack or loose PR, a chip per PR with its step (the ones with nothing to do folded into one, a menu of links), and at its foot what is needed now, a line a step |
 | ⌥⌘0 | home: what wants you, and why |
 | ⌥⌘A | Skills, in the chat list's place: every skill your chats can reach, by where it lives · its page, its state here, the chats that used it · Cost, Gallery, ＋ a new one · the Agents tab beside it, the same for agents · esc or again, back to the chat |
@@ -553,7 +573,7 @@ with its key (`key`) and VS Code Web's token (`vsweb-token`). What Settings › 
 a SQLite file readable by you alone (Node 22.13 or later; an older one keeps none and says why there).
 
 **What leaves your machine**: only `gh` (PR states, clones), the plan-usage call (while a page shows it, and on its
-own while Settings › Usage keeps it), with it your usage credits' balance (once you turn it on there), Jira (once you set it up), `claude -p` for a PR's second opinion (only with Settings › PRs' switch on: the message that named the PR in a chat
+own while Settings › Usage keeps it), with it your usage credits' balance (once you turn it on there), Jira (once you set it up), Spotify (once you sign in, while a page shows it), `claude -p` for a PR's second opinion (only with Settings › PRs' switch on: the message that named the PR in a chat
 that does not own it, the reply after it, both chats' titles and the PR's title, author and branch — to Claude, as
 any of your chats' words go), the
 chat's GitHub calls (once you join one — with none, a look for an invitation every ten minutes) and, for a GIF a
