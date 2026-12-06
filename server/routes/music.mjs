@@ -18,6 +18,20 @@ const READS = {
   '/api/music/open': url => musicOpened(url.searchParams.get('what') || '', Number(url.searchParams.get('from')) || 0),
 };
 
+/** A cover's bytes, as the kind they are and nothing a browser would rather read in them. */
+const picture = (res, art) => {
+  if (!art) return json(res, 404, { error: 'no cover' });
+
+  res.writeHead(200, {
+    'content-type': art.type,
+    'x-content-type-options': 'nosniff',
+    'cache-control': 'no-store',
+    'content-length': art.bytes.length,
+  });
+
+  return res.end(art.bytes);
+};
+
 /** Music: the source the setup names, as a remote. */
 export async function musicRoutes(req, res, url, path) {
   if (!path.startsWith('/api/music')) return NEXT;
@@ -53,21 +67,13 @@ export async function musicRoutes(req, res, url, path) {
 
   // a row's cover, by the key its row carries
   if (req.method === 'GET' && path === '/api/music/cover') {
-    const art = await musicCover(url.searchParams.get('k')).catch(() => null);
-
-    if (!art) return json(res, 404, { error: 'no cover' });
-    res.writeHead(200, { 'content-type': art.type, 'cache-control': 'no-store', 'content-length': art.bytes.length });
-    return res.end(art.bytes);
+    return picture(res, await musicCover(url.searchParams.get('k')).catch(() => null));
   }
 
   // the cover of what plays now, its bytes (the page makes a blob: of them — no new host in its CSP); ?id= the track the
   // page shows, a 404 once another plays
   if (req.method === 'GET' && path === '/api/music/art') {
-    const art = await musicArt(url.searchParams.get('id')).catch(() => null);
-
-    if (!art) return json(res, 404, { error: 'no cover' });
-    res.writeHead(200, { 'content-type': art.type, 'cache-control': 'no-store', 'content-length': art.bytes.length });
-    return res.end(art.bytes);
+    return picture(res, await musicArt(url.searchParams.get('id')).catch(() => null));
   }
 
   // YouTube Music's tab in the app, as the app's page hears it: {title, artist, album, art, playing, ms, durationMs,
