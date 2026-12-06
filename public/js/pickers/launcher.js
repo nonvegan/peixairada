@@ -1,7 +1,7 @@
 // ---- ⌥⌘L: the launcher, and the sheet of every key (2026-10-10) -------------------------------------------
 // Walker and the Omarchy menu: one box for every chat, project, skill, PR, ticket, action and switch, fuzzy, in
 // sections — `>` narrows it to the actions and switches, `#` to the PRs, `@` to the projects, `!` to the tickets, `/`
-// to the skills (2026-12-13). Empty, it is a menu: → or ⏎ goes into a row with ›, ← (or ⌫ on an empty box) comes back
+// to the skills (2026-12-13), `*` to Spotify. Empty, it is a menu: → or ⏎ goes into a row with ›, ← (or ⌫ on an empty box) comes back
 // out of one opened from here (ctx.back).
 // Toggle holds every switch of the settings, ⏎ flips one and the menu stays. The rows are the pickers' own (#pick).
 const SWITCHES = [
@@ -387,6 +387,9 @@ const LAUNCH_SECTIONS = {
   skill: 'Skills',
   action: 'Actions',
   toggle: 'Switches',
+  song: 'Songs',
+  set: 'Artists, albums and playlists',
+  mine: 'Your playlists',
   menu: '',
 };
 
@@ -397,6 +400,7 @@ function launchRows(raw) {
   const query = raw.slice(pre.length).trim().toLowerCase();
 
   if (!raw.trim()) return LAUNCH_MENU();
+  if (raw.startsWith('*')) return musicLaunchRows(raw.slice(1));
 
   const best = (items, fields) => {
     const hits = [];
@@ -560,6 +564,28 @@ function launchRow(item, index, sel, mark, heads = pick.mode === 'launch') {
     );
   }
 
+  if (item.kind === 'song') {
+    const { song } = item;
+
+    return row(
+      'song',
+      coverSlot(song.art),
+      `${mark(song.title)}<span class="cur">${mark(song.artist)}</span>`,
+      mlib.added.has(song.uri) ? `${ML.tick} queued` : '',
+      index === pick.sel ? '<kbd>⏎</kbd> play' : mmss(song.durationMs),
+    );
+  }
+
+  if (item.kind === 'set' || item.kind === 'mine') {
+    return row(
+      'song',
+      coverSlot(item.thing.art),
+      `${mark(item.thing.title)}<span class="cur">${esc(item.thing.sub)}</span>`,
+      '',
+      index === pick.sel ? '<kbd>⏎</kbd> play <kbd>→</kbd>' : '→',
+    );
+  }
+
   if (item.kind === 'url') {
     return row(
       'url',
@@ -582,6 +608,10 @@ function launchRow(item, index, sel, mark, heads = pick.mode === 'launch') {
 
 function launchChoose(item) {
   const dlg = $('#pick');
+
+  if (pick.mode === 'launch' && $('#pickq').value.startsWith('*') && (!item || MLAUNCH_KINDS.includes(item.kind))) {
+    return musicLaunchGo(item);
+  }
 
   if (!item) return dlg.close();
 
@@ -630,7 +660,7 @@ function launchChoose(item) {
 // prettier-ignore
 const KEYS = [
   ['⌥⌘K', 'Go to', 'find — a chat in any project, fuzzy: <em>chk rtr</em> finds <em>checkout retry</em>', 'asking, clauding or ready, in the list\'s order · typed, done chats too · a PR\'s number, its link or a ticket\'s key finds the chat that has it, a PR\'s link or a ticket\'s key every chat whose transcript names it · / (or the box\'s Skills, or ⇥) a skill or agent instead', ['alt:KeyK']],
-  ['⌥⌘L', 'Go to', 'anything — chats, projects, skills, PRs, tickets, actions and switches', '> actions and switches, # PRs, @ projects, ! tickets, / skills · empty, a menu: → into a row, ← back', ['alt:KeyL']],
+  ['⌥⌘L', 'Go to', 'anything — chats, projects, skills, PRs, tickets, actions and switches', '> actions and switches, # PRs, @ projects, ! tickets, / skills, * music (⏎ now, ⌥⏎ into the queue) · empty, a menu: → into a row, ← back', ['alt:KeyL']],
   ['⌥⌘P', 'Go to', 'a project — or a click on the project\'s chip in the list\'s bar', 'pressed twice: every project, and from there back · ✎ edits a named one, ＋ makes one', ['alt:KeyP']],
   ['⌥⌘N', 'Go to', 'a new chat — the project in view first', 'or one in no folder (the first row), a project, a folder of your repos, or ＋ clone one · then its open chats or ＋ a new one — in the folder, or (←→) in a new worktree on a branch of its own · @ or ＋’s chip: an agent to run it (claude --agent) · ✕ takes a row off the board', ['alt:KeyN'], 'newKey'],
   ['⌥⌘O', 'Go to', 'a new chat in the setup\'s quick project', 'its environments first, when its Taskfile has some', ['alt:KeyO'], 'quickKey'],
@@ -642,7 +672,7 @@ const KEYS = [
   ['⌥⌘Y', 'Go to', 'PRs: every PR of yours on this Mac, by what it needs', 'in the chat list\'s place, the chat staying open beside it: a lane a step — Reply, Fix, Review, Merge, Waiting, then Drafts and the ones done in the last day, folded · a stack one block, where its lowest layer with work for you sits · a row opens its home chat with the PR on a tab beside it; its chat\'s badge opens the chat alone · again, back to the chats', ['alt:KeyY']],
   ['⌥⌘0', 'Go to', 'home — what wants you, and why', 'no chat open · a row opens its chat', ['alt:Digit0']],
   ['⌥⌘M', 'Go to', 'lunch — today\'s menus, on a chalkboard', 'the places you go, read each morning · Going and In 15 min at lunch time · again closes it · Settings › Lunch sets it up', ['alt:KeyM']],
-  ['⌥⌘Q', 'Go to', 'music — the player: what plays, and its remote', 'pressed again, plays or pauses · not set up yet, or off, Settings › Music · its place and parts are the settings\'', ['alt:KeyQ']],
+  ['⌥⌘Q', 'Go to', 'music — the player: what plays, and its remote', 'pressed again, plays or pauses · with Spotify, what is next, a search and your library under it — a song clicked plays · not set up yet, or off, Settings › Music · its place and parts are the settings\'', ['alt:KeyQ']],
   ['?', 'Go to', 'this list, on a sheet of its own', 'outside a box or a terminal', []],
   ['⌥⌘C', 'This chat', 'its Claude, in its drawer', 'starts it, or takes over one running elsewhere · again from it: its pane fills the column, and back', ['alt:KeyC']],
   ['⌘T', 'This chat', 'a new tab — another shell, or from a web page a blank one', 'from claude\'s drawer, a shell, the transcript or the changes, a shell in its folder · from a GitHub page or VS Code Web, a blank tab with the keys in its address — type one, or words to search · it opens beside the chat', ['cmd:KeyT']],

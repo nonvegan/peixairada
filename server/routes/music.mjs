@@ -1,15 +1,7 @@
-// Routes: music (2026-12-06) — what plays, the remote, the devices, the cover, signing in and out.
+// Routes: music (2026-12-06) — what plays, the remote, the devices, the covers, what there is to play, signing in and out.
 import { json, jsonBody, NEXT } from '../http.mjs';
-import {
-  musicAct,
-  musicArt,
-  musicDevices,
-  musicLogout,
-  musicQueue,
-  musicSummary,
-  musicTab,
-  spotifyLogin,
-} from '../music.mjs';
+import { musicAct, musicArt, musicDevices, musicLogout, musicSummary, musicTab, spotifyLogin } from '../music.mjs';
+import { musicCover, musicLibrary, musicOpened, musicQueue, musicSearch } from '../music-library.mjs';
 
 /** A failure as the page reads it: the source's own words and why (`signin`, `premium`, `device`, `rate`…). */
 const refuse = (res, error) => {
@@ -17,12 +9,22 @@ const refuse = (res, error) => {
   return json(res, error.status || 502, { error: error.message, why: error.why });
 };
 
+// what there is to play (server/music-library.mjs), each a GET: {queue, from}; a search's {songs, artists, albums,
+// playlists} (?q=); your library's {liked, albums, playlists}; one opened (?what=, ?from= a later page)
+const READS = {
+  '/api/music/queue': () => musicQueue(),
+  '/api/music/search': url => musicSearch(url.searchParams.get('q')),
+  '/api/music/library': () => musicLibrary(),
+  '/api/music/open': url => musicOpened(url.searchParams.get('what') || '', Number(url.searchParams.get('from')) || 0),
+};
+
 /** Music: the source the setup names, as a remote. */
 export async function musicRoutes(req, res, url, path) {
   if (!path.startsWith('/api/music')) return NEXT;
   if (req.method === 'GET' && path === '/api/music') return json(res, 200, musicSummary());
 
-  // {do: play | pause | toggle | next | prev | seek {ms} | volume {pct} | device {id}} → the summary as expected after it
+  // {do: play | pause | toggle | next | prev | seek {ms} | volume {pct} | device {id} | start {set, uri?} or {uris, name?} |
+  // queue {uri} | skip {uri, nth} | like {uri, on}} → the summary as expected after it
   if (req.method === 'POST' && path === '/api/music') {
     const body = await jsonBody(req);
 
@@ -41,13 +43,21 @@ export async function musicRoutes(req, res, url, path) {
     }
   }
 
-  // what plays next: {queue: [track…]}
-  if (req.method === 'GET' && path === '/api/music/queue') {
+  if (req.method === 'GET' && Object.hasOwn(READS, path)) {
     try {
-      return json(res, 200, { queue: await musicQueue() });
+      return json(res, 200, await READS[path](url));
     } catch (error) {
       return refuse(res, error);
     }
+  }
+
+  // a row's cover, by the key its row carries
+  if (req.method === 'GET' && path === '/api/music/cover') {
+    const art = await musicCover(url.searchParams.get('k')).catch(() => null);
+
+    if (!art) return json(res, 404, { error: 'no cover' });
+    res.writeHead(200, { 'content-type': art.type, 'cache-control': 'no-store', 'content-length': art.bytes.length });
+    return res.end(art.bytes);
   }
 
   // the cover of what plays now, its bytes (the page makes a blob: of them — no new host in its CSP); ?id= the track the

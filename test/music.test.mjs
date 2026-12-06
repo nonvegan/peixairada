@@ -287,8 +287,8 @@ test(
       // what plays next: the first few of Spotify's queue, no cover's address
       const { queue } = (await srv.api('api/music/queue')).body;
 
-      assert.equal(queue.length, 5);
-      assert.equal(queue[0].title, spotify.tracks[(spotify.index + 1) % 3].name);
+      assert.equal(queue.length, 12);
+      assert.equal(queue[0].title, spotify.tracks[spotify.index + 1].name);
       assert.equal('artUrl' in queue[0], false);
 
       // signed out: the token goes
@@ -654,7 +654,17 @@ test(
       assert.equal(none.needs, null, 'nothing to sign in to');
       assert.equal(none.track, null, 'a film in VLC is none of it');
       assert.match(none.hint, /Play YouTube Music in a browser or its app on this computer/);
-      assert.deepEqual(none.caps, { queue: false, devices: false, seek: false, volume: false, signin: false });
+
+      assert.deepEqual(none.caps, {
+        queue: false,
+        devices: false,
+        seek: false,
+        volume: false,
+        signin: false,
+        browse: false,
+        library: false,
+      });
+
       const play = await srv.post('api/music', { do: 'play' });
 
       assert.equal(play.status, 409);
@@ -672,7 +682,17 @@ test(
       assert.ok(on.progressMs >= 60_000 && on.progressMs < 90_000, `at its place: ${on.progressMs}`);
       assert.equal(on.device.name, 'Chromium');
       assert.equal(on.hint, null);
-      assert.deepEqual(on.caps, { queue: false, devices: false, seek: true, volume: false, signin: false });
+
+      assert.deepEqual(on.caps, {
+        queue: false,
+        devices: false,
+        seek: true,
+        volume: false,
+        signin: false,
+        browse: false,
+        library: false,
+      });
+
       assert.ok(!JSON.stringify(on).includes('/org/fake/'), 'nothing of the bus said to the page');
       await waitFor(() => events.all.some(one => one.track?.title === 'Low Tide'), { what: 'its event' });
 
@@ -892,7 +912,16 @@ test('YouTube Music’s tab in the Mac app: heard through the app’s page, told
     assert.equal(on.track.art, true);
     assert.equal(on.state, 'playing');
     assert.equal(on.device.volume, 70);
-    assert.deepEqual(on.caps, { queue: false, devices: false, seek: true, volume: true, signin: false });
+
+    assert.deepEqual(on.caps, {
+      queue: false,
+      devices: false,
+      seek: true,
+      volume: true,
+      signin: false,
+      browse: false,
+      library: false,
+    });
 
     // commands go to the app's page alone, not onto the bus
     assert.equal((await srv.post('api/music', { do: 'toggle' })).body.state, 'paused');
