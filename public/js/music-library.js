@@ -207,9 +207,12 @@ function nextHtml() {
     ? `<p class="mfrom">from ${from.uri ? `<button type="button" class="mlk" data-m="go" data-id="${esc(from.uri)}" data-name="${esc(from.name)}">${esc(from.name)}</button>` : `<b>${esc(from.name)}</b>`}</p>`
     : '';
 
+  const again = state.music.repeat === 'track';
+  const said = again ? msay('This song is on repeat: it plays again till you turn that off.') : '';
+
   return mplay.queue.length
-    ? `${name}${mlist(mplay.queue.map(song => mlibSong(song, { nth: song.nth })))}`
-    : `${name}${msay('Nothing queued')}`;
+    ? `${name}${said}${mlist(mplay.queue.map(song => mlibSong(song, { nth: song.nth })))}`
+    : `${name}${said || msay('Nothing queued')}`;
 }
 
 function searchHtml() {
