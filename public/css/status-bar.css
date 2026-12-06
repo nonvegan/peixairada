@@ -454,6 +454,142 @@
   color: var(--ink);
   font-weight: 600;
 }
+/* ---- the free limit reset (2026-12-05): the accent, a colour of no limit's — spend is orange, past 90 % the ink, red
+     is asking. At the foot a line as the credits' (.urz); loud, the verdict's callout (.urzb); pressed, its confirm in
+     place (.urzf); the bar's mark (.urzm) ---- */
+#sbar .rzi {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  color: var(--accent);
+}
+#sbar .ubtn {
+  font: inherit;
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  white-space: nowrap;
+  color: var(--ink);
+  background: var(--ctl);
+  border: 1px solid transparent;
+  border-radius: var(--r-3);
+  padding: 2px 10px;
+  cursor: pointer;
+}
+#sbar .ubtn:hover:not(:disabled) {
+  background: var(--ctl-hi);
+}
+#sbar .ubtn.go {
+  font-weight: 600;
+  color: var(--panel);
+  background: var(--accent);
+}
+#sbar .ubtn.go:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent) 86%, var(--ink));
+}
+#sbar .ubtn.ln {
+  color: var(--accent);
+  background: none;
+  padding: 2px 4px;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+#sbar .ubtn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+#sbar .urz {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  font-size: var(--fs-xs);
+}
+#sbar .urz > span {
+  flex: 1;
+}
+#sbar .urz b {
+  color: var(--ink);
+  font-weight: 600;
+}
+#sbar .uverd .urz {
+  margin-top: 8px;
+  padding-top: 8px;
+}
+#sbar .urz.said.ok > span {
+  color: var(--ink);
+}
+#sbar .urzb {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-radius: var(--r-3);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  color: var(--ink);
+  font-size: var(--fs-xs);
+}
+#sbar .urzb .rzi {
+  width: 14px;
+  height: 14px;
+}
+#sbar .urzb small {
+  display: block;
+  margin-top: 1px;
+  font-size: var(--fs-2xs);
+  color: var(--muted);
+}
+#sbar .urzf {
+  display: grid;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--accent);
+  border-radius: var(--r-4);
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+  color: var(--ink);
+  font-size: var(--fs-xs);
+}
+#sbar .upan > .urzf {
+  margin-top: 0;
+}
+#sbar .urzf .gv {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 2px 10px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+#sbar .urzf .gv em {
+  font-style: normal;
+  font-weight: 700;
+  color: var(--accent);
+}
+#sbar .urzf .acts {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 6px;
+}
+#sbar .urzf .acts .ln {
+  margin-right: auto;
+}
+#sbar .us .urzm {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 16px;
+  margin-left: 6px;
+  padding: 0 5px;
+  border-radius: 99px;
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  font-size: var(--fs-2xs);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
 /* ---- the status bar (2026-10-09, the studies' F — Orca's; always there since 2026-10-14): the machine at the
      window's foot, segments parted by hairlines; its meters a word, a 40 px bar and the figure; the plan usage a button
      whose panel of rows rises over the board ---- */

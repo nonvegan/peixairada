@@ -29,6 +29,7 @@ import {
 } from '../update.mjs';
 import { forgetTokens, tokensByDay, tokensKept, tokensSince, trackingChanged } from '../tokens.mjs';
 import {
+  claimReset,
   forgetUsage,
   holdGap,
   planUsage,
@@ -178,6 +179,15 @@ export async function usageRoute(req, res, url, path) {
     scrubDb({ vacuum: true }); // the file rebuilt: nothing of it left in a free page (2026-12-03)
     broadcast('tracking', { tracking, poll: usagePollMin, forgot: true }); // every page drops its copies (2026-12-02)
     return json(res, 200, trackingState());
+  }
+
+  // the plan's free limit reset, used (2026-12-05): {grant}, the id the usage answer's `resets` lists — what Anthropic
+  // said, or why nothing was sent
+  if (req.method === 'POST' && path === '/api/usage/reset') {
+    const { grant } = await jsonBody(req);
+    const { code, body } = await claimReset(grant);
+
+    return json(res, code, body);
   }
 
   if (req.method === 'GET' && path === '/api/usage/history') {

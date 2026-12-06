@@ -19,6 +19,7 @@ if (process.env.PEIX_TEST_PID !== String(process.pid)) {
     CONFIG_FILE: join(dir, 'config.json'),
     TERMS_DIR: join(dir, 'terms'),
     USAGE: 'off',
+    USAGE_RESETS: 'off',
     NOTIFY: 'off',
   });
 }

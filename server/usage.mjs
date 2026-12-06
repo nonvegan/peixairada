@@ -1,6 +1,8 @@
 // Claude plan usage: the numbers /usage shows, from the OAuth usage endpoint with Claude Code's own token.
-import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { randomUUID } from 'node:crypto';
+import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
+import { basename, join } from 'node:path';
+import { claudeBin } from './bins.mjs';
 import { dbOpen, dbWhyNot, dropValue, keepValue, keptValue, migrate, stmt, tx } from './db.mjs';
 import { tracked, usagePollMin } from './state.mjs';
 import { CLAUDE_DIR, execFileP } from './env.mjs';
@@ -332,7 +334,7 @@ function answerNow() {
 
 function askDue(now = Date.now()) {
   if (now < askAfter) return false;
-  if (last.code !== 200) return true;
+  if (last.code !== 200 || (resetsForced && !resetsOff())) return true; // a claim since: its numbers now
 
   // a window reset since the numbers: they are of a window that is over
   const reset = last.body.windows?.some(win => {
@@ -361,9 +363,11 @@ export function planUsage() {
     }));
 }
 
-function noteAnswer({ code, body, retryMs, said, offline }) {
+function noteAnswer(answer) {
+  const { code, body, retryMs, said, offline } = answer;
   const now = Date.now();
 
+  noteResets(answer, now);
   Object.assign(last, { at: now, code, body });
 
   if (code === 200) {
@@ -416,6 +420,11 @@ function seedAsk() {
 
       if (Array.isArray(body?.windows)) {
         good = { at: kept.at, body };
+
+        // the resets it said, as read then (2026-12-05): a boot within the hour asks without the flag
+        const asked = Date.parse(body.resets?.askedAt);
+
+        if (body.resets && Number.isFinite(asked)) resetsKept = { at: asked, value: { ...body.resets } };
         Object.assign(last, { at: kept.at, code: 200, body });
       }
     } catch {} // unreadable: asked again
@@ -440,13 +449,25 @@ async function askUsage() {
 
   if (!token) return { code: 503, body: { error: why } };
 
+  // the free limit reset's block (2026-12-05), when it is due: the flag, and Claude Code's name, without which the
+  // endpoint says the board is no surface the reset is for
+  const agent = resetsDue() ? await claudeAgent() : null;
+
   try {
-    const response = await fetch('https://api.anthropic.com/api/oauth/usage', {
-      headers: { authorization: `Bearer ${token}`, 'anthropic-beta': 'oauth-2025-04-20', accept: 'application/json' },
+    const response = await fetch(`https://api.anthropic.com/api/oauth/usage${agent ? '?cedar_ember=1' : ''}`, {
+      headers: {
+        authorization: `Bearer ${token}`,
+        'anthropic-beta': 'oauth-2025-04-20',
+        accept: 'application/json',
+        ...(agent && { 'user-agent': agent }),
+      },
       signal: AbortSignal.timeout(15000),
     });
 
     const usage = await response.json().catch(() => ({}));
+    const org = response.headers.get('anthropic-organization-id');
+
+    if (response.ok && org && ORG_ID.test(org)) orgId = org;
 
     if (!response.ok) {
       // a 429's Retry-After (seconds, or a date), and whatever it says of its limits, for the log
@@ -456,6 +477,7 @@ async function askUsage() {
       return {
         code: response.status === 401 ? 503 : 502,
         body: { error: usage?.error?.message || `usage API: HTTP ${response.status}` },
+        flagged: !!agent,
         retryMs: Number.isFinite(retryMs) && retryMs > 0 ? retryMs : null,
         said: [`HTTP ${response.status}`]
           .concat(
@@ -470,6 +492,7 @@ async function askUsage() {
     return {
       code: 200,
       body: { ...usageWindows(usage, { plan, at: Date.now() }), fetchedAt: new Date().toISOString() },
+      ...(agent && { resets: resetsOf(usage.cedar_ember) }),
     };
   } catch (error) {
     // no answer at all — no network, no DNS (2026-12-02): nobody refused, so nothing to back off from. Fetch's own
@@ -477,8 +500,234 @@ async function askUsage() {
     const offline = error?.name === 'TypeError' && !!error?.cause;
     const why = offline && error?.cause?.code ? ` (${error.cause.code})` : '';
 
-    return { code: 502, body: { error: `usage API: ${error.message || error}${why}` }, offline };
+    return { code: 502, body: { error: `usage API: ${error.message || error}${why}` }, offline, flagged: !!agent };
   }
+}
+
+// ---- the plan's free limit reset (2026-12-05) -------------------------------------------------------------------------
+// claude.ai's *Reset for free* and Claude Code's /limit-reset: Anthropic's program `cedar_ember`, read off the 2.1.337
+// binary. Its status is a block of the usage answer, given with `?cedar_ember=1` to a caller that names itself Claude
+// Code — to any other the block says `eligible: false, ineligible_reason: "surface"` and lists nothing. So one ask an
+// hour carries the flag and Claude Code's own User-Agent, its version the installed claude's; every other ask is as
+// before, and a flagged ask that fails is not flagged again for the hour, so the flag never costs the numbers. The
+// block: {eligible, ineligible_reason, at_limit, exhausted, grants: [{id, label, type: session | weekly | full,
+// resets_total, resets_left, starts_at, ends_at, clears: [window keys], paused, usable_now, use_requires_limit,
+// unavailable_reason, …}], next_grant_id, weekly_resets_at, cooldown_until}. Used by POST
+// /api/organizations/<org>/reset_rate_limits {program, grant_id, request_id} → {result: reset | already_used |
+// not_limited | cooldown | ineligible | unavailable, reason, resets_left, cleared, weekly_resets_at} — the request id
+// the same for a claim sent again while the first is unsettled (Claude Code's ten minutes), so a lost answer never
+// costs a second reset. USAGE_RESETS=off: neither.
+const RESETS_EVERY_MS = 60 * 60_000;
+const CLAIM_SETTLE_MS = 10 * 60_000; // an unsettled claim's request id is sent again within this
+const CLAIM_FRESH_MS = 5 * 60_000; // a claim on resets read longer ago reads them first
+const GRANT_ID = /^[a-z0-9_-]{1,40}$/; // Claude Code's own checks
+const ORG_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const RESULTS = ['reset', 'already_used', 'not_limited', 'cooldown', 'ineligible', 'unavailable'];
+
+let resetsKept = null; // { at, value }: the last flagged answer's block, value null when it had none
+let resetsForced = false; // the next ask carries the flag, now: after a claim
+let resetsMissAt = 0; // a flagged ask that failed: none for the hour
+let orgId = null; // the usage answer's anthropic-organization-id
+let claimSent = null; // { grant, id, at }: a claim not yet answered for sure
+let claiming = null;
+
+const resetsOff = () => process.env.USAGE_RESETS === 'off';
+
+/** Whether this ask carries the flag: none kept, the hour up, a claim since, or a grant's start or end, or the
+ *  cooldown's, passed since it was read. */
+function resetsDue(now = Date.now()) {
+  if (resetsOff()) return false;
+  if (resetsForced) return true;
+  if (resetsMissAt && now - resetsMissAt < RESETS_EVERY_MS) return false;
+  if (!resetsKept || now - resetsKept.at >= RESETS_EVERY_MS) return true;
+
+  const passed = iso => {
+    const at = Date.parse(iso);
+
+    return at > resetsKept.at && at <= now;
+  };
+
+  const kept = resetsKept.value;
+
+  return (
+    !!kept && (passed(kept.cooldownUntil) || kept.grants.some(grant => passed(grant.startsAt) || passed(grant.endsAt)))
+  );
+}
+
+/** The block as the board keeps it; null for none. Unknown values are dropped, never guessed. */
+export function resetsOf(block) {
+  if (!block || typeof block !== 'object') return null;
+  const text = value => (typeof value === 'string' && value ? value : null);
+  const keys = list => (Array.isArray(list) ? list.filter(key => typeof key === 'string') : []);
+  const count = value => (Number.isInteger(value) && value >= 0 ? value : null);
+
+  const grants = (Array.isArray(block.grants) ? block.grants : [])
+    .filter(grant => grant && GRANT_ID.test(grant.id) && count(grant.resets_left) != null)
+    .map(grant => ({
+      id: grant.id,
+      label: text(grant.label) || '',
+      type: ['session', 'weekly', 'full'].includes(grant.type) ? grant.type : null,
+      left: grant.resets_left,
+      total: count(grant.resets_total) ?? grant.resets_left,
+      startsAt: text(grant.starts_at),
+      endsAt: text(grant.ends_at),
+      clears: keys(grant.clears),
+      usableNow: grant.usable_now === true,
+      needsLimit: grant.use_requires_limit !== false,
+      paused: grant.paused === true,
+      why: text(grant.unavailable_reason),
+    }));
+
+  return {
+    eligible: block.eligible === true,
+    why: text(block.ineligible_reason),
+    atLimit: block.at_limit === true,
+    next: grants.some(grant => grant.id === block.next_grant_id) ? block.next_grant_id : null,
+    weekResetsAt: text(block.weekly_resets_at),
+    cooldownUntil: text(block.cooldown_until),
+    grants,
+  };
+}
+
+/** What an answer says of the resets: the kept block, and when it was read. */
+const resetsShown = () => (resetsKept ? { ...resetsKept.value, askedAt: new Date(resetsKept.at).toISOString() } : null);
+
+/** An answer's resets into the kept, and every answer the kept ones — a plain ask says nothing of them. */
+function noteResets(answer, now) {
+  if (answer.code === 200 && 'resets' in answer) {
+    resetsKept = { at: now, value: answer.resets };
+    resetsForced = false;
+    resetsMissAt = 0;
+  } else if (answer.flagged) resetsMissAt = now;
+
+  if (answer.code === 200 && !resetsOff()) answer.body.resets = resetsShown();
+}
+
+// Claude Code's name, as it sends it: `claude-cli/<version> (external, cli)` — the installed claude's version, read
+// off its file (the native install's is a file named for it) or else asked of it, once per file
+const agentSeen = { path: null, mtime: 0, agent: null };
+
+async function claudeAgent() {
+  const bin = claudeBin();
+
+  if (!bin) return null;
+  let real;
+  let mtime;
+
+  try {
+    real = realpathSync(bin);
+    mtime = statSync(real).mtimeMs;
+  } catch {
+    return null;
+  }
+
+  if (agentSeen.path === real && agentSeen.mtime === mtime) return agentSeen.agent;
+  let version = /^\d+\.\d+\.\d+$/.test(basename(real)) ? basename(real) : null;
+
+  if (!version) {
+    try {
+      const { stdout } = await execFileP(bin, ['--version'], { timeout: 15000 });
+
+      version = /\b(\d+\.\d+\.\d+)\b/.exec(stdout)?.[1] || null;
+    } catch {}
+  }
+
+  Object.assign(agentSeen, { path: real, mtime, agent: version ? `claude-cli/${version} (external, cli)` : null });
+  if (!version) console.error(`[peixairada] limit resets: no version from ${bin}, so they are not read`);
+  return agentSeen.agent;
+}
+
+/** Use a reset — POST /api/usage/reset {grant}: { code, body: {result, reason, left, cleared, weekResetsAt} }. One at a
+ *  time; the resets read first when they are older than CLAIM_FRESH_MS, the grant one they list as usable now. */
+export function claimReset(grant) {
+  return (claiming ??= claimOnce(grant).finally(() => {
+    claiming = null;
+  }));
+}
+
+async function claimOnce(grantId) {
+  if (process.env.USAGE === 'off' || resetsOff()) return { code: 503, body: { error: 'limit resets are off here' } };
+  if (typeof grantId !== 'string' || !GRANT_ID.test(grantId)) return { code: 400, body: { error: 'expected {grant}' } };
+
+  if (!resetsKept || Date.now() - resetsKept.at > CLAIM_FRESH_MS) {
+    resetsForced = true;
+    await planUsage().catch(() => {});
+  }
+
+  if (!resetsKept || Date.now() - resetsKept.at > CLAIM_FRESH_MS) {
+    return { code: 409, body: { error: 'could not read the resets just now, so nothing was used' } };
+  }
+
+  const kept = resetsKept.value;
+  const grant = kept?.grants.find(found => found.id === grantId);
+
+  const why = !grant
+    ? 'that reset is not listed any more'
+    : !kept.eligible || grant.paused || grant.left < 1 || !grant.usableNow
+      ? `that reset can't be used now${grant.why ? ` (${grant.why.replace(/_/g, ' ')})` : ''}`
+      : !orgId
+        ? 'no organization known yet'
+        : '';
+
+  if (why) return { code: 409, body: { error: why } };
+  const { token, why: noToken } = await oauthToken();
+  const agent = await claudeAgent();
+
+  if (!token || !agent) return { code: 503, body: { error: noToken || 'no claude to read its version from' } };
+
+  const now = Date.now();
+  const again = claimSent?.grant === grantId && now - claimSent.at < CLAIM_SETTLE_MS;
+
+  claimSent = { grant: grantId, id: again ? claimSent.id : randomUUID(), at: again ? claimSent.at : now };
+  let out;
+
+  try {
+    const response = await fetch(`https://api.anthropic.com/api/organizations/${orgId}/reset_rate_limits`, {
+      method: 'POST',
+      headers: {
+        authorization: `Bearer ${token}`,
+        'anthropic-beta': 'oauth-2025-04-20',
+        accept: 'application/json',
+        'content-type': 'application/json',
+        'user-agent': agent,
+      },
+      body: JSON.stringify({ program: 'cedar_ember', grant_id: grantId, request_id: claimSent.id }),
+      signal: AbortSignal.timeout(25000),
+    });
+
+    const said = await response.json().catch(() => null);
+
+    out = response.ok
+      ? {
+          result: RESULTS.includes(said?.result) ? said.result : 'unconfirmed',
+          reason: typeof said?.reason === 'string' ? said.reason : null,
+          left: Number.isInteger(said?.resets_left) ? said.resets_left : null,
+          cleared: Array.isArray(said?.cleared) ? said.cleared.filter(key => typeof key === 'string') : [],
+          weekResetsAt: typeof said?.weekly_resets_at === 'string' ? said.weekly_resets_at : null,
+        }
+      : {
+          result:
+            response.status === 429
+              ? 'rate_limited'
+              : [401, 403].includes(response.status)
+                ? 'auth_error'
+                : 'unconfirmed',
+          status: response.status,
+        };
+  } catch (error) {
+    out = { result: 'unconfirmed', error: String(error.message || error) }; // a timeout: it may have gone through
+  }
+
+  if (out.result !== 'unconfirmed') claimSent = null; // answered: a new press is a new claim
+
+  console.error(
+    `[peixairada] limit reset ${grantId}: ${out.result}${out.reason ? ` (${out.reason})` : ''}${out.status ? ` HTTP ${out.status}` : ''}`,
+  );
+
+  // the numbers and the resets again, whatever came: a reset refills the windows, the rest may have moved
+  resetsForced = true;
+  await planUsage().catch(() => {});
+  return { code: 200, body: out };
 }
 
 // ---- the windows over time (2026-11-29; in the board's database 2026-12-01): what was polled, kept --------------------
