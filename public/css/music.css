@@ -75,6 +75,52 @@
   width: 10px;
   height: 10px;
 }
+/* the parts beyond the look (2026-12-06, evening): where it plays when not here, the time (a slot musicFill writes),
+     back · play · next a segment of their own before it */
+:is(#sbar .seg.mus, #mstrip) .mwhere {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  max-width: 120px;
+  white-space: nowrap;
+}
+:is(#sbar .seg.mus, #mstrip) .mwhere > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+:is(#sbar .seg.mus, #mstrip) .mwhere .ic {
+  width: 12px;
+  height: 12px;
+  flex: none;
+}
+:is(#sbar .seg.mus, #mstrip) .mtm:empty {
+  display: none;
+}
+#sbar .seg.mbtns {
+  gap: 1px;
+  padding: 0 4px;
+}
+#sbar .mbc {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 20px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--r-2);
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+#sbar .mbc:hover {
+  background: var(--ctl);
+}
+#sbar .mbc .ic {
+  width: 11px;
+  height: 11px;
+}
 /* the strip at the list's foot (placed by hand: the list's third row) */
 #mstrip {
   grid-row: 3;
@@ -414,7 +460,67 @@
 #musicp .merr {
   color: var(--needs);
 }
-#musicp .ic.st {
+/* Settings › Music: the callback server's mark (2026-12-06, evening) — a dot, lit while a sign-in waits, its words beside
+     it; amber when its port is taken, never red (red is a question's) */
+#musicListen {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+#musicListen[hidden] {
+  display: none;
+}
+#musicListen i {
+  width: 7px;
+  height: 7px;
+  flex: none;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1.25px var(--muted);
+}
+#musicListen[data-state='on'] i {
+  background: var(--idle);
+  box-shadow: none;
+}
+#musicListen[data-state='taken'] i {
+  background: var(--working-ink);
+  box-shadow: none;
+}
+#musicListen[data-state='taken'] span {
+  color: var(--working-ink);
+}
+/* the segment's parts: seven boxes under the row's words, from its left */
+.pop #musicParts {
+  justify-content: flex-start;
+}
+/* the percent a question lowers it to: a number box and its sign */
+.pop .spct {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--muted);
+}
+.pop .spct input {
+  width: 58px;
+  height: 28px;
+  box-sizing: border-box;
+  padding: 0 6px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-3);
+  background: var(--panel);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--fs-md);
+  text-align: right;
+}
+.pop .spct input:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+.pop .spct input:disabled {
+  opacity: 0.5;
+}
+#musicp .ic.st,
+:is(#sbar .seg.mus, #mstrip) .mwhere .ic.st {
   fill: none;
   stroke: currentColor;
   stroke-width: 1.5;

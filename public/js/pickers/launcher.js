@@ -645,7 +645,7 @@ const KEYS = [
   ['⌥⌘Y', 'Go to', 'PRs: every PR of yours on this Mac, by what it needs', 'in the chat list\'s place, the chat staying open beside it: a lane a step — Reply, Fix, Review, Merge, Waiting, then Drafts and the ones done in the last day, folded · a stack one block, where its lowest layer with work for you sits · a row opens its home chat with the PR on a tab beside it; its chat\'s badge opens the chat alone · again, back to the chats', ['alt:KeyY']],
   ['⌥⌘0', 'Go to', 'home — what wants you, and why', 'no chat open · a row opens its chat', ['alt:Digit0']],
   ['⌥⌘M', 'Go to', 'lunch — today\'s menus, on a chalkboard', 'the places you go, read each morning · Going and In 15 min at lunch time · again closes it · Settings › Lunch sets it up', ['alt:KeyM']],
-  ['⌥⌘Q', 'Go to', 'music — the player: what plays, and its remote', 'pressed again, plays or pauses · not set up yet, Settings › Music · its place and look are the settings\'', ['alt:KeyQ']],
+  ['⌥⌘Q', 'Go to', 'music — the player: what plays, and its remote', 'pressed again, plays or pauses · not set up yet, or off, Settings › Music · its place and parts are the settings\'', ['alt:KeyQ']],
   ['?', 'Go to', 'this list, on a sheet of its own', 'outside a box or a terminal', []],
   ['⌥⌘C', 'This chat', 'its Claude, in its drawer', 'starts it, or takes over one running elsewhere · again from it: its pane fills the column, and back', ['alt:KeyC']],
   ['⌘T', 'This chat', 'a new tab — another shell, or from a web page a blank one', 'from claude\'s drawer, a shell, the transcript or the changes, a shell in its folder · from a GitHub page or VS Code Web, a blank tab with the keys in its address — type one, or words to search · it opens beside the chat', ['cmd:KeyT']],
