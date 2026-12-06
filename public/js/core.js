@@ -180,7 +180,8 @@ const prefs = {
   sounds: false,
   barStats: ['cpu', 'mem'],
   musicPlace: 'right', // where what plays shows (2026-12-06): right · left (the status bar's), list (a strip at its foot), called
-  musicParts: ['bars', 'title', 'artist'], // …and what it shows (2026-12-06, evening): cover bars title artist device time controls
+  musicParts: ['bars', 'title', 'artist', 'progress'], // …and what it shows on the bar (2026-12-06, evening): MUSIC_PARTS
+  musicListParts: 'cover bars title artist album device progress time controls volume next'.split(' '), // …under the list: all of it, it has the room (2026-12-06, night)
   peopleCompact: true,
   changesScope: 'turn',
   editor: 'vscode',
@@ -225,20 +226,23 @@ const prefs = {
 };
 
 try {
-  Object.assign(prefs, JSON.parse(localStorage.getItem('peixairada-prefs') || '{}'));
+  const kept = JSON.parse(localStorage.getItem('peixairada-prefs') || '{}');
+
+  Object.assign(prefs, kept);
+
+  // parts ticked before the track's progress was one of them, and the list's foot had a set of its own (2026-12-06, night)
+  if (Array.isArray(kept.musicParts) && !kept.musicListParts) prefs.musicParts = [...kept.musicParts, 'progress'];
 } catch {
   // none kept, or not JSON, or storage refused: the defaults above
 }
 
 // music's segment in three looks (2026-12-06) became the parts you tick (that evening): the cover look its cover and
-// title, the note alone none, the bars the default
+// title, the note alone none, the bars the default — each over the track's progress line
 if ('musicSeg' in prefs) {
-  if (prefs.musicSeg === 'cover') prefs.musicParts = ['cover', 'title'];
-  else if (prefs.musicSeg === 'note') prefs.musicParts = [];
+  if (prefs.musicSeg === 'cover') prefs.musicParts = ['cover', 'title', 'progress'];
+  else if (prefs.musicSeg === 'note') prefs.musicParts = ['progress'];
   delete prefs.musicSeg;
 }
-
-if (!Array.isArray(prefs.musicParts)) prefs.musicParts = ['bars', 'title', 'artist'];
 
 // Compact is the cards' default (2026-10-12; large before), and a board saved with large — the old default — moves to it
 // once; one that chose medium keeps it.

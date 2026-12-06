@@ -3,8 +3,11 @@
 // there (the browser's hop done by hand, as a browser would), the callback server's mark on while it waits and off
 // after; the segment left of the machine's meters, built from the parts ticked (the album image, the time, back · play
 // · next on the bar, none the note alone); the player's card — what plays, its cover a blob: of the server's bytes, Up
-// next, play · pause from the card and from ⌥⌘Q again, next, the devices —, esc putting it away; its four places (the
-// bar's right and left, a strip under the list, only when called); what a question does, set from the pane — reduce
+// next, play · pause from the card and from ⌥⌘Q again, next, the devices —, esc putting it away; the track's progress, a
+// line along the segment's foot, and *paused* in the artist's place; its four places (the bar's right and left, under the
+// list, only when called) — under the list a small player with parts of its own: the cover, title, artist · album, the
+// buttons, the volume and the seek bar moved from there, what is next, the parts unticked one by one, at the list's
+// narrowest, its default and a wide width —; what a question does, set from the pane — reduce
 // to 40 %; the switch off taking all of it away, ⌥⌘Q then Settings › Music on the switch, and on again bringing it
 // back. The redirect URI the pane says is the server's, port and all.
 import { createServer } from 'node:http';
@@ -103,6 +106,15 @@ export default async function (ctx) {
 
     out.barText = await ctx.evaluate(`${find('#sbMusic')}.textContent`);
 
+    // the track's progress, a line along its foot
+    const lineAt = () => ctx.evaluate(`new DOMMatrix(getComputedStyle(${find('#sbMusic .mln i')}).transform).a`);
+
+    out.line = await lineAt();
+    ctx.assert.ok(out.line > 0 && out.line < 1, "the progress line at the track's place");
+    spotify.player.progress_ms = 120_000; // the fake's track stands where it is put
+    await waitFor(async () => (await lineAt()) > out.line * 2, { what: 'the line follows the track' });
+    spotify.player.progress_ms = 30_000;
+
     // left of the machine's meters, on the bar's right
     out.order = await ctx.evaluate(
       `[...${find('#sbRight')}.children].map(el => el.id || (el.querySelector('.m') ? 'meters' : el.className))`,
@@ -112,6 +124,15 @@ export default async function (ctx) {
       out.order.indexOf('sbMusic') >= 0 && out.order.indexOf('sbMusic') < out.order.indexOf('meters'),
       'what plays, left of the meters',
     );
+
+    // Home says it too, and is a way to the card
+    await ctx.waitFor(`${find('#home [data-go="music"]')}?.textContent === 'Low Tide'`, { what: "Home's line" });
+    await click('#home [data-go="music"]');
+    await ctx.waitFor(`!${find('#musicp')}.hidden`, { what: 'the card from Home' });
+    await ctx.sleep(50);
+    ctx.assert.equal(await ctx.evaluate(`${find('#musicp')}.hidden`), false, 'and it stays');
+    await ctx.evaluate(`document.body.click()`);
+    await ctx.waitFor(`${find('#musicp')}.hidden`, { what: 'put away' });
 
     // the card
     await click('#sbMusic');
@@ -130,6 +151,9 @@ export default async function (ctx) {
     // play · pause from the card, then ⌥⌘Q again from it
     await click('#musicp [data-m="toggle"]');
     await ctx.waitFor(`!!${find('#sbMusic .meq.still')}`, { what: 'paused, the bars still' });
+    out.pausedText = await ctx.evaluate(`${find('#sbMusic')}.textContent`);
+    ctx.assert.match(out.pausedText, /· paused$/, "paused, said in the artist's place");
+    out.shotPaused = await ctx.shot('bar-paused', await barClip(ctx));
     ctx.assert.equal(spotify.player.is_playing, false);
     await ctx.key('KeyQ');
     await ctx.waitFor(`!!${find('#sbMusic .meq:not(.still)')}`, { what: '⌥⌘Q again: playing' });
@@ -161,7 +185,7 @@ export default async function (ctx) {
     await ctx.waitFor(`${find('#musicp')}.hidden`, { what: 'esc closes the card' });
 
     // the parts: the album image added to the default
-    await setParts(ctx, ['cover', 'bars', 'title', 'artist']);
+    await setParts(ctx, ['cover', 'bars', 'title', 'artist', 'progress']);
     await ctx.waitFor(`${find('#sbMusic img.mcov')}?.src.startsWith('blob:')`, { what: 'the album image' });
     out.coverText = await ctx.evaluate(`${find('#sbMusic')}.textContent`);
     out.shotCover = await ctx.shot('bar-cover', await barClip(ctx));
@@ -191,6 +215,23 @@ export default async function (ctx) {
     await setParts(ctx, ['bars', 'title', 'artist']);
     out.shotBars = await ctx.shot('bar-bars', await barClip(ctx));
 
+    // a narrow window: the words go, the bars — with none, the note — stay
+    await ctx.send('Emulation.setDeviceMetricsOverride', {
+      width: 860,
+      height: 900,
+      deviceScaleFactor: 1,
+      mobile: false,
+    });
+
+    const seenIn = sel => ctx.evaluate(`!!${find(sel)}?.getClientRects().length`);
+
+    ctx.assert.deepEqual([await seenIn('#sbMusic .mt'), await seenIn('#sbMusic .meq')], [false, true], 'narrow');
+    await setParts(ctx, ['title']);
+    ctx.assert.deepEqual([await seenIn('#sbMusic .mt'), await seenIn('#sbMusic .mnote')], [false, true], 'the note');
+    await setParts(ctx, ['bars', 'title', 'artist']);
+    out.shotNarrow = await ctx.shot('bar-narrow', await barClip(ctx));
+    await ctx.send('Emulation.clearDeviceMetricsOverride');
+
     // its places: the bar's left, a strip under the list, only when called
     await pickPlace(ctx, 'left');
     await ctx.waitFor(`!!${find('#sbLeft #sbMusic')} && !${find('#sbRight #sbMusic')}`, { what: "the bar's left" });
@@ -202,8 +243,72 @@ export default async function (ctx) {
     );
 
     ctx.assert.ok(out.stripRect.top >= out.stripRect.listBottom - 1, 'under the list, not over it');
+    // all of it there: what the bar has no room for too, the bar's own set left as it was
+    await ctx.waitFor(`${find('#mstrip .mscov img')}?.src.startsWith('blob:')`, { what: 'the cover, under the list' });
+    await ctx.waitFor(`${find('#mstrip .msnext b')}?.textContent === 'Kelp Forest'`, { what: 'what is next' });
+
+    out.strip = await ctx.evaluate(
+      `(() => { const at = sel => document.querySelector('#mstrip ' + sel)?.textContent; return { title: at('.mst b'), by: at('.msby'), pos: at('.mpos'), dur: at('.mdur'), where: at('.mwhere'), volume: document.querySelector('#mstrip [data-m="volume"]').value }; })()`,
+    );
+
+    ctx.assert.equal(out.strip.title, 'Sardine Season');
+    ctx.assert.match(out.strip.by, /·/, 'the artist · the album');
+    ctx.assert.match(out.strip.pos, /^\d+:\d\d$/);
+    ctx.assert.equal(await ctx.evaluate(`document.querySelectorAll('#musicParts input:disabled').length`), 0);
+
+    for (const [name, width] of [
+      ['narrow', 300],
+      ['wide', 620],
+      ['', 380],
+    ]) {
+      await ctx.evaluate(`${find('#sessions')}.style.width = '${width}px'`);
+      await ctx.settle();
+
+      const over = await ctx.evaluate(
+        `(() => { const strip = ${find('#mstrip')}; const box = strip.getBoundingClientRect(); return [...strip.querySelectorAll('*')].filter(el => { const r = el.getBoundingClientRect(); return r.width && (r.right > box.right + 0.5 || r.left < box.left - 0.5); }).map(el => el.className || el.tagName); })()`,
+      );
+
+      ctx.assert.deepEqual(over, [], `nothing past its edges at ${width} px`);
+      out[`shotStrip${name}`] = await ctx.shot(`strip${name && `-${name}`}`, await stripClip(ctx));
+    }
+
+    out.shotStripBoard = await ctx.shot('strip-board');
+    await ctx.evaluate(`document.documentElement.dataset.theme = 'dark'`);
     await ctx.settle();
-    out.shotStrip = await ctx.shot('strip');
+    out.shotStripDark = await ctx.shot('strip-dark', await stripClip(ctx));
+    await ctx.evaluate(`document.documentElement.dataset.theme = 'light'`);
+
+    // the seek bar and the volume, from there
+    await pick('#mstrip [data-m="seek"]', '60000');
+    await waitFor(() => spotify.player.progress_ms >= 60000, { what: 'sought from under the list' });
+    await ctx.waitFor(`/^1:0\\d$/.test(${find('#mstrip .mpos')}.textContent)`, { what: 'and it says so' });
+    await pick('#mstrip [data-m="volume"]', '25');
+
+    await waitFor(() => spotify.devices.find(one => one.is_active).volume_percent === 25, {
+      what: 'the volume from under the list',
+    });
+
+    // its own parts, unticked: the cover gone, then all but the title's fallback
+    await setParts(ctx, ['title', 'artist', 'progress', 'controls']);
+    await ctx.waitFor(`!${find('#mstrip .mscov')} && !${find('#mstrip .msfoot')}`, { what: 'fewer parts' });
+    out.shotStripFew = await ctx.shot('strip-few', await stripClip(ctx));
+    await setParts(ctx, ['cover']);
+
+    await ctx.waitFor(`${find('#mstrip')}.children.length === 1 && !!${find('#mstrip button.mscov')}`, {
+      what: 'the cover alone, the button',
+    });
+
+    await setParts(ctx, []);
+    await ctx.waitFor(`${find('#mstrip .mst b')}?.textContent === 'Sardine Season'`, { what: 'none: the title' });
+    out.shotStripNone = await ctx.shot('strip-none', await stripClip(ctx));
+    await setParts(ctx, 'cover bars title artist album device progress time controls volume next'.split(' '));
+
+    ctx.assert.deepEqual(
+      await ctx.evaluate(`window.peix.prefs().musicParts`),
+      ['bars', 'title', 'artist'],
+      "the bar's set is its own",
+    );
+
     await click('#mstrip [data-m="toggle"]');
 
     await ctx.waitFor(`${find('#mstrip [data-m="toggle"]')}?.getAttribute('aria-label') === 'Play'`, {
@@ -335,6 +440,15 @@ async function rowClip(ctx, sel) {
 
   return ctx.evaluate(
     `(() => { const r = document.querySelector(${JSON.stringify(sel)}).getBoundingClientRect(); return { x: r.left - 8, y: r.top - 8, width: r.width + 16, height: r.height + 16, scale: 2 }; })()`,
+  );
+}
+
+/** The list's foot, for a shot of the player there. */
+async function stripClip(ctx) {
+  await ctx.settle();
+
+  return ctx.evaluate(
+    `(() => { const r = document.querySelector('#mstrip').getBoundingClientRect(); return { x: 0, y: r.top - 60, width: r.right + 12, height: r.height + 92, scale: 2 }; })()`,
   );
 }
 

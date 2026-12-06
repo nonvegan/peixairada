@@ -77,6 +77,8 @@ function drawHome() {
   const go = (key, count, html) =>
     count ? `<button class="hgo" data-go="${key}" title="${HOME_GO[key]}">${html}</button>` : html;
 
+  const playing = !musicIsOff() && !musicUnset() && state.music.track; // a track, playing or paused
+
   const facts = [
     kv(
       'Board',
@@ -114,6 +116,12 @@ function drawHome() {
       'Mac',
       `${bar.stats.cpu != null ? `CPU ${bar.stats.cpu}% ${sep} ` : ''}${bar.stats.mem ? `${(bar.stats.mem.used / 2 ** 30).toFixed(1)} / ${Math.round(bar.stats.mem.total / 2 ** 30)} GB ${sep} ` : ''}${state.awake.awake ? 'kept awake' : 'sleeps as set'}`,
     ),
+    playing
+      ? kv(
+          'Music',
+          `${go('music', 1, esc(playing.title))} ${sep} ${esc(playing.artist)}${state.music.state === 'playing' ? '' : ` ${sep} ${state.music.ducked === 'pause' ? 'held while a chat asks you' : 'paused'}`}`,
+        )
+      : '',
     kv('Theme', esc(skinLabel(wornKey()) + (prefs.skinFollow ? ' · following macOS' : ''))),
   ].filter(Boolean);
 
@@ -186,6 +194,7 @@ const HOME_GO = {
   ask: 'Open the chat asking you',
   ov: 'The overview — every live chat · ⌥⌘A',
   prs: 'The PRs at your move',
+  music: 'The player · ⌥⌘Q',
 };
 
 $('#log').addEventListener('click', event => {
@@ -207,4 +216,5 @@ $('#log').addEventListener('click', event => {
   } else if (go === 'ov') ovOpen();
   else if (go === 'prs') pickOpen('prs');
   else if (go === 'tour') tourStart();
+  else if (go === 'music') setTimeout(musicOpen); // past this click, which would put it away again
 });
