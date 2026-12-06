@@ -288,6 +288,16 @@ export default async function (ctx) {
       what: 'the volume from under the list',
     });
 
+    // where it plays, pressed: the devices; this computer picked, it says so — here and on the bar, never nothing
+    ctx.assert.equal(out.strip.where, 'Kitchen speaker');
+    await click('#mstrip [data-m="where"]');
+    await ctx.waitFor(`document.querySelectorAll('#musicp .mdv').length === 2`, { what: 'the devices, from there' });
+    await click('#musicp .mdv[data-id="dev-here"]');
+    await ctx.waitFor(`${find('#mstrip .mwhere')}?.textContent === 'This computer'`, { what: 'on this computer' });
+    out.shotStripHere = await ctx.shot('strip-here', await stripClip(ctx));
+    await ctx.evaluate(`document.body.click()`);
+    await ctx.waitFor(`${find('#musicp')}.hidden`, { what: 'the card put away' });
+
     // its own parts, unticked: the cover gone, then all but the title's fallback
     await setParts(ctx, ['title', 'artist', 'progress', 'controls']);
     await ctx.waitFor(`!${find('#mstrip .mscov')} && !${find('#mstrip .msfoot')}`, { what: 'fewer parts' });
@@ -406,6 +416,9 @@ export default async function (ctx) {
 
     await waitFor(async () => (await config())?.off === undefined, { what: 'on, saved' });
     await ctx.waitFor(`${find('#sbMusic')}?.textContent.includes('·')`, { what: 'what plays, back on the bar' });
+    await setParts(ctx, ['title', 'device']);
+    await ctx.waitFor(`${find('#sbMusic .mwhere')}?.textContent === 'This computer'`, { what: 'where, on the bar' });
+    out.shotBarHere = await ctx.shot('bar-here', await barClip(ctx));
     out.onConfig = await config();
     return out;
   } finally {

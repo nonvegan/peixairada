@@ -303,9 +303,28 @@
   color: var(--ink);
   font-weight: 500;
 }
-#mstrip .msfoot .mwhere {
+#mstrip .msfoot :is(.mswhere, .mwhere) {
   flex: none;
   max-width: 45%;
+}
+#mstrip .mswhere {
+  display: flex;
+  margin: 0 -6px 0 0;
+  padding: 1px 6px;
+  border: 1px solid transparent;
+  border-radius: var(--r-2);
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+#mstrip .msfoot .mswhere .mwhere {
+  flex: 0 1 auto;
+  max-width: 100%;
+}
+#mstrip .mswhere:hover {
+  background: var(--ctl);
+  color: var(--ink);
 }
 /* a wide list: a bigger cover */
 @container (min-width: 460px) {
