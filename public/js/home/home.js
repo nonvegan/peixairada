@@ -342,6 +342,7 @@ function drawHome() {
   setHtml(el.querySelector('.hlunch'), lunchHomeHtml());
 
   const playing = !musicIsOff() && !musicUnset() && state.music.track;
+
   const song = playing
     ? `<p class="hday"><button class="hgo" data-go="music" title="The player · ⌥⌘Q">${esc(playing.title)}</button> · ${esc(playing.artist)}${state.music.state === 'playing' ? '' : state.music.ducked === 'pause' ? ' · held while a chat asks you' : ' · paused'}${musicEq(state.music)}</p>`
     : '';
@@ -352,6 +353,7 @@ function drawHome() {
     '<div class="hkeys"><kbd>⌥⌘L</kbd> anything <s>·</s> <kbd>⌥⌘K</kbd> find <s>·</s> <kbd>⌥⌘N</kbd> new <s>·</s> <kbd>?</kbd> keys <s>·</s> <button class="hgo" data-go="tour" title="The board’s main parts, one at a time — a couple of minutes">the tour</button></div>',
   ]);
 
+  musicPhase();
   fillAges(el);
 }
 
