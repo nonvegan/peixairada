@@ -97,6 +97,10 @@
     transform: scaleY(1);
   }
 }
+/* …and at the end of Home's Music line (2026-12-06), whatever the bar shows */
+.home .meq {
+  margin-left: 9px;
+}
 /* B: the cover, a small square */
 .mcov {
   width: 16px;
@@ -115,7 +119,11 @@
   height: 10px;
 }
 /* the parts beyond the look (2026-12-06, evening): where it plays when not here, the time (a slot musicFill writes),
-     back · play · next a segment of their own before it */
+     back · play · next a segment of their own after it, no line between */
+#sbar .seg.mus[data-parts~='controls']:not(.quiet) {
+  padding-right: 4px;
+  border-right: 0;
+}
 :is(#sbar .seg.mus, #mstrip) .mwhere {
   display: inline-flex;
   align-items: center;
@@ -139,6 +147,7 @@
 #sbar .seg.mbtns {
   gap: 1px;
   padding: 0 4px;
+  border-left: 0;
 }
 #sbar .mbc {
   display: grid;
