@@ -10,7 +10,8 @@
 // the address the summary says (`redirect`); SPOTIFY_REDIRECT_PORT moves it (0, the tests': any free port). The refresh
 // token is kept in the state folder, 0600, as the board's key is (`spotify-token`, with the client ID it is for); never
 // in the setup file. Looked at only while a page listens (`musicTick`), slower when nothing plays; a change is a `music`
-// event. Nothing is asked of Spotify until the setup names it and a sign-in is kept.
+// event. Nothing is asked of Spotify until the setup names it and a sign-in is kept, nor while Settings › Music's
+// switch has it off (setup.music.off, 2026-12-06): the source, the app and the sign-in kept for when it is on again.
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -37,17 +38,24 @@ const ART_MAX = 2 * 1024 * 1024;
 const ARTS_KEPT = 8;
 const QUEUE_SHOWN = 5; // the player's Up next
 
-// A chat asking you (2026-12-06, Settings › Music): keep playing (the default), pause and play again once no chat asks,
-// lower the volume to a third and back, or pause and leave it paused
-export const ON_ASK = ['keep', 'resume', 'lower', 'stay'];
+// A chat asking you (2026-12-06, Settings › Music; three ways that evening): do nothing (the default), lower the volume
+// to `lowerTo` % of what it was (33 unless set) and back, or pause — and play again once no chat asks, unless `resume`
+// is off. The morning's four are read as these (`resume` a pause, `stay` a pause that stays).
+export const ON_ASK = ['keep', 'lower', 'pause'];
+const ON_ASK_WAS = { resume: 'pause', stay: 'pause' };
 
-/** The setup's `music`: `{source, clientId?}` — a source built, and for Spotify your app's client ID (it may come
- *  after the source: the board then asks for it). `{error}` for what is neither. */
-export function cleanMusic(input) {
+export const LOWER_TO = 33; // % of the volume it was at
+const OFF_WORDS = 'music is off on the board — Settings › Music turns it on';
+
+/** The setup's `music`: `{source, clientId?, off?, onAsk?, lowerTo?, resume?}` — a source built (none only while off),
+ *  and for Spotify your app's client ID (it may come after the source: the board then asks for it); each default left
+ *  unwritten. `{error}` for what is neither; not `strict` (a file read), what a question does falls back to its default. */
+export function cleanMusic(input, strict = true) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) return { error: 'expected {source, clientId?}' };
   const source = typeof input.source === 'string' ? input.source.trim() : '';
+  const off = input.off === true;
 
-  if (!MUSIC_SOURCES.includes(source)) {
+  if (!MUSIC_SOURCES.includes(source) && !(off && !source)) {
     return { error: `"${input.source ?? ''}" is not a source — ${MUSIC_SOURCES.join(', ')}` };
   }
 
@@ -57,11 +65,38 @@ export function cleanMusic(input) {
     return { error: `"${clientId}" is not a Spotify client ID — 32 letters and digits, from developer.spotify.com` };
   }
 
-  const onAsk = input.onAsk ?? 'keep';
+  let onAsk = ON_ASK_WAS[input.onAsk] || input.onAsk || 'keep';
 
-  if (!ON_ASK.includes(onAsk)) return { error: `"${onAsk}" is not what a question does — ${ON_ASK.join(', ')}` };
-  return { music: { source, ...(clientId && { clientId }), ...(onAsk !== 'keep' && { onAsk }) } };
+  if (!ON_ASK.includes(onAsk)) {
+    if (strict) return { error: `"${input.onAsk}" is not what a question does — ${ON_ASK.join(', ')}` };
+    onAsk = 'keep';
+  }
+
+  let lowerTo = LOWER_TO;
+
+  if (input.lowerTo != null) {
+    const number = Number(input.lowerTo);
+
+    if (Number.isFinite(number)) lowerTo = Math.min(95, Math.max(5, Math.round(number)));
+    else if (strict) return { error: `"${input.lowerTo}" is not a percent — 5 to 95` };
+  }
+
+  const resume = input.resume !== false && input.onAsk !== 'stay';
+
+  return {
+    music: {
+      ...(source && { source }),
+      ...(clientId && { clientId }),
+      ...(off && { off: true }),
+      ...(onAsk !== 'keep' && { onAsk }),
+      ...(lowerTo !== LOWER_TO && { lowerTo }),
+      ...(!resume && { resume: false }),
+    },
+  };
 }
+
+/** Music is on: a source named, and Settings › Music's switch not off. */
+const musicOn = () => !!setup.music?.source && !setup.music.off;
 
 const music = {
   now: null, // the last look: {state: playing | paused | idle, track, device, shuffle, repeat, progressMs, at}
@@ -78,6 +113,7 @@ const music = {
   asked: false, // a chat asked you at the last look (musicHeard)
   ducked: null, // what a question did, to undo once none asks: {how: pause | lower, back, volume, low}
   ducking: null, // the one doing or undoing in flight
+  portTaken: false, // a sign-in found its port taken; till one starts there
 };
 
 // ---- the sign-in kept ------------------------------------------------------------------------------------------------
@@ -129,6 +165,7 @@ async function tokenCall(form) {
 /** An access token, refreshed when it is within a minute of its end — one refresh at a time. A refresh token Spotify
  *  no longer takes (revoked, or the app's users changed) is forgotten: the board asks for a sign-in again. */
 async function spotifyToken() {
+  if (setup.music?.off) throw failure(409, 'off', OFF_WORDS); // nothing asked of Spotify while music is off
   const kept = spotifyKept();
 
   if (!kept) throw failure(409, 'signin', 'not signed in to Spotify');
@@ -253,8 +290,11 @@ function trackOf(item) {
  *  unknown (not looked at yet). */
 export function musicSummary() {
   const cfg = setup.music;
+  // the sign-in's callback server, for Settings › Music's mark: on while a sign-in waits, `taken` once its port was
+  const listener = music.login ? 'on' : music.portTaken ? 'taken' : 'off';
 
-  if (!cfg) return { source: null, state: 'off', redirect: REDIRECT };
+  if (cfg?.off) return { source: cfg.source || null, state: 'off', off: true, redirect: REDIRECT, listener };
+  if (!cfg?.source) return { source: null, state: 'off', redirect: REDIRECT, listener };
   const signedIn = !!spotifyKept();
   const now = signedIn ? music.now : null;
   const { artUrl, ...track } = now?.track || {};
@@ -264,6 +304,7 @@ export function musicSummary() {
     needs: !cfg.clientId ? 'clientId' : signedIn ? null : 'signin',
     signingIn: !!music.login,
     redirect: REDIRECT, // the redirect URI to register: Settings › Music says it
+    listener,
     state: !signedIn ? 'signin' : now?.state || 'unknown',
     track: now?.track ? { ...track, art: !!artUrl } : null,
     device: now?.device || null,
@@ -305,7 +346,7 @@ function failed(error) {
 
 /** Look at what plays now. A failure keeps the last look (said stale by its `error`). */
 export async function musicLook() {
-  if (music.looking || !spotifyKept() || Date.now() < music.pauseUntil) return;
+  if (music.looking || !musicOn() || !spotifyKept() || Date.now() < music.pauseUntil) return;
   music.looking = true;
 
   try {
@@ -337,7 +378,7 @@ export async function musicLook() {
 /** The poll: only while a page listens and a sign-in is kept — every MUSIC_POLL_MS while it plays and when a track
  *  should have ended, four times slower when nothing plays. */
 export function musicTick() {
-  if (!sseClients.size || !setup.music || music.looking) return;
+  if (!sseClients.size || !musicOn() || music.looking) return;
   const now = Date.now();
   const playing = music.now?.state === 'playing';
   const every = playing ? MUSIC_POLL_MS : MUSIC_POLL_MS * 4;
@@ -366,7 +407,8 @@ export const MUSIC_ACTS = [...Object.keys(ACTS), 'toggle'];
 /** `{do, ms?, pct?, id?}`: one command to the source; the summary after it, as it is expected to be (a look follows). A
  *  play with no device active wakes one — this computer's app, else the first Spotify lists. */
 export async function musicAct(body) {
-  if (!setup.music) throw failure(409, 'off', 'no music source in the setup');
+  if (setup.music?.off) throw failure(409, 'off', OFF_WORDS);
+  if (!setup.music?.source) throw failure(409, 'off', 'no music source in the setup');
   let what = body.do;
 
   if (what === 'toggle') what = music.now?.state === 'playing' ? 'pause' : 'play';
@@ -556,6 +598,7 @@ async function callback(req, res) {
 export async function spotifyLogin() {
   const cfg = setup.music;
 
+  if (cfg?.off) throw failure(409, 'off', OFF_WORDS);
   if (cfg?.source !== 'spotify') throw failure(409, 'off', 'Spotify is not the source in the setup');
   if (!cfg.clientId) throw failure(409, 'clientId', 'paste your Spotify app’s client ID first');
   endLogin();
@@ -573,6 +616,8 @@ export async function spotifyLogin() {
     server.listen(REDIRECT_PORT, '127.0.0.1', resolve);
   }).catch(error => {
     if (error.code !== 'EADDRINUSE') throw error;
+    music.portTaken = true;
+    say();
 
     throw failure(
       409,
@@ -582,6 +627,7 @@ export async function spotifyLogin() {
   });
 
   server.on('error', error => console.error('[peixairada] the Spotify sign-in listener:', error.message));
+  music.portTaken = false;
   const redirect = `http://127.0.0.1:${server.address().port}/callback`;
 
   music.login = {
@@ -590,7 +636,10 @@ export async function spotifyLogin() {
     redirect,
     clientId: cfg.clientId,
     server,
-    timer: setTimeout(endLogin, LOGIN_MS).unref(),
+    timer: setTimeout(() => {
+      endLogin();
+      say(); // the callback server's mark goes off
+    }, LOGIN_MS).unref(),
   };
 
   say();
@@ -619,12 +668,13 @@ export function musicLogout() {
 
 // ---- a chat asking you -------------------------------------------------------------------------------------------------
 /** Each tick, whether any chat asks you (`anyAsking()`, a muted one not): on the first that asks, what Settings › Music
- *  says — keep playing, pause, lower to a third —; once none does, undone, but only what is still as it was left (a
- *  track you played again, a volume you moved, are yours). Asked only when the setting does something, or is undoing. */
+ *  says — nothing, lower to its percent, pause —; once none does, undone, but only what is still as it was left (a
+ *  track you played again, a volume you moved, are yours) and a pause only if it is to play again. Asked only when the
+ *  setting does something, or is undoing; never while music is off. */
 export function musicHeard(anyAsking) {
   const how = setup.music?.onAsk || 'keep';
 
-  if (music.ducking || !setup.music || (how === 'keep' && !music.ducked && !music.asked)) return;
+  if (music.ducking || !musicOn() || (how === 'keep' && !music.ducked && !music.asked)) return;
   const asking = !!anyAsking();
 
   if (asking === music.asked) return;
@@ -650,7 +700,7 @@ async function duck(how) {
 
   if (how === 'lower') {
     if (!now.device?.canVolume || now.device.volume == null) return;
-    const low = Math.round(now.device.volume / 3);
+    const low = Math.round((now.device.volume * (setup.music?.lowerTo ?? LOWER_TO)) / 100);
 
     await ACTS.volume({ pct: low });
     music.ducked = { how: 'lower', volume: now.device.volume, low };
@@ -659,7 +709,7 @@ async function duck(how) {
   }
 
   await ACTS.pause();
-  music.ducked = { how: 'pause', back: how === 'resume' };
+  music.ducked = { how: 'pause', back: setup.music?.resume !== false };
   music.now = { ...now, state: 'paused', progressMs: now.progressMs + Date.now() - now.at, at: Date.now() };
 }
 
@@ -684,7 +734,8 @@ async function unduck() {
 }
 
 /** The setup's music changed (`was` its JSON before): a source or an app of another, and what was looked at was the old
- *  one's; only what a question does, and only the summary says it. */
+ *  one's; turned off or on, what was looked at is stale and a question's doing is let go (nothing is undone: off asks
+ *  Spotify nothing); only what a question does, and only the summary says it. */
 export function musicSetupChanged(was = 'null') {
   let before = null;
 
@@ -692,9 +743,13 @@ export function musicSetupChanged(was = 'null') {
     before = JSON.parse(was);
   } catch {}
 
-  if (before && before.source === setup.music?.source && before.clientId === setup.music?.clientId) return say();
+  const now = setup.music;
+  const sameApp = !!before && before.source === now?.source && before.clientId === now?.clientId;
+
+  if (sameApp && !!before.off === !!now?.off) return say();
   endLogin();
-  Object.assign(music, { token: null, now: null, error: null, pauseUntil: 0, fails: 0, ducked: null });
+  Object.assign(music, { now: null, error: null, pauseUntil: 0, fails: 0, ducked: null, asked: false });
+  if (!sameApp) music.token = null;
   say();
   musicLook();
 }
