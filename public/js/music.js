@@ -65,6 +65,9 @@ const MI = {
     '<svg class="ic st" viewBox="0 0 16 16" aria-hidden="true"><rect x="4" y="1.75" width="8" height="12.5" rx="1.75"/><circle cx="8" cy="9.75" r="2"/><path d="M8 4.5v.01"/></svg>',
 };
 
+/** A number put into markup bare, whatever the server said (2026-12-06): a whole one, else 0; every text is esc()'s. */
+const musicWhole = value => (Number.isFinite(Number(value)) ? Math.max(0, Math.round(Number(value))) : 0);
+
 /** 3:07, or 1:02:03 past the hour (an episode). */
 function mmss(ms) {
   const all = Math.max(0, Math.floor((ms || 0) / 1000));
@@ -261,7 +264,7 @@ function musicStripHtml(music, track, parts) {
     buttons || has('volume') ? `<div class="msctl">${buttons}${has('volume') ? musicVol(music) : ''}</div>` : '';
 
   const seek = has('progress')
-    ? `<div class="mseek">${has('time') ? '<span class="mpos"></span>' : ''}<input type="range" data-m="seek" min="0" max="${Number(track.durationMs) || 0}" step="1000" aria-label="Position in the track"${musicCan('seek', music) ? '' : ' disabled'}>${has('time') ? `<span class="mdur">${track.durationMs ? mmss(track.durationMs) : ''}</span>` : ''}</div>`
+    ? `<div class="mseek">${has('time') ? '<span class="mpos"></span>' : ''}<input type="range" data-m="seek" min="0" max="${musicWhole(track.durationMs)}" step="1000" aria-label="Position in the track"${musicCan('seek', music) ? '' : ' disabled'}>${has('time') ? `<span class="mdur">${track.durationMs ? mmss(track.durationMs) : ''}</span>` : ''}</div>`
     : has('time')
       ? '<div class="mseek"><span class="mtm"></span></div>'
       : '';
@@ -416,7 +419,7 @@ function musicPanelHtml() {
 
   const seek = stripHas('progress')
     ? ''
-    : `<div class="mseek"><span class="mpos">${mmss(0)}</span><input type="range" data-m="seek" min="0" max="${Number(track.durationMs) || 0}" step="1000" aria-label="Position in the track"${musicCan('seek', music) ? '' : ' disabled'}><span class="mdur">${track.durationMs ? mmss(track.durationMs) : ''}</span></div>`;
+    : `<div class="mseek"><span class="mpos">${mmss(0)}</span><input type="range" data-m="seek" min="0" max="${musicWhole(track.durationMs)}" step="1000" aria-label="Position in the track"${musicCan('seek', music) ? '' : ' disabled'}><span class="mdur">${track.durationMs ? mmss(track.durationMs) : ''}</span></div>`;
 
   return `${head}<div class="mnow${image ? '' : ' bare'}">${image}<div class="mmeta"><b class="mtt" title="${esc(track.title)}">${esc(track.title)}</b><span class="mar">${by}</span><span class="mal">${link(track.albumUri, track.album)}</span></div>${heart}</div>${seek}${controls}${devices}${ducked}${err}`;
 }

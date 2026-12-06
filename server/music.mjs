@@ -311,23 +311,24 @@ const HOST_NAME = hostname()
 const DEVICE_ID = /^[\w-]{1,100}$/;
 
 /** A device as the page draws it; `here` when it is this computer's app, which Spotify names after the computer. */
-const deviceOf = device =>
+export const deviceOf = device =>
   device && {
     id: uriOf(device.id, DEVICE_ID),
     name: text(device.name, 100),
     kind: text(device.type, 40),
     volume: device.volume_percent == null ? null : whole(device.volume_percent, 100),
     active: !!device.is_active,
-    here: device.type === 'Computer' && String(device.name).toLowerCase() === HOST_NAME,
+    here: device.type === 'Computer' && text(device.name).toLowerCase() === HOST_NAME,
     canVolume: device.supports_volume !== false,
   };
 
-/** The smallest of Spotify's images of at least `least` px, else the largest. */
+/** The smallest of Spotify's images of at least `least` px, else the largest; one whose address is no text is none. */
 export function imageOf(images, least) {
-  const list = listOf(images).sort((left, right) => (left.width || 0) - (right.width || 0));
-  const url = (list.find(image => (image.width || 0) >= least) || list.at(-1))?.url;
+  const list = listOf(images)
+    .filter(({ url }) => typeof url === 'string' && url.length < 2000)
+    .sort((left, right) => (left.width || 0) - (right.width || 0));
 
-  return typeof url === 'string' && url.length < 2000 ? url : null;
+  return (list.find(image => (image.width || 0) >= least) || list.at(-1))?.url || null;
 }
 
 /** A track or an episode, its cover of at least `least` px (160: the card's 72 px square at twice the pixels). A file of
@@ -343,10 +344,22 @@ export function trackOf(item, least = 160) {
     : listOf(item.artists).map(artist => ({ name: text(artist.name), uri: uriOf(artist.uri, ARTIST_URI) }));
 
   return {
-    id: uri ? uri.split(':')[2] : createHash('sha256').update(`${item.uri} ${item.name}`).digest('hex').slice(0, 20),
+    id: uri
+      ? uri.split(':')[2]
+      : createHash('sha256')
+          .update(`${text(item.uri, 2000)} ${text(item.name)}`)
+          .digest('hex')
+          .slice(0, 20),
     uri,
     title: text(item.name),
-    artist: episode ? text(item.show?.name) : text(artists.map(artist => artist.name).join(', ')),
+    artist: episode
+      ? text(item.show?.name)
+      : text(
+          artists
+            .map(artist => artist.name)
+            .filter(Boolean)
+            .join(', '),
+        ),
     artists,
     album: text(episode ? item.show?.publisher : item.album?.name),
     albumUri: episode ? null : uriOf(item.album?.uri, ALBUM_URI),
