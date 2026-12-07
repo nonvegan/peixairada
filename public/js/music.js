@@ -27,7 +27,7 @@ const mplay = {
   devices: null,
   devOpen: false,
   err: null, // the last press's failure, in the source's words
-  drag: null, // the range being moved by hand: its value is left alone
+  drag: null, // the range being moved by hand: its value is left alone — or `size`, the card's top edge
   opener: null,
   strip: false, // the player under the list is in sight
 };
@@ -897,7 +897,7 @@ $('#mstrip').addEventListener('click', event => {
 const MUSIC_OWN = ['musicp', 'mstrip', 'sbMusic', 'sbMusicCtl', 'ctxm']; // …its rows' menu too
 
 document.addEventListener('click', event => {
-  if (!mplay.open) return;
+  if (!mplay.open || mplay.drag === 'size') return;
   if (!event.composedPath().some(el => MUSIC_OWN.includes(el.id))) musicClose();
 });
 

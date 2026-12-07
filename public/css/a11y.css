@@ -66,6 +66,9 @@
   ) {
     border: 1px solid color-mix(in srgb, var(--ink) 50%, transparent) !important;
   }
+  #musicp .msize::before {
+    background: color-mix(in srgb, var(--ink) 60%, transparent);
+  }
   .card {
     border-color: var(--line);
   }
@@ -93,6 +96,9 @@
 }
 /* Forced colours (Windows' high contrast, a browser's own): the system's palette, the marks that are colour alone kept */
 @media (forced-colors: active) {
+  #musicp .msize::before {
+    background: CanvasText;
+  }
   .card {
     border: 1px solid CanvasText;
   }

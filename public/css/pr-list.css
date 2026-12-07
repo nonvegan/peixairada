@@ -512,7 +512,7 @@
 #prlist .pfoot.drag::after {
   background: color-mix(in srgb, var(--ink) 34%, transparent);
 }
-body.prsizing {
+body:is(.prsizing, .msizing) {
   cursor: ns-resize;
   user-select: none;
 }

@@ -1,16 +1,43 @@
 /* the player's lower part (2026-12-06, later; js/music-library.js): its tabs, the search box, the rows. One height whatever
-     is in it, so the card does not jump from tab to tab; a low window takes it from the rows */
+     is in it, so the card does not jump from tab to tab — its own, or as dragged (--mlow-h); a low window takes it from the
+     rows */
 #musicp .mlow {
   display: flex;
   flex-direction: column;
-  flex: 0 1 262px; /* the tabs and four rows and a half, the rest by a scroll: it lies over the chats' cards */
-  height: 262px;
+  flex: 0 1 var(--mlow-h, 262px); /* the tabs and four rows and a half, the rest by a scroll: it lies over the chats' cards */
+  height: var(--mlow-h, 262px);
   min-height: 0;
   box-sizing: border-box;
   border-top: 1px solid var(--line);
 }
 #musicp .mlow[hidden] {
   display: none;
+}
+/* the card's top edge is its handle (2026-12-07): it stands on the bar, so it grows up; in the head's padding, over nothing */
+#musicp .msize {
+  position: absolute;
+  inset: 0 0 auto;
+  display: grid;
+  place-items: center;
+  height: 10px;
+  border-radius: var(--r-4) var(--r-4) 0 0;
+  cursor: ns-resize;
+  touch-action: none;
+}
+#musicp .msize::before {
+  content: '';
+  width: 26px;
+  height: 3px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--ink) 16%, transparent);
+  transition: background-color var(--t-hover);
+}
+#musicp .msize:is(:hover, .drag)::before {
+  background: color-mix(in srgb, var(--ink) 34%, transparent);
+}
+#musicp .msize:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px; /* the card cuts what is past it */
 }
 #musicp .mtabs {
   display: flex;
