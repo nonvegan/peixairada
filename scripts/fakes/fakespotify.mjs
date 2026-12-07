@@ -16,10 +16,103 @@
 // queued), `image(id, res)` (true: it answered for that cover itself — another type, a redirect, too much of it). `calls`
 // counts `METHOD path`; `bodies` holds each JSON body by the same key. The queue is what was added, then the tracks after
 // the one playing, round.
+// The Web Playback SDK (2026-12-06, the SDK version): `/sdk.js` is a stand-in for Spotify's script — its `Spotify.Player`
+// connects with the token the frame was given (as a device of the player's, `sdkDevice`), says its state when it is the
+// device playing, and takes toggle, next, previous, seek, volume and activateElement (`activated` counts them);
+// `accessTokens` lists every access token handed out, for a check that none reached the board's page.
 import { createHash, randomBytes } from 'node:crypto';
 import { createServer } from 'node:http';
 import { hostname } from 'node:os';
 import { cover, makeCatalog } from './spotifycatalog.mjs';
+
+/** The stand-in for Spotify's SDK script, as the frame loads it: `Spotify.Player` over the fake's own calls. */
+const SDK_JS = base => `(() => {
+  const base = ${JSON.stringify(base)};
+
+  class Player {
+    constructor(options) {
+      this.options = options;
+      this.handlers = {};
+      this.device = null;
+      this.token = '';
+      this.said = '';
+    }
+
+    addListener(name, handler) {
+      (this.handlers[name] ||= []).push(handler);
+      return true;
+    }
+
+    removeListener(name) {
+      delete this.handlers[name];
+      return true;
+    }
+
+    emit(name, data) {
+      for (const handler of this.handlers[name] || []) handler(data);
+    }
+
+    ask(path, body) {
+      return fetch(base + path, {
+        method: body ? 'POST' : 'GET',
+        headers: { authorization: 'Bearer ' + this.token, ...(body && { 'content-type': 'application/json' }) },
+        body: body ? JSON.stringify(body) : undefined,
+      }).then(response => response.json());
+    }
+
+    connect() {
+      return new Promise(resolve =>
+        this.options.getOAuthToken(async token => {
+          this.token = token;
+          const said = await this.ask('/fake/sdk/connect', { name: this.options.name }).catch(() => ({}));
+
+          if (!said?.device_id) {
+            this.emit('authentication_error', { message: 'the fake refused the token' });
+            return resolve(false);
+          }
+
+          this.device = said.device_id;
+          this.emit('ready', { device_id: this.device });
+          this.timer = setInterval(() => this.look(), 250);
+          resolve(true);
+        }),
+      );
+    }
+
+    async look() {
+      const state = await this.ask('/fake/sdk/state').catch(() => undefined);
+
+      if (state?.raw) return window.parent.postMessage(state.raw, '*');
+      const text = JSON.stringify(state);
+
+      if (state === undefined || text === this.said) return;
+      this.said = text;
+      this.emit('player_state_changed', state);
+    }
+
+    disconnect() {
+      clearInterval(this.timer);
+    }
+
+    act(what, more = {}) {
+      return this.ask('/fake/sdk/do', { do: what, ...more });
+    }
+
+    togglePlay() { return this.act('toggle'); }
+    resume() { return this.act('resume'); }
+    pause() { return this.act('pause'); }
+    nextTrack() { return this.act('next'); }
+    previousTrack() { return this.act('previous'); }
+    seek(ms) { return this.act('seek', { ms }); }
+    setVolume(volume) { return this.act('volume', { volume }); }
+    activateElement() { return this.act('activate'); }
+    getCurrentState() { return this.ask('/fake/sdk/state'); }
+  }
+
+  window.Spotify = { Player };
+  window.onSpotifyWebPlaybackSDKReady?.();
+})();
+`;
 
 export async function startFakeSpotify({ premium = true, deny = false, playing = true, grant = null } = {}) {
   const clientId = randomBytes(16).toString('hex');
@@ -55,6 +148,11 @@ export async function startFakeSpotify({ premium = true, deny = false, playing =
     bare: false,
     expireNext: false,
     limitNext: 0,
+    sdkDevice: null,
+    sdkSays: null, // a message of the SDK's own to the board's page, past the frame's script, again and again
+    sdkTokens: [], // the token each connect came with
+    refuseSdk: 0, // how many connects from now are refused: an authentication_error
+    activated: 0,
     expire() {
       fake.expireNext = true;
     },
@@ -67,6 +165,9 @@ export async function startFakeSpotify({ premium = true, deny = false, playing =
     },
     get refreshes() {
       return [...refreshes.keys()];
+    },
+    get accessTokens() {
+      return [...access.keys()];
     },
   };
 
@@ -196,6 +297,14 @@ export async function startFakeSpotify({ premium = true, deny = false, playing =
         });
       }
 
+      if (key === 'GET /sdk.js') {
+        res.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8' });
+        return res.end(SDK_JS(url));
+      }
+
+      // the stand-in SDK's own calls, from the frame's origin: CORS, a token of the fake's
+      if (where.pathname.startsWith('/fake/sdk/')) return sdkCall(key, where, req, res, raw);
+
       if (where.pathname.startsWith('/image/')) {
         if (fake.image?.(where.pathname.split('/')[2], res)) return;
         res.writeHead(200, { 'content-type': 'image/png' });
@@ -311,6 +420,98 @@ export async function startFakeSpotify({ premium = true, deny = false, playing =
       return send(204);
     });
   });
+
+  /** What the stand-in SDK says of the player: Spotify's shape, while its device is the one playing; else null. */
+  const sdkState = () => {
+    const active = devices.find(device => device.is_active);
+
+    if (!fake.player || !fake.sdkDevice || active?.id !== fake.sdkDevice) return null;
+    const track = current();
+
+    return {
+      paused: !fake.player.is_playing,
+      position: fake.player.progress_ms,
+      duration: track.duration_ms,
+      track_window: {
+        current_track: {
+          id: track.id,
+          uri: track.uri,
+          type: 'track',
+          name: track.name,
+          duration_ms: track.duration_ms,
+          artists: track.artists,
+          album: { name: track.album.name, uri: track.album.uri, images: [] },
+        },
+      },
+    };
+  };
+
+  function sdkCall(key, where, req, res, raw) {
+    const cors = {
+      'access-control-allow-origin': '*',
+      'access-control-allow-headers': 'authorization, content-type',
+      'access-control-allow-methods': 'GET, POST',
+    };
+
+    const answer = (code, body) => {
+      res.writeHead(code, { 'content-type': 'application/json', ...cors });
+      res.end(code === 204 ? undefined : JSON.stringify(body ?? null));
+    };
+
+    if (req.method === 'OPTIONS') return answer(204);
+    const bearer = (req.headers.authorization || '').replace(/^Bearer /, '');
+
+    if (!access.has(bearer)) return answer(401, { error: 'The access token expired' });
+    let body = {};
+
+    try {
+      body = raw ? JSON.parse(raw) : {};
+    } catch {}
+
+    if (key === 'POST /fake/sdk/connect') {
+      fake.sdkTokens.push(bearer);
+
+      if (fake.refuseSdk > 0) {
+        fake.refuseSdk--;
+        return answer(403, { error: 'refused' });
+      }
+
+      fake.sdkDevice = 'dev-board';
+      const had = devices.find(device => device.id === fake.sdkDevice);
+
+      if (!had) {
+        devices.push({
+          id: fake.sdkDevice,
+          name: String(body.name || 'Web Playback SDK'),
+          type: 'Computer',
+          volume_percent: 80,
+          is_active: false,
+        });
+      }
+
+      return answer(200, { device_id: fake.sdkDevice });
+    }
+
+    if (key === 'GET /fake/sdk/state') return answer(200, fake.sdkSays ? { raw: fake.sdkSays } : sdkState());
+
+    if (key === 'POST /fake/sdk/do') {
+      if (body.do === 'activate') fake.activated++;
+      else if (!sdkState()) return answer(409, { error: 'not the device playing' });
+      else if (body.do === 'toggle') fake.player.is_playing = !fake.player.is_playing;
+      else if (body.do === 'resume') fake.player.is_playing = true;
+      else if (body.do === 'pause') fake.player.is_playing = false;
+      else if (body.do === 'next') step(1);
+      else if (body.do === 'previous') step(-1);
+      else if (body.do === 'seek') fake.player.progress_ms = Number(body.ms) || 0;
+      else if (body.do === 'volume') {
+        devices.find(device => device.id === fake.sdkDevice).volume_percent = Math.round(Number(body.volume) * 100);
+      }
+
+      return answer(200, {});
+    }
+
+    return answer(404, { error: 'no such call' });
+  }
 
   await /** @type {Promise<void>} */ (new Promise(resolve => server.listen(0, '127.0.0.1', resolve)));
   url = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}`;

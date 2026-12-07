@@ -450,7 +450,7 @@ export default async function (ctx) {
     await waitFor(async () => (await config())?.lowerTo === 40, { what: '40 %, saved' });
     await pick('#musicLower', '300');
     await waitFor(async () => (await config())?.lowerTo === 95, { what: 'clamped to 95' });
-    ctx.assert.equal(await ctx.evaluate(`${find('#musicLower')}.value`), '95');
+    await ctx.waitFor(`${find('#musicLower')}.value === '95'`, { what: '95 in the box' });
     await pick('#musicLower', '40');
     await waitFor(async () => (await config())?.lowerTo === 40, { what: '40 % again' });
     await ctx.evaluate(`${find('#musicLowerRow')}.scrollIntoView({ block: 'center' })`);

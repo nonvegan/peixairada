@@ -10,11 +10,15 @@
 // YouTube Music (that night), against a fake session bus (scripts/fakes/fakebusctl.mjs): which player is it, what it
 // plays, its commands, what it cannot do said and refused, its cover from a file under the temp folder and from nowhere
 // else, a question on it; and the Mac app's tab, through a stream that says it is the app's.
+// The board
+// as the speaker (the SDK version): the frame's page and script on that listener, framed by the board alone, under a
+// policy of its own; its token to the frame alone (its origin, same-origin, the secret); a sign-in without the player's
+// scope asked again; the board's page may frame that origin and no other.
 import './env.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
-import { createServer } from 'node:http';
+import { createServer, request } from 'node:http';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { startTestServer, tmpDir, waitFor } from '../lib/testserver.mjs';
@@ -633,6 +637,146 @@ test('music switched off: nothing asked of Spotify, a sign-in and a command refu
     await putMusic(srv, { source: 'spotify', clientId: spotify.clientId });
     await waitFor(async () => (await srv.api('api/music')).body.state === 'playing', { what: 'playing, on again' });
     assert.equal((await srv.api('api/music')).body.off, undefined);
+  } finally {
+    await srv.stop();
+    await spotify.close();
+  }
+});
+
+/** A request with the headers as given — a browser's own included (Origin, Sec-Fetch-Site, Host), which fetch may not set. */
+const raw = (url, { method = 'GET', headers = {} } = {}) =>
+  new Promise((resolve, reject) => {
+    const asked = request(url, { method, headers }, res => {
+      let body = '';
+
+      res.setEncoding('utf8');
+
+      res.on('data', chunk => {
+        body += chunk;
+      });
+
+      res.on('end', () => resolve({ status: res.statusCode, headers: res.headers, body }));
+    });
+
+    asked.on('error', reject);
+    asked.end();
+  });
+
+test('the board as the speaker: the frame on the music origin, its token to it alone, the scope it wants', async () => {
+  const spotify = await startFakeSpotify();
+  const port = await freePort();
+  const sdk = `${spotify.url}/sdk.js`;
+  const srv = await start(spotify, { SPOTIFY_REDIRECT_PORT: String(port), SPOTIFY_SDK_URL: sdk });
+  const own = `http://127.0.0.1:${port}`;
+  const board = `http://127.0.0.1:${srv.port}`;
+
+  try {
+    const page = await fetch(srv.url);
+
+    assert.match(
+      page.headers.get('content-security-policy'),
+      new RegExp(`frame-src ${own.replace(/[.]/g, '\\.')}(;|$)`),
+      "the board's page may frame the music origin, and no other",
+    );
+
+    await putMusic(srv, { source: 'spotify', clientId: spotify.clientId });
+    assert.equal((await srv.post('api/music/player', {})).body.why, 'signin', 'no sign-in: no player');
+
+    // a sign-in from before the player: its scope lacks streaming — asked again
+    spotify.grant = 'user-read-playback-state user-modify-playback-state user-read-currently-playing';
+    await signIn(srv);
+    assert.equal((await srv.api('api/music')).body.streaming, false);
+    const old = await srv.post('api/music/player', {});
+
+    assert.equal(old.status, 409);
+    assert.equal(old.body.why, 'scope');
+    spotify.grant = null;
+    const signed = await signIn(srv);
+    const scopes = new URL(signed.url).searchParams.get('scope').split(' ');
+
+    for (const scope of ['streaming', 'user-read-email', 'user-read-private', 'user-modify-playback-state']) {
+      assert.ok(scopes.includes(scope), `the sign-in asks ${scope}`);
+    }
+
+    assert.equal((await srv.api('api/music')).body.streaming, true);
+
+    // the player: its address on the music origin and a secret, never a token
+    const player = await srv.post('api/music/player', {});
+
+    assert.equal(player.status, 200, JSON.stringify(player.body));
+    assert.equal(player.body.url, `${own}/player`);
+    assert.match(player.body.secret, /^[\w-]{32}$/);
+    assert.ok(!spotify.accessTokens.some(token => JSON.stringify(player.body).includes(token)), 'no token in it');
+
+    // the frame's page: the SDK's script and its own, framed by the board's addresses alone
+    const frame = await raw(player.body.url);
+    const policy = frame.headers['content-security-policy'];
+
+    assert.equal(frame.status, 200);
+
+    for (const directive of [
+      "default-src 'none'",
+      `script-src 'self' ${spotify.url}`,
+      `frame-src ${spotify.url}`,
+      "base-uri 'none'",
+      "form-action 'none'",
+      `frame-ancestors ${board} http://localhost:${srv.port}`,
+    ]) {
+      assert.ok(policy.split('; ').includes(directive), `${directive} in ${policy}`);
+    }
+
+    assert.match(frame.body, /<script src="\/player\.js"><\/script>/);
+    assert.ok(frame.body.includes(`<meta name="peix-sdk" content="${sdk}">`));
+    const script = await raw(`${own}/player.js`);
+
+    assert.equal(script.status, 200);
+    assert.match(script.headers['content-type'], /^text\/javascript/);
+    assert.match(script.body, /onSpotifyWebPlaybackSDKReady/);
+
+    assert.equal(
+      (await raw(player.body.url, { headers: { host: `localhost:${port}` } })).status,
+      421,
+      'its own name only',
+    );
+
+    // the token: to the frame's own POST alone
+    const right = { origin: own, 'sec-fetch-site': 'same-origin', 'x-peix-player': player.body.secret };
+    const token = await raw(`${own}/token`, { method: 'POST', headers: right });
+
+    assert.equal(token.status, 200, token.body);
+    assert.ok(spotify.accessTokens.includes(JSON.parse(token.body).token), "an access token of Spotify's");
+    const another = await raw(`${own}/token`, { method: 'POST', headers: right });
+
+    assert.equal(another.status, 200, another.body);
+
+    assert.notEqual(
+      JSON.parse(another.body).token,
+      JSON.parse(token.body).token,
+      'asked again, another: the SDK refuses the same one twice',
+    );
+
+    for (const [why, headers, method = 'POST'] of [
+      ['no secret', { ...right, 'x-peix-player': '' }],
+      ['another secret', { ...right, 'x-peix-player': 'x'.repeat(32) }],
+      ['another site', { ...right, 'sec-fetch-site': 'cross-site' }],
+      ['no word from a browser', { origin: own, 'x-peix-player': player.body.secret }],
+      ["the board's own page", { ...right, origin: board, 'sec-fetch-site': 'same-site' }],
+      ['a GET', right, 'GET'],
+    ]) {
+      const refused = await raw(`${own}/token`, { method, headers });
+
+      assert.equal(refused.status, 403, why);
+      assert.ok(!spotify.accessTokens.some(one => refused.body.includes(one)), `${why}: no token`);
+    }
+
+    // a sign-in while the player plays: the listener stays up after it
+    await signIn(srv);
+    assert.equal((await raw(player.body.url)).status, 200, 'the frame still served after a sign-in');
+    assert.equal((await srv.post('api/music/look', {})).status, 200);
+
+    // signed out: the player goes, and the listener with it
+    await srv.post('api/music/logout', {});
+    await waitFor(async () => !(await raw(player.body.url).catch(() => null)), { what: 'the listener closed' });
   } finally {
     await srv.stop();
     await spotify.close();

@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { readPage } from '../../lib/page.mjs';
 import { PAGE_CLOCKS, ROOT, SINCE } from '../env.mjs';
 import { json, NEXT } from '../http.mjs';
+import { musicFrameOrigin } from '../music.mjs';
 
 // The page follows a restart (2026-10-13): it is served with a stamp of itself and the boot of the server serving it
 // (`SINCE`) in its head's meta, and every snapshot says which page is on disk now (`page`) — so a page that hears a
@@ -22,7 +23,8 @@ const clockMeta = clocks.length
 
 // The page's policy (2026-11-06): its script is its own two inline blocks — by their hashes, worked out from the page as
 // it is served, so an edit needs nothing here — and the vendored files; its connections this server alone, its pictures
-// its own, data: and GitHub's faces; no plugin, frame, form target or <base>. It stands behind the sanitiser (md()): a
+// its own, data: and GitHub's faces; no plugin, form target or <base>, no frame but the music player's (2026-12-06: its
+// own origin, the music listener's — server/music.mjs). It stands behind the sanitiser (md()): a
 // script a reply's markup slipped past it, or an inline handler, would not run. Styles stay open — the page sets custom
 // properties in style="" everywhere — and the app's own scripts (the key, the bridge's calls) are the shell's, outside it.
 const PAGE_SCRIPTS = /<script>([\s\S]*?)<\/script>/g;
@@ -45,7 +47,7 @@ function pageCsp(html, host) {
     `media-src 'self' data: blob:`,
     `worker-src 'self' blob:`,
     `object-src 'none'`,
-    `frame-src 'none'`,
+    `frame-src ${musicFrameOrigin() || "'none'"}`,
     `base-uri 'none'`,
     `form-action 'none'`,
     `frame-ancestors 'none'`,
