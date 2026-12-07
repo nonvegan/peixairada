@@ -501,14 +501,89 @@ function mlibBack() {
   (row || $('#mlist .mgo') || $('#musicp [data-m="tab"][aria-selected="true"]'))?.focus({ preventScroll: true });
 }
 
-// the list's end in sight: its next page
-$('#mlist').addEventListener('scroll', event => {
-  const list = event.currentTarget;
+/** The list's end in sight, scrolled to or the card made taller: its next page. */
+function mlibEnd() {
+  const list = $('#mlist');
   const step = mlib.trail.at(-1);
 
   if (!step?.page || step.page.next == null || step.more || step.err) return;
   if (list.scrollTop + list.clientHeight > list.scrollHeight - 240) pageLoad(step);
+}
+
+$('#mlist').addEventListener('scroll', mlibEnd);
+
+// ---- its height (2026-12-07) -------------------------------------------------------------------------------------------
+// The card stands on the bar, so its top edge is the handle: dragged, or ↑ ↓ with the keys on it, the rows have more room
+// or less, the remote the same. Kept in prefs.musicHeight; a double-click gives the card its own again.
+const MLOW_MIN = 128; // the tabs, the search box and a row
+const MLOW_KEY = 42; // a row a press
+
+/** The most there is room for: the card up to the window's top (`musicPlaceCard`), less the remote. */
+const mlowMax = () =>
+  Math.floor(parseFloat($('#musicp').style.maxHeight) - ($('#musicp').offsetHeight - $('#musicp .mlow').offsetHeight));
+
+const mlowShow = () => $('#musicp').style.setProperty('--mlow-h', prefs.musicHeight ? `${prefs.musicHeight}px` : '');
+
+function mlowSize(height) {
+  prefs.musicHeight = height && Math.round(Math.min(mlowMax(), Math.max(MLOW_MIN, height)));
+  mlowShow();
+  mlibEnd();
+}
+
+/** The handle's numbers, for whoever hears them: as the keys come to it, and as they move it. */
+function mlowSay() {
+  $('#musicp .msize').ariaValueMax = String(mlowMax());
+  $('#musicp .msize').ariaValueNow = String($('#musicp .mlow').offsetHeight);
+}
+
+$('#musicp .msize').addEventListener('pointerdown', event => {
+  if (event.button !== 0) return;
+  const grip = event.currentTarget;
+  const from = event.clientY;
+  const height = $('#musicp .mlow').offsetHeight;
+  const was = prefs.musicHeight;
+  const drag = new AbortController();
+
+  event.preventDefault();
+  grip.setPointerCapture(event.pointerId);
+  grip.classList.add('drag');
+  document.body.classList.add('msizing');
+  mplay.drag = 'size'; // let go over the board, it is no click elsewhere
+
+  grip.addEventListener('pointermove', ev => mlowSize(height + from - ev.clientY), { signal: drag.signal });
+
+  // let go, taken away, or the card closed under it
+  grip.addEventListener(
+    'lostpointercapture',
+    () => {
+      drag.abort();
+      grip.classList.remove('drag');
+      document.body.classList.remove('msizing');
+      if (prefs.musicHeight !== was) savePrefs();
+    },
+    { signal: drag.signal },
+  );
 });
+
+$('#musicp .msize').addEventListener('dblclick', () => {
+  mlowSize(null);
+  savePrefs();
+});
+
+$('#musicp .msize').addEventListener('focus', mlowSay);
+
+$('#musicp .msize').addEventListener('keydown', event => {
+  const by = { ArrowUp: MLOW_KEY, ArrowDown: -MLOW_KEY }[event.key];
+
+  if (!by || event.metaKey || event.altKey || event.ctrlKey || event.shiftKey) return;
+  event.preventDefault();
+  event.stopPropagation(); // not the rows' ↑ ↓
+  mlowSize($('#musicp .mlow').offsetHeight + by);
+  savePrefs();
+  mlowSay();
+});
+
+mlowShow();
 
 // ---- playing -----------------------------------------------------------------------------------------------------------
 /** What is next has moved though the song may not have: read again, and once more — Spotify's queue follows late. */
