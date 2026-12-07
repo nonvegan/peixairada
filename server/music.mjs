@@ -14,6 +14,13 @@
 // switch has it off (setup.music.off, 2026-12-06): the source, the app and the sign-in kept for when it is on again.
 // YouTube Music second (2026-12-06, night; server/youtube.mjs): the player already playing it, the app's tab or Linux's
 // media controls. What a source is and can do is `SOURCES`, and the summary's `caps` says it: the page shows no more.
+// The board as the speaker too (2026-12-06, the SDK version): Spotify's Web Playback SDK plays in a page, so a page can be
+// one of your devices — but its script never runs in the board's own page, which holds the board's key and can type into
+// your drawers. It runs in a frame of the music origin's own (the listener above, kept up while a page plays: `/player`,
+// its script `/player.js`), framed by the board's origins alone; the frame asks this server for an access token
+// (`/token`: a POST from its own origin, same-origin by the browser's word, with the secret the board handed it in the
+// frame's fragment) and talks to the board's page by postMessage, each side checking the other's origin. The token never
+// reaches the board's page. Playing it wants the `streaming` scope: a sign-in from before it is asked again.
 // Songs picked from the board (2026-12-06, later): a song, an album, an artist or a playlist started (`start`), one added
 // to the queue, the queue skipped along to one, a song liked; what there is to pick — the queue, a search, your library —
 // is server/music-library.mjs. Your library wants permissions the first sign-ins did not ask for (LIBRARY_SCOPES): one
@@ -23,7 +30,7 @@ import { readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { hostname } from 'node:os';
 import { dirname, join } from 'node:path';
-import { STATE_FILE } from './env.mjs';
+import { PORT, ROOT, STATE_FILE } from './env.mjs';
 import { privateDir } from './key.mjs';
 import { coverBytes, DAY_MS, listOf, text, uriOf, whole } from './music-said.mjs';
 import { setup } from './setup.mjs';
@@ -33,7 +40,7 @@ import { coverFile, YT_ACTS, ytHint, ytLook, ytTab } from './youtube.mjs';
 export const MUSIC_SOURCES = ['spotify', 'youtube']; // the ones built; Apple Music to come
 const SPOTIFY_API = process.env.SPOTIFY_API || 'https://api.spotify.com';
 const SPOTIFY_ACCOUNTS = process.env.SPOTIFY_ACCOUNTS || 'https://accounts.spotify.com';
-// what the remote asks, and your library
+// what the remote asks, your library, and what the player in the frame wants on top (the Web Playback SDK's own list)
 const PLAYER_ASKS = ['user-read-playback-state', 'user-modify-playback-state', 'user-read-currently-playing'];
 
 const LIBRARY_SCOPES = [
@@ -44,7 +51,10 @@ const LIBRARY_SCOPES = [
   'user-read-recently-played',
 ];
 
-const SPOTIFY_SCOPES = [...PLAYER_ASKS, ...LIBRARY_SCOPES].join(' ');
+const PLAYER_SCOPES = ['streaming', 'user-read-email', 'user-read-private'];
+const SPOTIFY_SCOPES = [...PLAYER_ASKS, ...LIBRARY_SCOPES, ...PLAYER_SCOPES].join(' ');
+const SPOTIFY_SDK_URL = process.env.SPOTIFY_SDK_URL || 'https://sdk.scdn.co/spotify-player.js';
+const SDK_ORIGIN = new URL(SPOTIFY_SDK_URL).origin;
 const CLIENT_ID_RE = /^[0-9a-f]{32}$/i; // what Spotify's dashboard hands out
 const TOKEN_FILE = join(dirname(STATE_FILE), 'spotify-token');
 const LOGIN_MS = 10 * 60_000; // a sign-in not finished by then is let go, its listener with it
@@ -130,7 +140,8 @@ const musicOn = () => !!setup.music?.source && !setup.music.off;
 const music = {
   now: null, // the last look: {state: playing | paused | idle, track, device, shuffle, repeat, cannot, progressMs, at}; YouTube's player and canSeek too
   error: null, // {why: signin | premium | device | rate | network | spotify | bus | volume, words}
-  login: null, // a sign-in under way: {state, verifier, redirect, clientId, server, timer}
+  login: null, // a sign-in under way: {state, verifier, redirect, clientId, timer}
+  player: null, // the board as the speaker: {secret} — what the frame asks for its token with
   token: null, // {access, refresh, expiresAt}: the access token in hand, for the refresh token kept
   refreshing: null, // the one refresh in flight
   looking: null, // the one look in flight
@@ -163,6 +174,13 @@ function spotifyKept() {
   } catch {
     return null;
   }
+}
+
+/** The sign-in kept lets the frame play: its scope has the Web Playback SDK's. */
+function streamingKept() {
+  const scopes = String(spotifyKept()?.scope || '').split(/\s+/);
+
+  return PLAYER_SCOPES.every(scope => scopes.includes(scope));
 }
 
 /** The sign-in kept may read your library: one from before the board asked for that may not. */
@@ -209,13 +227,16 @@ async function tokenCall(form) {
 
 /** An access token, refreshed when it is within a minute of its end — one refresh at a time. A refresh token Spotify
  *  no longer takes (revoked, or the app's users changed) is forgotten: the board asks for a sign-in again. */
-async function spotifyToken() {
+async function spotifyToken(fresh = false) {
   if (setup.music?.off) throw failure(409, 'off', OFF_WORDS); // nothing asked of Spotify while music is off
   const kept = spotifyKept();
 
   if (!kept) throw failure(409, 'signin', 'not signed in to Spotify');
 
-  if (music.token?.refresh === kept.refresh && Date.now() < music.token.expiresAt - 60_000) return music.token.access;
+  if (!fresh && music.token?.refresh === kept.refresh && Date.now() < music.token.expiresAt - 60_000) {
+    return music.token.access;
+  }
+
   if (music.refreshing) return music.refreshing;
 
   music.refreshing = (async () => {
@@ -376,8 +397,8 @@ export function trackOf(item, least = 160) {
  *  unknown (not looked at yet). */
 export function musicSummary() {
   const cfg = setup.music;
-  // the sign-in's callback server, for Settings › Music's mark: on while a sign-in waits, `taken` once its port was
-  const listener = music.login ? 'on' : music.portTaken ? 'taken' : 'off';
+  // the callback server, for Settings › Music's mark: on while a sign-in waits or this board plays, `taken` once its port was
+  const listener = origin.server ? 'on' : music.portTaken ? 'taken' : 'off';
 
   if (cfg?.off) return { source: cfg.source || null, state: 'off', off: true, redirect: REDIRECT, listener };
   if (!cfg?.source) return { source: null, state: 'off', redirect: REDIRECT, listener };
@@ -394,6 +415,7 @@ export function musicSummary() {
     signingIn: !!music.login,
     redirect: REDIRECT, // the redirect URI to register: Settings › Music says it
     listener,
+    streaming: cfg.source === 'spotify' && ready && streamingKept(), // the sign-in lets this board play (the SDK version), else sign in again
     state: !ready ? 'signin' : now?.state || 'unknown',
     track: now?.track ? { ...track, art: !!artUrl } : null,
     liked: track.uri && music.liked?.uri === track.uri ? music.liked.on : null, // null: not known, or not asked
@@ -788,14 +810,212 @@ const same = (left, right) => {
   return one.length === two.length && timingSafeEqual(one, two);
 };
 
+// ---- the music origin --------------------------------------------------------------------------------------------------
+// One listener on REDIRECT_PORT for whatever needs it now: a sign-in under way (`login`), a page's player (`player`). Up
+// while either does, closed after the last.
+const origin = { server: null, opening: null, users: new Set() };
+
+function openOrigin() {
+  const server = createServer((req, res) =>
+    originRequest(req, res).catch(() => res.headersSent || landing(res, 500, 'The board failed here.')),
+  );
+
+  server.on('clientError', (error, socket) => socket.destroy());
+
+  return new Promise((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(REDIRECT_PORT, '127.0.0.1', () => resolve(server));
+  }).then(
+    up => {
+      up.on('error', error => console.error('[peixairada] the music listener:', error.message));
+      return up;
+    },
+    error => {
+      if (error.code !== 'EADDRINUSE') throw error;
+
+      throw failure(
+        409,
+        'port',
+        `port ${REDIRECT_PORT} is taken on this computer, and Spotify sends you back there: free it, or set SPOTIFY_REDIRECT_PORT to another and register that one`,
+      );
+    },
+  );
+}
+
+/** The listener up for `user` (`login`, `player`): the one there, else one made. */
+async function originUp(user) {
+  origin.users.add(user);
+
+  if (!origin.server) {
+    origin.opening ||= openOrigin().finally(() => {
+      origin.opening = null;
+    });
+
+    try {
+      origin.server = await origin.opening;
+      music.portTaken = false;
+    } catch (error) {
+      origin.users.delete(user);
+
+      if (error.why === 'port') {
+        music.portTaken = true;
+        say();
+      }
+
+      throw error;
+    }
+  }
+
+  return origin.server;
+}
+
+/** `user` is done with it; the last one closes it — a tab's own answer first. */
+function originDown(user) {
+  origin.users.delete(user);
+  if (origin.users.size || !origin.server) return;
+  const server = origin.server;
+
+  origin.server = null;
+  server.close();
+  setTimeout(() => server.closeAllConnections(), 2000).unref();
+}
+
 function endLogin() {
   const login = music.login;
 
   if (!login) return;
   music.login = null;
   clearTimeout(login.timer);
-  login.server.close();
-  setTimeout(() => login.server.closeAllConnections(), 2000).unref(); // the tab's own answer first
+  originDown('login');
+}
+
+function playerDown() {
+  if (!music.player) return;
+  music.player = null;
+  originDown('player');
+}
+
+/** What the music origin answers: Spotify's landing, the player's frame, its script, its token. Its own address only —
+ *  a name rebound to loopback is not it. */
+async function originRequest(req, res) {
+  const port = req.socket.localPort;
+  const own = `http://127.0.0.1:${port}`;
+  const path = new URL(req.url, own).pathname;
+
+  if (req.headers.host !== `127.0.0.1:${port}`) return landing(res, 421, 'This is the board’s music address alone.');
+  if (path === '/callback') return callback(req, res);
+  if (path === '/token') return tokenAnswer(req, res, own);
+  if (req.method === 'GET' && music.player && path === '/player') return framePage(res);
+  if (req.method === 'GET' && music.player && path === '/player.js') return frameScript(res);
+  return landing(res, 400, 'This is no sign-in the board is waiting for.');
+}
+
+const attr = text => String(text).replace(/[&"<>]/g, char => `&#${char.charCodeAt(0)};`);
+
+/** The board's own addresses: the only pages that may frame the player. */
+const boardOrigins = () => [`http://127.0.0.1:${PORT}`, `http://localhost:${PORT}`]; // a policy takes no [::1]
+
+/** The player's frame: the SDK's script and the board's frame script, nothing else — no style, no picture, no form; its
+ *  connections its own origin's (the token) and the SDK's host (which plays in a frame of its own, under its own rules). */
+function framePage(res) {
+  const boards = boardOrigins();
+
+  res.writeHead(200, {
+    'content-type': 'text/html; charset=utf-8',
+    'cache-control': 'no-store',
+    'content-security-policy': [
+      "default-src 'none'",
+      `script-src 'self' ${SDK_ORIGIN}`,
+      `frame-src ${SDK_ORIGIN}`,
+      `connect-src 'self' ${SDK_ORIGIN}`,
+      "base-uri 'none'",
+      "form-action 'none'",
+      `frame-ancestors ${boards.join(' ')}`,
+    ].join('; '),
+    'referrer-policy': 'no-referrer',
+    'x-content-type-options': 'nosniff',
+  });
+
+  res.end(
+    `<!doctype html><html lang="en"><meta charset="utf-8"><title>peixAIrada — the player</title><meta name="peix-boards" content="${attr(boards.join(' '))}"><meta name="peix-sdk" content="${attr(SPOTIFY_SDK_URL)}"><body><script src="/player.js"></script></body></html>`,
+  );
+}
+
+function frameScript(res) {
+  const body = readFileSync(join(ROOT, 'lib', 'musicframe.js')); // read as served, as the page is
+
+  res.writeHead(200, {
+    'content-type': 'text/javascript; charset=utf-8',
+    'cache-control': 'no-store',
+    'x-content-type-options': 'nosniff',
+  });
+
+  res.end(body);
+}
+
+/** The frame's token: a POST from the frame's own origin — the browser says same-origin, the Origin is this listener's
+ *  — with the secret the board handed the frame. Nothing else gets one: not another site (the browser's headers, which
+ *  a page cannot set), not the board's own page (it never asks), not another user's process (the secret). */
+async function tokenAnswer(req, res, own) {
+  await new Promise(resolve => {
+    req.on('end', resolve).on('error', resolve).resume(); // the body in hand (none is read) before the head goes out
+  });
+
+  const send = (code, body) => {
+    res.writeHead(code, { 'content-type': 'application/json', 'cache-control': 'no-store' });
+    res.end(JSON.stringify(body));
+  };
+
+  const asked =
+    req.method === 'POST' &&
+    req.headers['sec-fetch-site'] === 'same-origin' &&
+    req.headers.origin === own &&
+    !!music.player &&
+    same(req.headers['x-peix-player'], music.player.secret);
+
+  if (!asked) return send(403, { error: 'only the board’s player asks here', why: 'refused' });
+
+  if (!streamingKept()) {
+    return send(409, { error: 'sign in again: playing here wants Spotify’s streaming permission', why: 'scope' });
+  }
+
+  try {
+    // a new one each time: the SDK asks only for another, and refuses the same one twice
+    const token = await spotifyToken(true);
+
+    return send(200, { token, expiresAt: music.token?.expiresAt || 0 });
+  } catch (error) {
+    return send(error.status || 502, { error: error.message, why: error.why || 'spotify' });
+  }
+}
+
+/** The page's frame-src: the music origin, when its port is fixed (a page's policy is set when it loads). */
+export const musicFrameOrigin = () => (REDIRECT_PORT ? `http://127.0.0.1:${REDIRECT_PORT}` : null);
+
+/** The board as the speaker: the music origin kept up for a page's frame, and what that page needs to make it — the
+ *  frame's address and the secret its token is asked with, never the token. `failed`: the frame before it went wrong, and
+ *  how — in the log alone. */
+export async function musicPlayerUp(failed = null) {
+  if (failed) console.error('[peixairada] the music player in a page failed, made again:', failed);
+  if (setup.music?.off) throw failure(409, 'off', OFF_WORDS);
+  if (setup.music?.source !== 'spotify') throw failure(409, 'off', 'Spotify is not the source in the setup');
+  if (!spotifyKept()) throw failure(409, 'signin', 'sign in to Spotify first');
+
+  if (!streamingKept()) {
+    throw failure(
+      409,
+      'scope',
+      'sign in again: playing here wants Spotify’s streaming permission, new since you signed in',
+    );
+  }
+
+  if (!REDIRECT_PORT) throw failure(409, 'port', 'playing here wants the music listener on a fixed port');
+  const server = await originUp('player');
+
+  music.player ||= { secret: base64url(randomBytes(24)) };
+  say(); // the callback server's mark goes on
+
+  return { url: `http://127.0.0.1:${server.address().port}/player`, secret: music.player.secret };
 }
 
 /** The page the browser lands on after Spotify's: plain words, nothing of the request's said back. */
@@ -883,30 +1103,7 @@ export async function spotifyLogin() {
   endLogin();
   const verifier = base64url(randomBytes(48));
   const state = base64url(randomBytes(24));
-
-  const server = createServer((req, res) =>
-    callback(req, res).catch(() => res.headersSent || landing(res, 500, 'The board failed here.')),
-  );
-
-  server.on('clientError', (error, socket) => socket.destroy());
-
-  await new Promise((resolve, reject) => {
-    server.once('error', reject);
-    server.listen(REDIRECT_PORT, '127.0.0.1', () => resolve(undefined));
-  }).catch(error => {
-    if (error.code !== 'EADDRINUSE') throw error;
-    music.portTaken = true;
-    say();
-
-    throw failure(
-      409,
-      'port',
-      `port ${REDIRECT_PORT} is taken on this computer, and Spotify sends you back there: free it, or set SPOTIFY_REDIRECT_PORT to another and register that one`,
-    );
-  });
-
-  server.on('error', error => console.error('[peixairada] the Spotify sign-in listener:', error.message));
-  music.portTaken = false;
+  const server = await originUp('login');
   const redirect = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}/callback`;
 
   music.login = {
@@ -914,7 +1111,6 @@ export async function spotifyLogin() {
     verifier,
     redirect,
     clientId: cfg.clientId,
-    server,
     timer: setTimeout(() => {
       endLogin();
       say(); // the callback server's mark goes off
@@ -941,6 +1137,7 @@ export async function spotifyLogin() {
 export function musicLogout() {
   rmSync(TOKEN_FILE, { force: true });
   endLogin();
+  playerDown();
   Object.assign(music, { token: null, now: null, error: null, pauseUntil: 0, fails: 0, ducked: null, liked: null });
   music.library++;
   say();
@@ -1030,6 +1227,7 @@ export function musicSetupChanged(was = 'null') {
 
   if (sameApp && !!before.off === !!now?.off) return say();
   endLogin();
+  playerDown();
   Object.assign(music, { now: null, error: null, pauseUntil: 0, fails: 0, ducked: null, asked: false, liked: null });
   music.library++;
   if (!sameApp) music.token = null;

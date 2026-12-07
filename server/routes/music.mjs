@@ -1,6 +1,16 @@
 // Routes: music (2026-12-06) — what plays, the remote, the devices, the covers, what there is to play, signing in and out.
 import { json, jsonBody, NEXT } from '../http.mjs';
-import { musicAct, musicArt, musicDevices, musicLogout, musicSummary, musicTab, spotifyLogin } from '../music.mjs';
+import {
+  musicAct,
+  musicArt,
+  musicDevices,
+  musicLogout,
+  musicLook,
+  musicPlayerUp,
+  musicSummary,
+  musicTab,
+  spotifyLogin,
+} from '../music.mjs';
 import { musicAlbumsPick, musicCover, musicLibrary, musicOpened, musicQueue, musicSearch } from '../music-library.mjs';
 
 /** A failure as the page reads it: the source's own words and why (`signin`, `premium`, `device`, `rate`…). */
@@ -92,6 +102,23 @@ export async function musicRoutes(req, res, url, path) {
     } catch (error) {
       return refuse(res, error);
     }
+  }
+
+  // the board as the speaker (2026-12-06, the SDK version): the frame's address and the secret it asks its token with
+  if (req.method === 'POST' && path === '/api/music/player') {
+    const { failed } = await jsonBody(req);
+
+    try {
+      return json(res, 200, await musicPlayerUp(/^[a-z_]{1,40}$/.test(failed) ? failed : null));
+    } catch (error) {
+      return refuse(res, error);
+    }
+  }
+
+  // a look now, the player in the frame having said its state moved: every page follows
+  if (req.method === 'POST' && path === '/api/music/look') {
+    await musicLook();
+    return json(res, 200, musicSummary());
   }
 
   if (req.method === 'POST' && path === '/api/music/logout') {

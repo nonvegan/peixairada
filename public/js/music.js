@@ -14,6 +14,23 @@
 // `caps`, that night): YouTube Music has no queue to say, no devices, no sign-in, and a volume only where its player has
 // one. In the app it plays in a tab of the pane (`musicTabOpen`), the board's and no chat's, heard and told through the
 // shell (`window.peixMusic`, the `music` post; mac/Sources/Music.swift).
+// The board as the speaker too (2026-12-06, the SDK version; Settings › Music › Play on, prefs.musicHere): Spotify's Web
+// Playback SDK plays in a frame of the music listener's own origin (lib/musicframe.js) — never in this page, which holds
+// the board's key — so this window is one of your Spotify devices. The frame is spoken to by postMessage alone, its
+// messages taken from it at its origin alone; while it is the device playing, the remote's presses go to it.
+const mhere = {
+  frame: null,
+  origin: '', // the frame's, as the server named it
+  asking: false,
+  device: null, // the SDK's device id, once it is ready
+  err: null, // what the frame said went wrong, in its words
+  transfer: false, // play here once ready: Play on was set to this board
+  tries: 0, // the frame made again after Spotify refused it, since it last held
+  readyAt: 0,
+  againTimer: 0,
+  lookTimer: 0,
+};
+
 const mplay = {
   open: false,
   art: null, // {id, url}: the cover shown, a blob: of the server's bytes (the CSP lets in no new host)
@@ -116,7 +133,7 @@ function musicWords(music) {
           ? ', paused'
           : '';
 
-  return `${track.title} — ${track.artist}${how}${music.device ? ` · on ${music.device.name}` : ''}. Click for the player (⌥⌘Q)`;
+  return `${track.title} — ${track.artist}${how}${music.device ? ` · on ${musicDeviceName(music.device)}` : ''}. Click for the player (⌥⌘Q)`;
 }
 
 /** The bars, still unless it plays. */
@@ -132,10 +149,10 @@ function musicPhase() {
   if (fresh.length) phaseAnims();
 }
 
-/** Where it plays: this computer said so, any other device — or the player here, whose id is none — by its name. */
+/** Where it plays: this board and this computer said so, any other device — or the player here, whose id is none — by its name. */
 const musicWhere = ({ device }) =>
   device
-    ? `<span class="mwhere">${MI.device}<span>${device.here && device.id ? 'This computer' : esc(device.name)}</span></span>`
+    ? `<span class="mwhere">${MI.device}<span>${device.id && device.id === mhere.device ? 'This board' : device.here && device.id ? 'This computer' : esc(device.name)}</span></span>`
     : '';
 
 /** What the bar's segment shows: the parts ticked — the bars (still when paused), the cover at their right, title · artist
@@ -291,7 +308,7 @@ function musicStripHtml(music, track, parts) {
   const where = !has('device')
     ? ''
     : musicCan('devices', music) && music.device
-      ? `<button type="button" class="mswhere" data-m="where" aria-haspopup="dialog" title="On ${esc(music.device.name)} — play on another device">${musicWhere(music)}</button>`
+      ? `<button type="button" class="mswhere" data-m="where" aria-haspopup="dialog" title="On ${esc(musicDeviceName(music.device))} — play on another device">${musicWhere(music)}</button>`
       : musicWhere(music);
 
   return `${cover}${meta}${controls}${seek}${next || where ? `<div class="msfoot">${next}${where}</div>` : ''}`;
@@ -359,7 +376,7 @@ function musicPanelHtml() {
   const music = state.music || { state: 'off' };
   const name = MUSIC_NAMES[music.source] || 'Music';
 
-  const head = `<div class="mhd"><b>${esc(name)}</b><span class="mon">${music.device ? `on ${esc(music.device.name)}` : ''}</span><button type="button" class="cib" data-m="settings" title="Settings › Music" aria-label="Settings">${ICON.tune}</button></div>`;
+  const head = `<div class="mhd"><b>${esc(name)}</b><span class="mon">${music.device ? `on ${esc(musicDeviceName(music.device))}` : ''}</span><button type="button" class="cib" data-m="settings" title="Settings › Music" aria-label="Settings">${ICON.tune}</button></div>`;
 
   if (musicUnset(music)) {
     return `${head}<div class="mnone"><p>${esc(musicWords(music).replace(/^[^—]+— /, ''))}.</p><button type="button" class="btn" data-m="settings">Settings › Music</button></div>`;
@@ -385,7 +402,7 @@ function musicPanelHtml() {
             : mplay.devices
                 .map(
                   one =>
-                    `<li><button type="button" class="mdv${one.active ? ' on' : ''}" data-m="device" data-id="${esc(one.id)}" aria-pressed="${one.active}">${esc(one.name)}<small>${esc(one.here ? 'this computer' : one.kind || '')}</small></button></li>`,
+                    `<li><button type="button" class="mdv${one.active ? ' on' : ''}" data-m="device" data-id="${esc(one.id)}" aria-pressed="${one.active}">${esc(one.name)}<small>${esc(one.id === mhere.device ? 'this board' : one.here ? 'this computer' : one.kind || '')}</small></button></li>`,
                 )
                 .join('')
       }</ul>`;
@@ -568,9 +585,16 @@ function musicTake(said) {
   state.music = said && { ...said, ...Object.fromEntries(held) };
 }
 
-/** A press on the remote: the summary after it, said at once; a failure (false) in the card, in the source's words. */
+/** A press on the remote: the summary after it, said at once; a failure (false) in the card, in the source's words. While
+ *  this board is the device playing, the frame's player takes it, and its state comes back from there. */
 async function musicDo(what, extra = {}) {
   let done = false;
+
+  if (musicHereNow() && HERE_DOES.includes(what)) {
+    mplay.err = null;
+    musicHerePost(what, extra);
+    return true;
+  }
 
   try {
     musicTake(await api('POST', '/api/music', { do: what, ...extra }));
@@ -703,7 +727,217 @@ function musicChanged() {
   musicArtLoad();
   musicQueueLoad();
   homeSoon(); // its line among Home's facts
+  musicHereSync();
 }
+
+// ---- this board as the speaker (2026-12-06, the SDK version) -----------------------------------------------------------
+const HERE_DOES = ['toggle', 'play', 'pause', 'next', 'prev', 'seek', 'volume'];
+
+/** A device as the page names it: this board's own is *this board*. */
+const musicDeviceName = device => (device?.id && device.id === mhere.device ? 'this board' : device?.name || '');
+
+/** This board is the device playing. */
+const musicHereNow = (music = state.music) => !!mhere.device && music?.device?.id === mhere.device;
+
+const musicHereWanted = () =>
+  !!prefs.musicHere && state.music?.source === 'spotify' && !musicUnset() && !!state.music?.streaming;
+
+/** The frame made or let go, as Play on and the sign-in say. Its address and secret are the server's; the token is
+ *  never this page's. */
+async function musicHereSync(failed) {
+  const want = musicHereWanted();
+
+  if (!want && mhere.frame) return musicHereDrop();
+  if (!want || mhere.frame || mhere.asking) return;
+  mhere.asking = true;
+
+  try {
+    const { url, secret } = await api('POST', '/api/music/player', { failed });
+
+    if (musicHereWanted() && !mhere.frame) {
+      const frame = document.createElement('iframe');
+
+      frame.id = 'mframe';
+      frame.title = 'Spotify’s player';
+      frame.allow = 'encrypted-media; autoplay';
+      frame.tabIndex = -1;
+      frame.setAttribute('aria-hidden', 'true');
+      mhere.origin = new URL(url).origin;
+      frame.src = `${url}#${new URLSearchParams({ s: secret, board: location.origin })}`;
+      mhere.frame = frame;
+      mhere.err = null;
+      document.body.append(frame);
+    }
+  } catch (error) {
+    mhere.err = error.message;
+  } finally {
+    mhere.asking = false;
+  }
+
+  musicSetSync();
+}
+
+/** The frame gone, and with it this board as a device: what played here stops. */
+function musicHereDrop() {
+  clearTimeout(mhere.againTimer);
+  mhere.frame?.remove();
+
+  Object.assign(mhere, {
+    frame: null,
+    origin: '',
+    device: null,
+    transfer: false,
+    err: null,
+    tries: 0,
+    againTimer: 0,
+  });
+
+  musicSetSync();
+}
+
+/** The frame made anew, with what it was to do: after Spotify refused it, or by Try again. */
+function musicHereRemake(failed) {
+  clearTimeout(mhere.againTimer);
+  mhere.frame?.remove();
+  Object.assign(mhere, { frame: null, origin: '', device: null, againTimer: 0 });
+  return musicHereSync(failed);
+}
+
+/** What the SDK says went wrong, in words that say what to do; its own for the rest. */
+const HERE_WORDS = {
+  authentication_error:
+    'Spotify refused this board’s player. Check that Web Playback SDK is ticked for your app in Spotify’s dashboard, then try again',
+  account_error: 'Playing here wants Spotify Premium',
+  initialization_error:
+    'This browser cannot play Spotify’s protected audio (no Widevine): Chrome, Edge and Firefox can',
+  autoplay_failed: 'The browser wants a press first: press play',
+};
+
+const HERE_AGAIN = ['authentication_error', 'refused']; // a token refused, by Spotify or by a server started since
+const HERE_WAITS = [1500, 6000];
+const HERE_HELD_MS = 60_000; // a player up this long starts its tries over
+
+/** The frame's word on a failure. A refusal is tried again, twice, with a frame and a token anew; then it is said. */
+function musicHereFailed({ why, words }) {
+  if (mhere.againTimer || (why === 'connect' && mhere.err)) return; // the rest of the same failure
+  if (mhere.readyAt && Date.now() - mhere.readyAt > HERE_HELD_MS) mhere.tries = 0;
+
+  if (HERE_AGAIN.includes(why) && mhere.tries < HERE_WAITS.length) {
+    mhere.transfer ||= musicHereNow(); // what played here is to play here
+    mhere.device = null;
+    mhere.err = 'Spotify refused this board’s player: trying again…';
+    mhere.againTimer = setTimeout(() => musicHereRemake(why), HERE_WAITS[mhere.tries++]);
+    return;
+  }
+
+  mhere.err = HERE_WORDS[why] || String(words || why || 'Spotify’s player failed');
+}
+
+function musicHerePost(what, extra = {}) {
+  mhere.frame?.contentWindow?.postMessage({ peixPlayer: 1, do: what, ...extra }, mhere.origin);
+}
+
+/** Play here: the frame let play by a press, then Spotify told to move what plays to this board. */
+function musicHerePlay() {
+  if (!mhere.device) {
+    mhere.transfer = true;
+    return musicHereSync();
+  }
+
+  musicHerePost('activate');
+  musicDo('device', { id: mhere.device });
+}
+
+const HERE_CTL = /[\x00-\x1f\x7f-\x9f\u2028\u2029]+/g;
+const HERE_TURNS = /[\u202a-\u202e\u2066-\u2069]/g;
+
+/** The frame's word on a track made what it should be, as the server makes Spotify's (server/music-said.mjs): Spotify's own
+ *  script runs in there, and nothing stands between it and this page but this. */
+function hereTrack(track) {
+  if (!track || typeof track !== 'object') return null;
+
+  const words = value =>
+    typeof value === 'string' ? value.slice(0, 300).replace(HERE_CTL, ' ').replace(HERE_TURNS, '') : '';
+
+  const uriOf = (value, kinds) =>
+    typeof value === 'string' && new RegExp(`^spotify:(?:${kinds}):[A-Za-z0-9]{1,64}$`).test(value) ? value : null;
+
+  const uri = uriOf(track.uri, 'track|episode');
+
+  return {
+    id: uri ? uri.split(':')[2] : words(track.id),
+    uri,
+    title: words(track.title),
+    artist: words(track.artist),
+    artists: (Array.isArray(track.artists) ? track.artists : []).map(artist => ({
+      name: words(artist?.name),
+      uri: uriOf(artist?.uri, 'artist'),
+    })),
+    album: words(track.album),
+    albumUri: uriOf(track.albumUri, 'album'),
+    durationMs: musicWhole(track.durationMs),
+    kind: uri?.startsWith('spotify:episode:') ? 'episode' : 'track',
+  };
+}
+
+/** The SDK's own word on what plays here, drawn at once; the server asked to look, so every page follows. */
+function musicHereState(now) {
+  const music = state.music;
+
+  if (!now || !music || musicUnset(music)) return;
+  if (!now.paused) mhere.err = null; // it plays: whatever was wrong is over
+  const said = hereTrack(now.track);
+  const same = !!said && music.track?.id === said.id;
+  const track = said && { ...said, art: same && !!music.track.art };
+
+  state.music = {
+    ...music,
+    state: now.paused ? 'paused' : 'playing',
+    progressMs: Math.max(0, Number(now.position) || 0),
+    at: Date.now(),
+    track: track || music.track,
+    liked: !track || same ? music.liked : null, // another song: not known till the server looks
+    device: musicHereNow(music)
+      ? music.device
+      : { id: mhere.device, name: 'peixAIrada', kind: 'Computer', volume: null, active: true, canVolume: true },
+  };
+
+  musicChanged();
+  clearTimeout(mhere.lookTimer);
+
+  mhere.lookTimer = setTimeout(async () => {
+    try {
+      musicTake(await api('POST', '/api/music/look', {}));
+      musicChanged();
+    } catch {} // the poll follows anyway
+  }, 300);
+}
+
+// what the frame says — from that frame, at its origin, alone
+addEventListener('message', event => {
+  if (!mhere.frame || event.source !== mhere.frame.contentWindow || event.origin !== mhere.origin) return;
+  const said = event.data;
+
+  if (!said?.peixPlayer) return;
+
+  if (said.type === 'ready') {
+    clearTimeout(mhere.againTimer);
+    mhere.againTimer = 0;
+    mhere.device = String(said.device || '') || null;
+    mhere.readyAt = Date.now();
+    mhere.err = null;
+
+    if (mhere.transfer && mhere.device) {
+      mhere.transfer = false;
+      musicHerePlay();
+    }
+  } else if (said.type === 'gone') mhere.device = null;
+  else if (said.type === 'error') musicHereFailed(said);
+  else if (said.type === 'state') return musicHereState(said.now);
+
+  musicSetSync();
+  musicDraw();
+});
 
 /** Shuffle and repeat, as the launcher says them: what a press would do, none Spotify does not let for what plays. */
 function musicModeRows(music) {
@@ -837,6 +1071,7 @@ function musicPress(button) {
 
   if (what === 'device') {
     mplay.devOpen = false;
+    if (button.dataset.id === mhere.device) musicHerePost('activate'); // a press: the browser lets this window play
     return musicDo('device', { id: button.dataset.id });
   }
 
@@ -985,7 +1220,7 @@ function musicSetSync() {
   const youtube = cfg?.source === 'youtube';
 
   // YouTube Music has no app's ID, no sign-in and no callback of the board's: its own row in their place
-  for (const sel of ['#musicIdRow', '#musicSignRow', '#musicHow']) $(sel).hidden = youtube;
+  for (const sel of ['#musicIdRow', '#musicSignRow', '#musicHereRow', '#musicHow']) $(sel).hidden = youtube;
   for (const sel of ['#musicYtRow', '#musicYtHow']) $(sel).hidden = !youtube;
   if (youtube) musicYtSync(music, off);
   musicRowOff('#musicIdRow', off || !cfg?.source, off ? MUSIC_OFF_WHY : undefined);
@@ -1017,9 +1252,25 @@ function musicSetSync() {
           (music.state === 'unknown'
             ? 'Asking Spotify what plays…'
             : music.device
-              ? `${music.state === 'playing' ? 'Playing' : 'Ready'} on ${music.device.name}`
+              ? `${music.state === 'playing' ? 'Playing' : 'Ready'} on ${musicDeviceName(music.device)}`
               : 'Nothing playing on any device')
         : why || 'In your browser, on Spotify’s own page — the board never sees your password';
+  }
+
+  $('#musicHere').value = prefs.musicHere ? 'board' : 'devices';
+  musicRowOff('#musicHereRow', off || !signed, off ? MUSIC_OFF_WHY : undefined);
+
+  $('#musicHereAgain').hidden = !(signed && !off && prefs.musicHere && mhere.err && !mhere.againTimer && !mhere.device);
+
+  if (signed && !off && prefs.musicHere) {
+    $('#musicHereSay').textContent = !music.streaming
+      ? 'Sign in again: playing here wants Spotify’s streaming permission, new since you signed in'
+      : mhere.err ||
+        (musicHereNow(music)
+          ? 'Playing here — a reload or closing the window stops it'
+          : mhere.device
+            ? 'Ready: “peixAIrada” is one of your Spotify devices'
+            : 'Starting Spotify’s player…');
   }
 
   $('#musicSign').textContent = signed ? 'Sign out' : music.signingIn ? 'Sign in again…' : 'Sign in…';
@@ -1143,3 +1394,17 @@ $('#musicLower').addEventListener('change', event => {
 });
 
 $('#musicResume').addEventListener('change', event => putMusic({ resume: event.target.checked }, event.target));
+
+$('#musicHereAgain').addEventListener('click', () => {
+  Object.assign(mhere, { tries: 0, err: null, transfer: true }); // a press: what Play on does
+  musicHereRemake();
+  musicSetSync();
+});
+
+$('#musicHere').addEventListener('change', event => {
+  prefs.musicHere = event.target.value === 'board';
+  savePrefs();
+  if (prefs.musicHere) musicHerePlay();
+  else musicHereDrop();
+  musicSetSync();
+});

@@ -184,6 +184,7 @@ const prefs = {
   musicParts: ['cover', 'bars', 'title', 'artist', 'progress', 'time', 'controls'], // …and what it shows on the bar (2026-12-06, midnight; the line 2026-12-08): of MUSIC_PARTS
   musicListParts: 'cover bars title artist album device progress time controls modes volume next'.split(' '), // …under the list: all of it, it has the room (2026-12-06, night)
   musicHeight: null, // the rows' part of the player's card, as dragged (2026-12-07); none, the card's own
+  musicHere: false, // this browser plays it (2026-12-06, the SDK version: a frame of the music origin's), else the devices
   peopleCompact: true,
   changesScope: 'turn',
   editor: 'vscode',

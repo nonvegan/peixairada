@@ -276,6 +276,8 @@ app, a speaker, a browser —; the board shows it and has its buttons: in the st
   double-click there puts it back. Signed in before there was a Library tab, you sign in once more there.
 - **⌥⌘L, then `*`** and a few words finds a song from anywhere: ⏎ plays it, ⌥⏎ adds it to the queue, → opens an artist, an
   album or a playlist. `*` alone lists your playlists.
+- **The board can play Spotify itself**: Settings › Music, *Play on: This board*. It is then one more of your Spotify
+  devices, in that browser; a reload or the window closed stops it.
 - **YouTube Music** has no API: the board drives the player already playing it, with no search, queue or library.
 
 Spotify gives an app of one's own the songs of your own playlists only: one of somebody else's plays, unlisted.

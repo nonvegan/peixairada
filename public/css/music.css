@@ -730,3 +730,20 @@
 :is(#musicp, #mstrip)[data-no~='seek'] input[data-m='seek'] {
   pointer-events: none;
 }
+
+/* The board as the speaker (2026-12-06, the SDK version): Spotify's player in a frame of its own origin, out of sight —
+   as the SDK's own frame inside it is: no size, a pixel off the edge, never under the pointer. */
+#mframe {
+  position: fixed;
+  left: -1px;
+  bottom: 0;
+  width: 0;
+  height: 0;
+  border: 0;
+  pointer-events: none;
+}
+
+/* Play on's row with Try again up (2026-12-06): the button between the words and the select, on one line */
+.pop #musicHereRow:has(#musicHereAgain:not([hidden])) {
+  grid-template-columns: minmax(0, 1fr) auto auto;
+}

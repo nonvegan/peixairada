@@ -72,6 +72,11 @@ export default [
     files: ['scripts/**', 'test/**', 'lib/cdp.mjs'],
     languageOptions: { globals: { ...globals.node, ...globals.browser } },
   },
+  // the music player's frame (2026-12-06): a page of its own, served by the music listener, Spotify's SDK beside it
+  {
+    files: ['lib/musicframe.js'],
+    languageOptions: { sourceType: 'script', globals: { ...globals.browser, Spotify: 'readonly' } },
+  },
   {
     files: ['public/page.js'],
     languageOptions: { sourceType: 'script', globals: pageGlobals },
