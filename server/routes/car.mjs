@@ -13,7 +13,7 @@ import {
   registerApp,
   sayCar,
 } from '../car/car.mjs';
-import { carAct, lookAtPairing } from '../car/control.mjs';
+import { carAct, carWake, lookAtPairing } from '../car/control.mjs';
 import { carHistory, carLog } from '../car/history.mjs';
 import { keepSecret, makeKey, teslaLogin } from '../car/tesla.mjs';
 import { json, jsonBody, NEXT } from '../http.mjs';
@@ -22,6 +22,7 @@ import { json, jsonBody, NEXT } from '../http.mjs';
 const POSTS = {
   '/api/car/open': () => carOpened(), // the card opened: what is old is asked again
   '/api/car/read': () => carAsk(), // ↻: the car itself, never by waking it
+  '/api/car/wake': () => carWake(), // a sleeping car woken, then read: 2¢ and up to a minute
   '/api/car/act': body => carAct(body), // {do: climateOn | climateOff | temperature {celsius} | chargeStart | chargeStop | chargeLimit {percent} | lock | trunk | flash, wake}
   '/api/car/secret': body => keepSecret(body.secret), // kept in the state folder, never said again
   '/api/car/key': () => makeKey(), // a key pair, once
