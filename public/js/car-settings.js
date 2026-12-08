@@ -333,7 +333,7 @@ export default {
 `;
 
 function carCarSync(cfg, said) {
-  const { app, car } = said;
+  const { app } = said;
   const off = cfg.off ? 'The car is off — the switch above' : app.signedIn ? '' : 'Sign in first';
   const cars = app.cars.length ? app.cars : app.picked ? [{ id: app.picked, name: said.name, model: said.model }] : [];
 
@@ -349,17 +349,10 @@ function carCarSync(cfg, said) {
     $('#carPick').value = app.picked || '';
   }
 
-  const units = car?.units;
-
   $('#carPickRow').hidden = cars.length === 1 && !!app.picked; // nothing to pick
 
-  carRow(
-    '#carPickRow',
-    off,
-    units
-      ? `In its own units: ${units.miles ? 'mi' : 'km'}, ${units.fahrenheit ? '°F' : '°C'}`
-      : 'Its units are the car’s own',
-  );
+  carRow('#carPickRow', off, 'Another one starts its history over');
+  carUnitsSync(said, cfg.off ? off : '');
 
   const { fleet } = app;
   const link = cfg.domain ? `https://tesla.com/_ak/${cfg.domain}` : '';
@@ -407,6 +400,29 @@ function carCarSync(cfg, said) {
   $('#carHome').textContent = app.home ? 'Here, instead' : 'Here, now';
   if (app.home && !app.place) $('#carHome').disabled = true;
   $('#carHomeGone').hidden = !app.home;
+}
+
+// what the numbers are said in (2026-12-08): the car's own, or yours
+const CAR_UNITS = [
+  ['#carDistance', 'distance', own => (own.miles ? 'mi' : 'km'), 'Its range, its drives, how far from home'],
+  [
+    '#carTemperature',
+    'temperature',
+    own => (own.fahrenheit ? '°F' : '°C'),
+    'Inside, outside, what the climate is set to',
+  ],
+];
+
+function carUnitsSync({ car, defaults }, off) {
+  if (!defaults.units) return; // a server from before it
+
+  for (const [sel, key, ownOf, words] of CAR_UNITS) {
+    const own = car?.ownUnits;
+
+    $(sel).options[0].textContent = own ? `As in the car (${ownOf(own)})` : 'As in the car';
+    if (!carPutting) $(sel).value = carSet('units', key);
+    carRow(`${sel}Row`, off, words);
+  }
 }
 
 const CAR_NUMBERS = [
@@ -680,6 +696,10 @@ for (const [sel, part, key] of CAR_NUMBERS) {
 
 for (const [sel, part, key] of CAR_SWITCHES) {
   $(sel).addEventListener('change', event => putCar({ [part]: { [key]: event.target.checked } }, event.target));
+}
+
+for (const [sel, key] of CAR_UNITS) {
+  $(sel).addEventListener('change', event => putCar({ units: { [key]: event.target.value } }, event.target));
 }
 
 $('#carPick').addEventListener('change', event => {

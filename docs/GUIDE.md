@@ -281,6 +281,8 @@ Its battery on the status bar, its state on a card, and the controls you let it 
   took of the battery, its Wh/km — and every charge. A drive the board did not see on the road is told by what it left: *by 13:24*
   is when it was parked again, and short ones close together can be one. The Wh/km come once the board has seen a charge of 4 kWh
   or more. *Commands* is every command this board sent, and why one was not done. What your phone did is not there.
+- **Its units are the car's own**, as its screen has them, or the ones you pick in Settings › Car: km or miles, °C or °F, the history
+  with them.
 - **It can tell you** when it is charged, when charging stopped early, when the battery is low (below a % of yours; off
   to begin with) and when it was left open or unlocked away from home (after minutes of yours).
 
@@ -481,7 +483,7 @@ or *key* to find a setting wherever it is):
   project ⌥⌘O starts a chat in, a colour per project, and the projects you hid.
 - **Jira** — your site, email and API token (the token goes to your keychain, never into the file).
 - **Chat** — the chat's repo: a new one, one you're in, an invitation to join; or leaving it (see below).
-- **Car** — your Tesla: the app it goes through, how often it is read, what it tells you, its controls (see above).
+- **Car** — your Tesla: the app it goes through, its units, how often it is read, what it tells you, its controls (see above).
 - **Updates & access** — where the board's update stands, what it follows (releases, or every commit) and whether it
   updates itself (off to begin with: the status bar says when a release came, and *Update now* takes it), whether the board's key is required yet and a new key
   (every browser then asks for it again), and where the setup file is.
