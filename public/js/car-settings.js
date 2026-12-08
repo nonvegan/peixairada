@@ -4,9 +4,9 @@
 // at Tesla, its form field by field; what Tesla gave you (the region, the ID, the secret — written, never read back); the
 // app registered and your account signed in. A fifth is yours to skip (`prefs.carNoKey`): the board's key on the car, which
 // its controls want and showing it does not — till it is there their switches are off and cannot be turned. All done, they
-// are one row, and a press away. Then what the bar shows, which controls the card has, what calls you, home, and behind a
-// press how often it is read and what that costs. Everything but the bar's parts and the skip is the server's: `setup.car`
-// for what is yours to set, its own files for what is secret.
+// are one row, and a press away. Then what the bar shows, which buttons the card has and whether each may be used, what
+// calls you, home, the units, and behind a press how often it is read and what that costs. Everything but the bar's parts,
+// the card's buttons and the skip is the server's: `setup.car` for what is yours to set, its own files for what is secret.
 const carCfg = () => state.config?.car || null;
 
 const CAR_KEY_PATH = '/.well-known/appspecific/com.tesla.3p.public-key.pem';
@@ -455,6 +455,13 @@ const carSet = (part, key) => {
 
 const CAR_KEYLESS = 'Once the car has the board’s key';
 
+const CAR_SHOWN = [
+  ['#carShowClimate', 'climate'],
+  ['#carShowCharging', 'charging'],
+  ['#carShowWindows', 'windows'],
+  ['#carShowDoors', 'doors'],
+];
+
 /** Why a group of controls cannot be turned on yet, or nothing. */
 function carBars({ app }, group) {
   if (!['climate', 'charging', 'windows', 'doors', 'unlock'].includes(group)) return '';
@@ -587,15 +594,20 @@ function carSetSync() {
     'Then once, till it is shut',
   );
 
-  for (const [sel, group, words] of [
-    ['#carCtlClimateRow', 'climate', 'On, off and its temperature'],
-    ['#carCtlChargingRow', 'charging', 'Start, stop and the limit'],
-    ['#carCtlWindowsRow', 'windows', 'Vent them, and close them. Never on the road'],
-    ['#carCtlDoorsRow', 'doors', 'When it was left unlocked'],
-    ['#carCtlUnlockRow', 'unlock', 'From the card too. It asks you first, and never on the road'],
+  for (const [group, words] of [
+    ['climate', 'On, off and its temperature'],
+    ['charging', 'Start, stop and the limit'],
+    ['windows', 'Vent them, and close them. Never on the road'],
+    ['doors', 'Lock them, when it was left unlocked'],
+    ['unlock', 'It asks you first, and never on the road'],
   ]) {
-    carRow(sel, off || carBars(said, group), words);
+    const bars = carBars(said, group);
+
+    carRow(CTL_ROW[group], off, bars || words);
+    $(CTL_ROW[group].replace(/Row$/, '')).disabled = !!(off || bars); // on the card it can be all the same
   }
+
+  for (const [sel, button] of CAR_SHOWN) $(sel).checked = carShows(button);
 
   $('#carKeylessRow').hidden = !app.signedIn || !Object.keys(can).some(group => carBars(said, group) === CAR_KEYLESS);
 
@@ -696,6 +708,10 @@ for (const [sel, part, key] of CAR_NUMBERS) {
 
 for (const [sel, part, key] of CAR_SWITCHES) {
   $(sel).addEventListener('change', event => putCar({ [part]: { [key]: event.target.checked } }, event.target));
+}
+
+for (const [sel, button] of CAR_SHOWN) {
+  $(sel).addEventListener('change', event => setCarShown(button, event.target.checked));
 }
 
 for (const [sel, key] of CAR_UNITS) {

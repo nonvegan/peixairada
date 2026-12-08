@@ -200,65 +200,70 @@
 :is(#carp, #carDlg) .clog .ic.st {
   color: var(--muted);
 }
-/* what can be pressed: a disc with its mark, beside it its name over how it stands; as wide as its words, not as its share
-     of the row */
+/* its buttons (2026-12-08): one size, side by side, each its mark beside its name over how it stands. On, open or unlocked
+     is the ink; one with nothing to press has no ground */
 #carp .cpress {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 6px;
-  margin: -3px -5px;
-}
-#carp .cpress.two {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+  gap: 5px;
 }
-#carp .cpress.two > * {
-  justify-self: start;
-}
-#carp .cpress > * {
+#carp .cpress > button {
   display: grid;
-  grid-template-columns: auto auto;
+  grid-template-columns: 14px minmax(0, 1fr);
   column-gap: 7px;
   align-items: center;
-  padding: 2px 7px 2px 4px;
+  padding: 3px 7px;
   border: 1px solid transparent;
   border-radius: var(--r-3);
-  background: none;
+  background: var(--ctl);
   color: var(--muted);
   font: inherit;
   font-size: var(--fs-2xs);
   line-height: 1.25;
   text-align: left;
-}
-#carp .cpress > button {
+  white-space: nowrap;
   cursor: pointer;
 }
 #carp .cpress > button:hover:not(:disabled) {
-  background: var(--ctl);
+  background: var(--ctl-hi);
+}
+#carp .cpress > button:active:not(:disabled) {
+  scale: 0.97;
 }
 #carp .cpress > button:disabled {
-  opacity: 0.5;
   cursor: default;
 }
-#carp .cpress i {
-  display: grid;
-  place-items: center;
-  grid-row: 1 / 3;
-  width: 26px;
-  height: 26px;
-  border-radius: 50%;
-  background: var(--ctl);
-  color: var(--muted);
+#carp .cpress > button:disabled:not(.asking, .no) {
+  opacity: 0.5;
 }
-#carp .cpress i.lit {
-  background: var(--ctl-hi);
-  color: var(--ink);
+#carp .cpress .ic {
+  grid-row: 1 / 3;
 }
 #carp .cpress b {
   font-size: var(--fs-xs);
 }
 #carp .cpress small {
+  overflow: hidden;
   font-size: inherit;
+  text-overflow: ellipsis;
+}
+#carp .cpress .lit :is(.ic, small) {
+  color: var(--ink);
+}
+#carp .cpress > button.lit:not(.no) {
+  background: var(--ctl-hi);
+}
+#carp .cpress > button.lit:not(.no, :disabled):hover {
+  background: color-mix(in srgb, var(--ink) 18%, transparent);
+}
+#carp .cpress > button.no {
+  background: none;
+}
+#carp .cpress > button.no b {
+  color: var(--muted);
+}
+#carp .cpress > button.no:hover:not(:disabled) {
+  background: var(--ctl);
 }
 /* asleep: the line itself is what wakes it */
 #carp .uverd .czz {
@@ -710,6 +715,26 @@
 /* the row above it not there: no rule over the list's first */
 .pop #spCar .srow.set[hidden]:first-child + .srow.set::before {
   content: none;
+}
+/* a button's two switches, under their names: on the card, and let */
+#spCar .ctwo,
+#spCar .sgh .ccols {
+  display: grid;
+  grid-template-columns: 44px 44px;
+  justify-items: center;
+  margin-right: -7px; /* the last under the panes' other switches */
+}
+#spCar .ctwo .sw:only-child {
+  grid-column: 2;
+}
+#spCar .sgh:has(.ccols) {
+  display: flex;
+  justify-content: space-between;
+  margin-right: 12px;
+}
+#spCar .sgh .ccols {
+  font-size: var(--fs-xs);
+  font-weight: 400;
 }
 /* how often it is read: a row, the rest behind its press — a search finds them all the same */
 #settings:not(.finding) #carReads.shut > :not(#carReadRow) {
