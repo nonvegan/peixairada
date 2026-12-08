@@ -104,6 +104,16 @@ test('a reading over another: the newer of each part, the place kept where none 
   const { body } = mergeCar({ ...live, body: { ...live.body, tyres } }, locks);
 
   assert.deepEqual([body.locked, body.odoKm, body.tyres], [false, 41_229.9, tyres]);
+
+  // a car just up measures no temperature yet: the last ones, and when they were read, till it does
+  const blank = at => readCar(answer({ climate_state: { inside_temp: null, outside_temp: null } }, at), at);
+  const up = mergeCar(mergeCar(live, blank(NOW + MIN)), blank(NOW + 2 * MIN));
+
+  assert.deepEqual([up.climate.inside, up.climate.tempAt], [14.2, live.climate.at]);
+  assert.equal(up.climate.at, NOW + 2 * MIN);
+  const warm = readCar(answer({ climate_state: { inside_temp: 18 } }, NOW + 3 * MIN), NOW + 3 * MIN);
+
+  assert.deepEqual([mergeCar(up, warm).climate.inside, mergeCar(up, warm).climate.tempAt], [18, undefined]);
 });
 
 test('where it is: home, away, the road, not known — never the place', () => {
