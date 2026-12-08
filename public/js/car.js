@@ -103,6 +103,13 @@ const carWants = car => [
 /** When it is charged, as far as it goes. */
 const chargedAt = charge => (charge.mins == null ? null : hhmm(charge.at + charge.mins * 60_000));
 
+/** How long, in one unit: what it is said of is known to the board's look, not to the minute. */
+const howLong = ms => {
+  const mins = Math.max(1, Math.round(ms / 60_000));
+
+  return mins < 60 ? `${mins} min` : mins < 48 * 60 ? `${Math.floor(mins / 60)} h` : `${Math.floor(mins / 1440)} days`;
+};
+
 const hoursMins = mins =>
   mins < 60 ? `${mins} min` : `${Math.floor(mins / 60)} h${mins % 60 ? ` ${String(mins % 60).padStart(2, '0')}` : ''}`;
 
@@ -193,7 +200,7 @@ function carSeg() {
 /** A time gone by: the minute today, the day before it else. */
 const whenPast = ts => (dayOf(ts) === 'Today' ? hhmm(ts) : `${dayOf(ts)} ${hhmm(ts)}`);
 
-// the marks of what can be pressed and of the log, in the colour of how the thing stands (`--tone`)
+// the marks of what can be pressed and of the log, in no colour: lit is the ink (2026-12-08)
 const CAR_ICON = {
   moon: '<path d="M13 9.5A5.5 5.5 0 0 1 6.5 3 5.5 5.5 0 1 0 13 9.5Z"/>',
   bolt: '<path d="M8.8 1.8 3.8 9h3.7l-.6 5.2L12 7H8.2z"/>',
@@ -201,14 +208,11 @@ const CAR_ICON = {
   fan: '<path d="M8 8.2c-.9-2.6-.6-5.2 1.3-6 1.6-.6 2.7 1 1.9 2.7-.6 1.3-2 2.3-3.2 3.3Zm0 0c2.6-.9 5.2-.6 6 1.3.6 1.6-1 2.7-2.7 1.9C10 10.8 9 9.4 8 8.2Zm0 0c.9 2.6.6 5.2-1.3 6-1.6.6-2.7-1-1.9-2.7.6-1.3 2-2.3 3.2-3.3Zm0 0c-2.6.9-5.2.6-6-1.3-.6-1.6 1-2.7 2.7-1.9C6 5.6 7 7 8 8.2Z"/>',
   locked: '<rect x="3.5" y="7.2" width="9" height="6.3" rx="1.6"/><path d="M5.5 7.2V5a2.5 2.5 0 0 1 5 0v2.2"/>',
   unlocked: '<rect x="3.5" y="7.2" width="9" height="6.3" rx="1.6"/><path d="M5.5 7.2V5a2.5 2.5 0 0 1 4.8-1"/>',
-  trunk: '<path d="M2.5 8.5h11v4h-11zM2.5 8.5 4 3.8 12.6 2M6.5 10.5h3"/>',
-  flash: '<path d="M9 4c3 0 4.5 1.7 4.5 4S12 12 9 12ZM2.5 5.2h3.7M2 8h4.2M2.5 10.8h3.7"/>',
   days: '<path d="M2.5 12.5 6 8.5l2.5 2 5-6.5M13.5 7.5V4H10"/>',
   set: '<path d="M2.5 4.5h6M12 4.5h1.5M2.5 11.5H4M7.5 11.5h6"/><circle cx="10.2" cy="4.5" r="1.7"/><circle cx="5.8" cy="11.5" r="1.7"/>',
 };
 
-const carIcon = (name, tone = '') =>
-  `<svg class="ic st${tone && ` c-${tone}`}" viewBox="0 0 16 16" aria-hidden="true">${CAR_ICON[name]}</svg>`;
+const carIcon = name => `<svg class="ic st" viewBox="0 0 16 16" aria-hidden="true">${CAR_ICON[name] || ''}</svg>`;
 
 /** Where it stands, as far as it is known and you set a home. */
 const carAt = ({ where, units }) =>
@@ -260,6 +264,7 @@ function carSub(said) {
       : '';
 
   return [
+    carAsleep(said) && said.asleepAt ? `For ${howLong(Date.now() - said.asleepAt)}` : '',
     road,
     power,
     car.driving || body?.locked == null ? '' : body.locked ? 'Locked' : carLeft(car) ? '' : 'Unlocked', // left so, said above
@@ -347,11 +352,8 @@ const ASK_SAYS = {
   chargeStop: () => 'stop charging',
   chargeLimit: ({ percent }) => `set the limit to ${percent}%`,
   lock: () => 'lock it',
-  trunk: () => `${trunkOpen() ? 'close' : 'open'} the trunk`,
-  flash: () => 'flash the lights',
+  unlock: () => 'unlock it',
 };
-
-const trunkOpen = () => !!state.car.car.body?.open?.includes('trunk');
 
 // each command's mark in the log
 const ACT_ICON = {
@@ -363,33 +365,26 @@ const ACT_ICON = {
   chargeStop: 'bolt',
   chargeLimit: 'bolt',
   lock: 'locked',
-  trunk: 'trunk',
-  flash: 'flash',
+  unlock: 'unlocked',
 };
 
-/** What can be pressed, always in the same order: a mark lit in the colour of how it stands, its name, and how it stands.
- *  Locked is no button: there is no unlocking from here. */
+/** What can be pressed, always in the same order: a mark, lit while on or unlocked, its name, and how it stands.
+ *  Locked is no button while unlocking is off in Settings, as it is to begin with. */
 function carButtons(said) {
   const { car, can, doing } = said;
   const { body, charge, climate } = car;
 
-  const slot = (what, icon, name, stands, tone = '') => {
-    const inside = `<i class="${tone && `c-${tone}`}">${carIcon(icon)}</i><b>${name}</b><small>${doing && doing.what === what ? 'Asking…' : stands}</small>`;
+  const slot = (what, icon, name, stands, lit) => {
+    const inside = `<i${lit ? ' class="lit"' : ''}>${carIcon(icon)}</i><b>${name}</b><small>${doing && doing.what === what ? 'Asking…' : stands}</small>`;
 
     return what
       ? `<button type="button" data-do="${what}" title="${esc(carSays(ASK_SAYS[what]({})))}"${doing ? ' disabled' : ''}>${inside}</button>`
-      : `<span title="Unlocking stays on your phone">${inside}</span>`;
+      : `<span title="Its switch is off in Settings › Car">${inside}</span>`;
   };
 
   return [
     can.climate === 'on' && climate
-      ? slot(
-          climate.on ? 'climateOff' : 'climateOn',
-          'fan',
-          'Climate',
-          climate.on ? 'On' : 'Off',
-          climate.on ? 'spend' : '',
-        )
+      ? slot(climate.on ? 'climateOff' : 'climateOn', 'fan', 'Climate', climate.on ? 'On' : 'Off', climate.on)
       : '',
     can.charging === 'on' && (car.charging || ['stopped', 'nopower'].includes(charge.state))
       ? slot(
@@ -397,22 +392,18 @@ function carButtons(said) {
           'bolt',
           'Charge',
           car.charging ? 'On' : 'Stopped',
-          car.charging ? 'watch' : '',
+          car.charging,
         )
       : '',
-    can.doors === 'on' && body?.locked != null
+    body?.locked != null && (can.doors === 'on' || can.unlock === 'on')
       ? slot(
-          body.locked ? '' : 'lock',
+          body.locked ? can.unlock === 'on' && !car.driving && 'unlock' : can.doors === 'on' && 'lock',
           body.locked ? 'locked' : 'unlocked',
           'Doors',
           body.locked ? 'Locked' : 'Unlocked',
-          body.locked ? 'fine' : 'warn',
+          !body.locked,
         )
       : '',
-    can.doors === 'on' && !car.driving
-      ? slot('trunk', 'trunk', 'Trunk', trunkOpen() ? 'Open' : 'Closed', trunkOpen() ? 'warn' : '')
-      : '',
-    can.doors === 'on' ? slot('flash', 'flash', 'Lights', 'Flash') : '',
   ].join('');
 }
 
@@ -430,7 +421,7 @@ function carPressable(said) {
 
     const [words, yes] = ask.wake
       ? [`<b>Wake it${does ? ` and ${does}` : ' for fresh numbers'}?</b> Up to a minute, and 2¢.`, 'Wake it']
-      : [`<b>${carSays(does)}?</b>`, trunkOpen() ? 'Close it' : 'Open it'];
+      : [`<b>${carSays(does)}?</b>`, 'Unlock'];
 
     return `<div class="ugraph" role="group" aria-label="Asked first"><span>${words}</span><div class="ugt"><button type="button" aria-pressed="true" data-car="yes">${yes}</button><button type="button" data-car="no">Not now</button></div></div>`;
   }
@@ -451,7 +442,8 @@ const ACT_SAYS = {
   chargeStop: () => 'Stop charging',
   chargeLimit: value => `Charge limit to ${value}%`,
   lock: () => 'Lock',
-  trunk: value => (value == null ? 'The trunk' : value ? 'Close the trunk' : 'Open the trunk'),
+  unlock: () => 'Unlock',
+  trunk: () => 'The trunk', // no longer sent (2026-12-08), nor the lights: what was is in the log for its 40 days
   flash: () => 'Flash the lights',
 };
 
@@ -499,7 +491,7 @@ function carLogHtml() {
       act.woke && 'The car was woken for it',
     ].filter(Boolean);
 
-    return `<li class="uw"><div class="l1"><span class="n">${carIcon(ACT_ICON[act.what], act.came === 'done' ? 'none' : 'warn')}${act.came === 'done' ? '' : '!'}${esc(actWords(act, units))}</span><time>${hhmm(act.at)}</time></div>${under.length ? `<div class="l3"><span>${esc(under.join('. '))}</span></div>` : ''}</li>`;
+    return `<li class="uw"><div class="l1"><span class="n">${carIcon(ACT_ICON[act.what])}${act.came === 'done' ? '' : '!'}${esc(actWords(act, units))}</span><time>${hhmm(act.at)}</time></div>${under.length ? `<div class="l3"><span>${esc(under.join('. '))}</span></div>` : ''}</li>`;
   };
 
   return `<div class="clog" tabindex="0" role="region" aria-label="The commands this board sent">${[...days]
@@ -742,7 +734,7 @@ function carNo() {
 
 /** One control, as it is pressed. */
 function carDo(what, args = {}) {
-  if (what === 'trunk' || carAsleep(state.car)) carAskFirst(what, args);
+  if (what === 'unlock' || carAsleep(state.car)) carAskFirst(what, args);
   else carSend('/api/car/act', { do: what, ...args, wake: false });
 }
 
@@ -1125,6 +1117,7 @@ function carRows() {
   }
 
   if (can.doors === 'on' && car.body?.locked === false) does(`Lock ${name}`, 'lock');
+  if (can.unlock === 'on' && car.body?.locked && !car.driving) does(`Unlock ${name}`, 'unlock');
   return rows;
 }
 

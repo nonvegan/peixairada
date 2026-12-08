@@ -170,7 +170,7 @@ export async function startFakeTesla({ asleep = false, deny = false, grant = nul
     }
 
     if (what === 'lock') body.locked = true;
-    if (what === 'trunk') body.rt = body.rt ? 0 : 1;
+    if (what === 'unlock') body.locked = false;
     fake.did.push(value === undefined ? what : `${what} ${value}`);
     return null;
   };
@@ -186,7 +186,7 @@ export async function startFakeTesla({ asleep = false, deny = false, grant = nul
   const readCommand = (domain, bytes) => {
     const fields = unpack(bytes);
 
-    if (domain === 2) return fields.get(2) === 1 ? ['lock'] : fields.has(4) ? ['trunk'] : ['unknown'];
+    if (domain === 2) return [{ 0: 'unlock', 1: 'lock' }[fields.get(2)] || 'unknown'];
     const [[field, body]] = unpack(fields.get(2));
     const said = unpack(body);
 
@@ -194,7 +194,7 @@ export async function startFakeTesla({ asleep = false, deny = false, grant = nul
     if (field === 14) return ['temperature', floatOf(said.get(6))];
     if (field === 6) return [said.has(2) ? 'chargeStart' : 'chargeStop'];
     if (field === 5) return ['chargeLimit', said.get(1)];
-    return field === 26 ? ['flash'] : ['unknown'];
+    return ['unknown'];
   };
 
   const clockNow = () => Math.floor((Date.now() - began) / 1000);
@@ -350,8 +350,7 @@ export async function startFakeTesla({ asleep = false, deny = false, grant = nul
     charge_stop: () => ['chargeStop'],
     set_charge_limit: body => ['chargeLimit', body.percent],
     door_lock: () => ['lock'],
-    actuate_trunk: () => ['trunk'],
-    flash_lights: () => ['flash'],
+    door_unlock: () => ['unlock'],
   };
 
   const bodyOf = async req => {
