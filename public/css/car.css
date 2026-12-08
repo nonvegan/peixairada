@@ -21,7 +21,7 @@
   transform: translateY(0.5px);
 }
 #sbar .seg.car .cglyph:not(:last-child) {
-  margin-right: -2px;
+  margin: 0 -2px 0 -5px; /* its wings are thin: the segment's 11 px before them read as more */
 }
 #sbar .seg.car .cnm + .cbat {
   margin-left: -1px;
