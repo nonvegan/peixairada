@@ -275,7 +275,7 @@ Its battery on the status bar, its state on a card, and the controls you let it 
   the charge while it is plugged in, the doors. A click changes it. With the climate on, − and + set its temperature; the
   charge limit is the mark on the battery, dragged. Each is a switch in Settings. **Unlocking is off until you turn it on**
   there; then a click on the locked doors asks first, and never works on the road.
-- **⌥⌘H, or *History* on the card**, is the battery's last day or week: the km driven, the charges and their kWh. Its
+- **⌥⌘H, or the line mark at the card's foot**, is the battery's last day or week: the km driven, the charges and their kWh. Its
   *Commands* is every command this board sent, and why one was not done. What your phone did is not there.
 - **It can tell you** when it is charged, when charging stopped early, when the battery is low (below a % of yours; off
   to begin with) and when it was left open or unlocked away from home (after minutes of yours).
