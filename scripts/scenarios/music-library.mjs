@@ -195,7 +195,7 @@ export default async function (ctx) {
     ctx.assert.equal(spotify.catalog.liked[0], 'spotify:track:track2');
     await ctx.waitFor(`${row('Liked songs')}.querySelector('.qa').textContent === '4'`, { what: 'counted' });
 
-    // pressed, a playlist plays, where it is; so do Liked songs and what you played lately, by name; your albums open
+    // pressed, a playlist plays, where it is; so do Liked songs and what you played lately, by name
     await press('Friday deploys');
     await plays('Low Tide');
     ctx.assert.deepEqual(spotify.bodies['PUT /v1/me/player/play'], { context_uri: 'spotify:playlist:friday' });
@@ -208,7 +208,7 @@ export default async function (ctx) {
     await ctx.waitFor(`${row('Liked songs')}.matches('.on')`, { what: 'Liked songs, playing' });
     await press('Played lately');
     await plays('Cold Water');
-    await press('Albums');
+    await into('Albums');
     await ctx.waitFor(`${find('#mlist .mphd b')}?.textContent === 'Albums'`, { what: 'the albums, opened' });
     await shows('Night Nets');
     await press('Night Nets');
@@ -244,7 +244,7 @@ export default async function (ctx) {
 
     // a long album, its next page read as the end comes into sight
     await tab('library');
-    await press('Albums');
+    await into('Albums');
     await shows('The Long Logbook');
     await into('The Long Logbook');
     await shows('Day 50');
@@ -427,6 +427,7 @@ export default async function (ctx) {
 
     for (const name of ['library', 'search', 'next']) {
       await tab(name);
+      await ctx.settle(); // the card rises as it comes up
 
       out.sizes.push(
         await ctx.evaluate(

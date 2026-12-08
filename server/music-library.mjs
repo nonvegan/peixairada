@@ -5,7 +5,7 @@
 // of a kind at most; an artist has no top tracks, so their songs are a search's by their name; a playlist's songs are its
 // owner's and collaborators' alone, so another's is `closed` — it plays all the same, and its songs are then the queue's.
 // Covers: Spotify's addresses stay here (`coverKey`); the page asks for a key's bytes (its CSP lets in no new host).
-import { createHash } from 'node:crypto';
+import { createHash, randomInt } from 'node:crypto';
 import {
   ART_MAX,
   failure,
@@ -38,7 +38,10 @@ let held = { stamp: -1 };
 /** What is kept of the sign-in and your library as they are now: they move, and it is another — an answer still on its
  *  way to the old one is lost with it. */
 function keep() {
-  if (held.stamp !== libraryStamp()) held = { stamp: libraryStamp(), at: 0, library: null, me: null, names: new Map() };
+  if (held.stamp !== libraryStamp()) {
+    held = { stamp: libraryStamp(), at: 0, library: null, me: null, names: new Map(), saved: new Map() };
+  }
+
   return held;
 }
 
@@ -182,6 +185,25 @@ async function fromName() {
   return kept.get(uri) ? { name: kept.get(uri), uri } : null;
 }
 
+/** Where it plays from, an album of yours with the shelf it is on (2026-12-08): Albums plays, whoever started it. */
+async function fromWhere() {
+  const from = await fromName();
+
+  if (!from?.uri?.startsWith('spotify:album:') || !libraryAllowed()) return from;
+  const { saved } = keep();
+
+  if (!saved.has(from.uri)) {
+    const answer = await spotifyAsk('GET', `/v1/me/library/contains?uris=${encodeURIComponent(from.uri)}`).catch(
+      () => null,
+    );
+
+    if (!answer) return from;
+    saved.set(from.uri, answer[0] === true);
+  }
+
+  return saved.get(from.uri) ? { ...from, shelf: 'albums' } : from;
+}
+
 /** `{queue, from}`: what plays after this, Spotify's queue's first (it pads the queue with the set's next, repeated), each
  *  with its place in it (`nth`: a file of your own is in the queue and no row), and what it plays from. The player asks as it opens: so is whether you like the song. */
 export async function musicQueue() {
@@ -190,7 +212,7 @@ export async function musicQueue() {
 
   const [answer, from] = await Promise.all([
     spotifyAsk('GET', '/v1/me/player/queue'),
-    fromName().catch(() => null), // what it plays from is an extra
+    fromWhere().catch(() => null), // what it plays from is an extra
   ]);
 
   const all = Array.isArray(answer?.queue) ? answer.queue : []; // a place in it is a place in Spotify's
@@ -255,6 +277,32 @@ export async function musicLibrary() {
 
   Object.assign(kept, { library, at: Date.now() });
   return library;
+}
+
+/** Your albums played as one (2026-12-08), as `start` takes it: one of them at random, from its first song; shuffled,
+ *  songs of theirs at random — by name, no set of Spotify's being all of them —, out of fifty in a row of them, the most
+ *  it lists at once. `{start: null}`: none saved. */
+export async function musicAlbumsPick(shuffled) {
+  reads();
+  const total = whole((await spotifyAsk('GET', '/v1/me/albums?limit=1'))?.total, MANY);
+
+  if (!total) return { start: null };
+  const limit = shuffled ? PAGE : 1;
+  const from = randomInt(Math.max(1, total - limit + 1));
+  const answer = await spotifyAsk('GET', `/v1/me/albums?limit=${limit}&offset=${from}`);
+  const albums = listOf(answer?.items).map(one => one.album);
+
+  const left = shuffled
+    ? albums.flatMap(album => some(listOf(album?.tracks?.items).map(one => uriOf(one.uri, SONG_URI))))
+    : [];
+
+  const uris = [];
+
+  while (left.length && uris.length < PAGE) uris.push(...left.splice(randomInt(left.length), 1));
+  if (uris.length) return { start: { uris, name: 'Albums' } };
+  const sets = some(albums.map(album => uriOf(album?.uri, SET_URI)));
+
+  return { start: sets.length ? { set: sets[randomInt(sets.length)] } : null };
 }
 
 // ---- one opened -------------------------------------------------------------------------------------------------------

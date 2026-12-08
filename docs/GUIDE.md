@@ -268,11 +268,12 @@ app, a speaker, a browser —; the board shows it and has its buttons: in the st
 - **Shuffle and repeat** are either side of the buttons, for Spotify: repeat goes from off to the whole list, to this song.
 - **The player's card has three tabs**, for Spotify. *Library*: Liked songs, what you played lately, saved albums, your
   playlists; the card comes up on it while nothing is queued. *Up next*: a click on a song skips to it. *Search*: songs,
-  artists, albums, playlists. A click on a playlist, an album or an artist plays it, the arrow at its end opens it. A click
-  on a song plays it and the list goes on from there; **+** adds it to the queue; ··· or a right-click has the rest. The
-  picture under the pointer says what a click does: on what plays already, it pauses, then goes on. The artist's and the album's names under the title open theirs, and the heart saves the song. Drag the card's top edge to
-  make it taller or shorter; a double-click there puts it back. Signed in before there was a Library tab, you sign in once
-  more there.
+  artists, albums, playlists. A click on a playlist, an album or an artist plays it, the arrow at its end opens it.
+  *Albums* itself plays one of yours at random or, with shuffle on, songs from them at random. A click on a song plays
+  it and the list goes on from there; **+** adds it to the queue; ··· or a right-click has the rest. The picture under
+  the pointer says what a click does: on what plays already, it pauses, then goes on. The artist's and the album's names
+  under the title open theirs, and the heart saves the song. Drag the card's top edge to make it taller or shorter; a
+  double-click there puts it back. Signed in before there was a Library tab, you sign in once more there.
 - **⌥⌘L, then `*`** and a few words finds a song from anywhere: ⏎ plays it, ⌥⏎ adds it to the queue, → opens an artist, an
   album or a playlist. `*` alone lists your playlists.
 - **YouTube Music** has no API: the board drives the player already playing it, with no search, queue or library.

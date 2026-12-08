@@ -1,7 +1,7 @@
 // Routes: music (2026-12-06) — what plays, the remote, the devices, the covers, what there is to play, signing in and out.
 import { json, jsonBody, NEXT } from '../http.mjs';
 import { musicAct, musicArt, musicDevices, musicLogout, musicSummary, musicTab, spotifyLogin } from '../music.mjs';
-import { musicCover, musicLibrary, musicOpened, musicQueue, musicSearch } from '../music-library.mjs';
+import { musicAlbumsPick, musicCover, musicLibrary, musicOpened, musicQueue, musicSearch } from '../music-library.mjs';
 
 /** A failure as the page reads it: the source's own words and why (`signin`, `premium`, `device`, `rate`…). */
 const refuse = (res, error) => {
@@ -10,11 +10,13 @@ const refuse = (res, error) => {
 };
 
 // what there is to play (server/music-library.mjs), each a GET: {queue, from}; a search's {songs, artists, albums,
-// playlists} (?q=); your library's {liked, albums, playlists}; one opened (?what=, ?from= a later page)
+// playlists} (?q=); your library's {liked, albums, playlists}; one opened (?what=, ?from= a later page); what your albums
+// play pressed as one, {start} (?shuffle=true)
 const READS = {
   '/api/music/queue': () => musicQueue(),
   '/api/music/search': url => musicSearch(url.searchParams.get('q')),
   '/api/music/library': () => musicLibrary(),
+  '/api/music/albums/pick': url => musicAlbumsPick(url.searchParams.get('shuffle') === 'true'),
   '/api/music/open': url => musicOpened(url.searchParams.get('what') || '', Number(url.searchParams.get('from')) || 0),
 };
 

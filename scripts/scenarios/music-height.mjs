@@ -113,7 +113,7 @@ export default async function (ctx) {
     // a long list: its end comes into sight by the drag alone
     await tab('library');
     await shows('Albums');
-    await press('Albums', '.mgo');
+    await press('Albums', 'button.minto');
     await shows('The Long Logbook');
     await press('The Long Logbook', 'button.minto');
     await shows('Day 50');

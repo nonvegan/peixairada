@@ -243,7 +243,7 @@
 #mlist .qd {
   font-size: var(--fs-xs);
 }
-#mlist .mgo:has(.meq) {
+#mlist .mgo:has(.meq + .qd) {
   grid-template-columns: 32px minmax(0, 1fr) auto auto; /* the song playing: its bars by its length */
 }
 #mlist .mrow.on .qt {
@@ -262,7 +262,7 @@
   color: var(--muted);
   cursor: pointer;
 }
-#mlist :is(.madd, .mmore, button.minto):hover {
+#mlist :is(.madd, .mmore, .minto):hover {
   background: var(--ctl-hi);
   color: var(--ink);
 }
@@ -379,9 +379,6 @@
   right: 1px;
   width: 26px;
   height: 26px;
-}
-#mlist span.minto {
-  pointer-events: none;
 }
 /* one opened: the way back, and its head, a row as any other but larger */
 #mlist .mback {

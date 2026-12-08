@@ -1,10 +1,11 @@
 // What a press on a row of the player's card does, said on its picture (2026-12-08; `pressPic`, js/music-library.js), under
 // a real pointer, against the fake Spotify. What this checks: the row lit and its picture darker with ▶, the same in Up
 // next, Search, Library and the head of what is open; a shelf's icon and an album's numbers giving way to it; none on the
-// pointer's way to the row's other buttons, nor on the Albums shelf, which only opens. Pressed, the head plays it all; what
+// pointer's way to the row's other buttons. Pressed, the head plays it all; what
 // plays has ⏸ there, and its press pauses, the next goes on — the head, a song, a playlist's row, a shelf —, nothing
 // started anew; a double-click is one press. The keys have the same. The bars are on the song that plays, by its length, in
-// every list, and on no list's own row. The shelves: Liked songs, with a full heart, Played lately, Albums.
+// every list; on the playlist, the album or the shelf that plays, where those are the rows. The shelves: Liked songs, with a
+// full heart, Played lately, Albums — pressed, one of them at random, or songs of theirs when shuffled.
 import { startFakeSpotify } from '../fakes/fakespotify.mjs';
 
 const spotify = await startFakeSpotify();
@@ -70,7 +71,7 @@ export default async function (ctx) {
   /** Whose the bars in the list are, and how far from its length: `[]`, none. */
   const bars = () =>
     ctx.evaluate(
-      `[...document.querySelectorAll('#mlist .meq')].map(el => { const line = el.closest('li, .mphd'); return [line.querySelector('.qt, b').textContent, Math.round(line.querySelector('.qd').getBoundingClientRect().left - el.getBoundingClientRect().right)]; })`,
+      `[...document.querySelectorAll('#mlist .meq')].map(el => { const line = el.closest('li, .mphd'); const long = line.querySelector('.qd'); return [line.querySelector('.qt, b').textContent, long && Math.round(long.getBoundingClientRect().left - el.getBoundingClientRect().right)]; })`,
     );
 
   const starts = () => spotify.calls['PUT /v1/me/player/play'] || 0;
@@ -139,7 +140,7 @@ export default async function (ctx) {
       assert.deepEqual(await said(row(name)).then(({ lit, mark }) => [lit, mark]), [true, null], `${name} ${sel}`);
     }
 
-    // Library: the shelves, Albums last, which only opens; a playlist
+    // Library: the shelves, Albums last; a playlist
     await tab('library');
     await shows('Friday deploys');
 
@@ -148,14 +149,17 @@ export default async function (ctx) {
       ['Liked songs', 'Played lately', 'Albums'],
     );
 
-    for (const name of ['Liked songs', 'Played lately']) {
+    for (const name of ['Liked songs', 'Played lately', 'Albums']) {
       await point(row(name));
-      assert.deepEqual(await said(row(name)), INSTEAD, name);
+
+      assert.deepEqual(
+        await said(row(name)),
+        { ...INSTEAD, title: name === 'Albums' ? 'Play one of them at random' : 'Play it' },
+        name,
+      );
     }
 
     out.shotShelf = await shot('shelf');
-    await point(row('Albums'));
-    assert.deepEqual(await said(row('Albums')).then(({ mark, title }) => [mark, title]), [null, 'Open']);
     await point(row('Deep work'));
     assert.deepEqual(await said(row('Deep work')), DARKER);
     out.shotList = await shot('list');
@@ -181,14 +185,14 @@ export default async function (ctx) {
     out.shotSong = await shot('song');
     await click('#mlist .mback');
     await shows('Deep work');
-    assert.deepEqual(await bars(), [], 'a list has none of its own');
+    assert.deepEqual(await bars(), [['Deep work', null]], 'and on the playlist, in the library');
     await twice(row('Deep work'), 'its row');
 
     // a shelf, by its songs' names
     await press(row('Liked songs'));
     await ctx.waitFor(`${row('Liked songs')}.matches('.on')`, { what: 'Liked songs, playing' });
     await twice(row('Liked songs'), 'a shelf');
-    assert.deepEqual(await bars(), [], 'nor a shelf');
+    assert.deepEqual(await bars(), [['Liked songs', null]], 'on the shelf');
 
     assert.notEqual(
       await ctx.evaluate(`getComputedStyle(${row('Liked songs')}.querySelector('.ic.st path')).fill`),
@@ -212,9 +216,8 @@ export default async function (ctx) {
     await shows('Friday deploys');
 
     // an album: its numbers give way; the heart stays at the head's end
-    await ctx.evaluate(`${row('Albums')}.querySelector('.mgo').click()`);
+    await ctx.evaluate(`${row('Albums')}.querySelector('.minto').click()`);
     await shows('Night Nets');
-    assert.equal(await ctx.evaluate(`!!${HEAD}.querySelector('.mgo')`), false, 'your albums are many lists');
     await ctx.evaluate(`${row('Night Nets')}.querySelector('.minto').click()`);
     await shows('Harbour Lights');
     await press(row('Harbour Lights'));
@@ -234,10 +237,54 @@ export default async function (ctx) {
     // a search finds the one playing
     await tab('search');
     await shows('Night Trawler');
-    assert.deepEqual(await bars(), [['Night Trawler', 10]], 'in a search');
+
+    assert.deepEqual(
+      await bars(),
+      [
+        ['Night Trawler', 10],
+        ['Night Nets', null],
+      ],
+      'in a search, the song and its album',
+    );
+
+    // Albums: an album of yours plays, so it does; its arrow opens it, the bars on that album's row
     await tab('library');
-    await ctx.evaluate(`${row('Albums')}.querySelector('.mgo').click()`);
+    await ctx.waitFor(`${row('Albums')}.matches('.on')`, { what: 'Albums, playing' });
+    assert.deepEqual(await bars(), [['Albums', null]]);
+    out.shotAlbumsShelf = await shot('albums-shelf');
+    await twice(row('Albums'), 'Albums');
+    await ctx.evaluate(`${row('Albums')}.querySelector('.minto').click()`);
     await shows('The Long Logbook');
+    assert.deepEqual(await bars(), [['Night Nets', null]]);
+    assert.equal(await ctx.evaluate(`${HEAD}.matches('.on')`), true);
+    out.shotAlbums = await shot('albums');
+
+    // …pressed with something else playing: one of them at random, whole; shuffled, songs of theirs
+    const played = () => spotify.bodies['PUT /v1/me/player/play'];
+
+    await tab('library');
+    await press(row('Friday deploys'));
+    await ctx.waitFor(`${row('Friday deploys')}.matches('.on')`, { what: 'a playlist' });
+    await press(row('Albums'));
+    await ctx.waitFor(`${row('Albums')}.matches('.on')`, { what: 'one of the albums' });
+    out.one = played();
+    assert.match(out.one.context_uri, /^spotify:album:(nets|logbook)$/);
+    await press(row('Friday deploys'));
+    await ctx.waitFor(`${row('Friday deploys')}.matches('.on')`, { what: 'the playlist again' });
+    await click('#musicp [data-m="shuffle"]');
+
+    await ctx.waitFor(`${row('Albums')}.querySelector('.mgo').title === 'Play songs from them at random'`, {
+      what: 'said',
+    });
+
+    await press(row('Albums'));
+    await ctx.waitFor(`${row('Albums')}.matches('.on')`, { what: 'songs of theirs' });
+    assert.equal(played().uris.length, 50);
+    assert.deepEqual(await bars(), [['Albums', null]]);
+    await ctx.evaluate(`${row('Albums')}.querySelector('.minto').click()`);
+    await shows('The Long Logbook');
+    assert.deepEqual(await bars(), [['Albums', null]], 'no album of them plays: on the head');
+    await click('#musicp [data-m="shuffle"]');
     await ctx.evaluate(`${row('The Long Logbook')}.querySelector('.minto').click()`);
     await shows('Day 1');
 

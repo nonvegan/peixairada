@@ -1,7 +1,7 @@
 // What there is to play, and playing it from the board (2026-12-06, later; server/music-library.mjs, server/music.mjs's
 // `start` · `queue` · `skip` · `like`), end to end against the fake Spotify and its catalogue: the queue with where it
 // plays from, skipped along to a song in it; a search; your library, its playlists — one that is not yours closed, and
-// playing all the same —, a list past a page; an album's and an artist's songs; a song liked; the covers by a key and none
+// playing all the same —, a list past a page; your albums played as one; an album's and an artist's songs; a song liked; the covers by a key and none
 // the board never named. Shuffle and repeat. A sign-in from before the board asked for your library: what plays and a search as ever, your
 // library and a like refused by why. What is Spotify's no to one press is not said of what plays. YouTube Music: none.
 import './env.mjs';
@@ -228,7 +228,12 @@ test('a search, an artist, an album and a playlist opened, and started', { timeo
     await plays('Tide Table');
     const nets = await get('api/music/queue');
 
-    assert.deepEqual(nets.from, { name: 'Night Nets', uri: 'spotify:album:nets' }, "the song's own album: not asked");
+    assert.deepEqual(
+      nets.from,
+      { name: 'Night Nets', uri: 'spotify:album:nets', shelf: 'albums' },
+      "the song's own album: not asked",
+    );
+
     assert.equal(spotify.calls['GET /v1/playlists/friday'] ?? 0, 0);
 
     // an artist starts where Spotify starts them: it takes no song to start from
@@ -337,6 +342,57 @@ test('your library: Liked songs, albums, played lately, playlists; a song liked'
   }
 });
 
+test('your albums played as one: one at random, or songs of theirs', { timeout: 60_000 }, async () => {
+  const { spotify, get, act, plays, stop } = await board();
+  const pick = async shuffle => (await get(`api/music/albums/pick?shuffle=${shuffle}`)).start;
+  const from = async () => (await get('api/music/queue')).from;
+
+  try {
+    // not shuffled: an album of yours, whole — now one, now another
+    const sets = [];
+
+    for (let turn = 0; turn < 40; turn++) sets.push(await pick(false));
+    assert.ok(sets.every(start => Object.keys(start).join() === 'set'));
+
+    assert.deepEqual([...new Set(sets.map(start => start.set))].sort(), [
+      'spotify:album:logbook',
+      'spotify:album:nets',
+    ]);
+
+    // shuffled: songs of theirs, as many as a start takes, each once, another order each time
+    const songs = await pick(true);
+    const theirs = spotify.catalog.songs.filter(song => ['nets', 'logbook'].includes(song.of)).map(song => song.uri);
+
+    assert.deepEqual([songs.name, songs.uris.length, new Set(songs.uris).size], ['Albums', 50, 50]);
+    assert.ok(songs.uris.every(uri => theirs.includes(uri)));
+    assert.notDeepEqual((await pick(true)).uris, songs.uris);
+    await act('start', songs);
+    await plays(spotify.catalog.songs.find(song => song.uri === songs.uris[0]).name);
+    assert.deepEqual(await from(), { name: 'Albums', uri: null });
+
+    // an album of yours that plays is the shelf's, started wherever; one that is not is none's; one let go no more
+    await act('start', { set: 'spotify:album:nets' });
+    await plays('Night Trawler');
+    assert.deepEqual(await from(), { name: 'Night Nets', uri: 'spotify:album:nets', shelf: 'albums' });
+    const asked = spotify.calls['GET /v1/me/library/contains'];
+
+    await from();
+    assert.equal(spotify.calls['GET /v1/me/library/contains'], asked + 1, 'the song’s heart alone: the album is known');
+    await act('like', { uri: 'spotify:album:nets', on: false });
+    assert.deepEqual(await from(), { name: 'Night Nets', uri: 'spotify:album:nets' });
+    await act('start', { set: 'spotify:album:brackish' });
+    await plays('Low Tide');
+    assert.deepEqual(await from(), { name: 'Brackish', uri: 'spotify:album:brackish' });
+
+    // one left, then none
+    assert.deepEqual(await pick(false), { set: 'spotify:album:logbook' });
+    await act('like', { uri: 'spotify:album:logbook', on: false });
+    assert.deepEqual([await pick(false), await pick(true)], [null, null]);
+  } finally {
+    await stop();
+  }
+});
+
 test('a sign-in from before your library was asked for; another, and it is there', { timeout: 60_000 }, async () => {
   const { spotify, srv, signIn, now, get, act, plays, stop } = await board({ grant: OLD });
 
@@ -344,7 +400,7 @@ test('a sign-in from before your library was asked for; another, and it is there
     assert.equal((await now()).caps.library, false);
     assert.equal((await now()).liked, null);
 
-    for (const path of ['api/music/library', 'api/music/open?what=liked']) {
+    for (const path of ['api/music/library', 'api/music/open?what=liked', 'api/music/albums/pick']) {
       const refused = await srv.api(path);
 
       assert.deepEqual([refused.status, refused.body.why], [409, 'scope'], path);
