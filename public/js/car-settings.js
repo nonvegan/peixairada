@@ -201,7 +201,7 @@ function carPhasesSync(cfg, said) {
 
 function carAppSync(cfg, said) {
   const { app } = said;
-  const off = cfg.off ? 'The car is off: its switch is under On the board' : '';
+  const off = cfg.off ? 'The car is off — the switch above' : '';
   const id = !cfg.region || !cfg.clientId ? 'The region and the client ID first' : '';
 
   // what is typed
@@ -456,9 +456,9 @@ function carSetSync() {
 
   carRow(
     '#carOnRow',
-    begun ? '' : 'Once it is set up, above',
+    begun ? '' : 'Once it is set up, below',
     cfg.off
-      ? 'Off: nothing is read, nothing shows; what is set up stays'
+      ? 'Off: nothing shows and nothing is asked of Tesla. What is set up below is kept'
       : 'Its battery on the status bar, its card, ⌥⌘H',
   );
 

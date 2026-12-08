@@ -149,6 +149,116 @@
   stroke-linecap: round;
   stroke-linejoin: round;
 }
+/* the car's marks (2026-12-08): a thin line drawn in the colour of how the thing stands, the words beside it in the ink */
+:is(#carp, #carDlg) .ic.st {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+:is(#carp, #carDlg) .c-none {
+  --tone: var(--muted);
+}
+:is(#carp, #carDlg) .c-fine {
+  --tone: var(--idle);
+}
+:is(#carp, #carDlg) .c-watch {
+  --tone: var(--watch);
+}
+:is(#carp, #carDlg) .c-spend {
+  --tone: var(--spend);
+}
+:is(#carp, #carDlg) .c-warn {
+  --tone: var(--working-ink);
+}
+:is(#carp, #carDlg) :is(.c-none, .c-fine, .c-watch, .c-spend, .c-warn) {
+  color: var(--tone);
+}
+:is(#carp, #carDlg) .uw .n {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+/* what is so, its mark in a disc beside the two lines */
+#carp .uverd {
+  grid-template-columns: 34px minmax(0, 1fr);
+  column-gap: 10px;
+  align-items: center;
+}
+#carp .uverd > .ic.st {
+  grid-row: 1 / 3;
+  box-sizing: border-box;
+  width: 34px;
+  height: 34px;
+  padding: 8px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--tone) 18%, transparent);
+}
+#carp .uverd > :is(b, .czz):has(+ span:empty) {
+  grid-row: 1 / 3;
+}
+#carp .uverd > span:empty {
+  display: none;
+}
+/* what can be pressed: a disc with its mark, its name and how it stands under it */
+#carp .cpress {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: 4px;
+  margin: -5px 0;
+}
+#carp .cpress > * {
+  display: grid;
+  justify-items: center;
+  gap: 1px;
+  padding: 6px 0 5px;
+  border: 1px solid transparent;
+  border-radius: var(--r-3);
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: var(--fs-2xs);
+  line-height: 1.3;
+}
+#carp .cpress > button {
+  cursor: pointer;
+}
+#carp .cpress > button:hover:not(:disabled) {
+  background: var(--ctl);
+}
+#carp .cpress > button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+#carp .cpress i {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  margin-bottom: 3px;
+  border-radius: 50%;
+  background: var(--ctl);
+  color: var(--ink);
+}
+#carp .cpress i[class^='c-'] {
+  background: color-mix(in srgb, var(--tone) 20%, transparent);
+  color: var(--tone);
+}
+#carp .cpress .ic.st {
+  width: 16px;
+  height: 16px;
+}
+#carp .cpress b {
+  font-size: var(--fs-xs);
+}
+#carp .cpress small {
+  font-size: inherit;
+}
 /* asleep: the line itself is what wakes it */
 #carp .uverd .czz {
   justify-self: start;
@@ -194,6 +304,9 @@
   text-align: center;
 }
 #carp .clinks button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   padding: 0;
   border: 0;
   background: none;

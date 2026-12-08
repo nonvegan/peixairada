@@ -246,6 +246,9 @@
       </div>
       <div class="spane" data-tab="car" hidden role="tabpanel" id="spCar" aria-labelledby="stCar">
         <h5 class="sph">Car</h5>
+        <section class="sgrp"><div class="slist" role="group" aria-label="The car on the board">
+          <div class="srow set" id="carOnRow" data-kw="tesla car battery charge on off switch enable disable everything"><label class="sl" for="carOn"><b>Your Tesla on the board</b><small>…</small></label><input type="checkbox" class="sw" role="switch" id="carOn"></div>
+        </div></section>
         <div id="carSetup">
           <section class="sgrp" id="carLinked"><div class="slist" role="group" aria-label="Your Tesla account">
             <div class="srow set cstp" id="carLinkedRow" data-kw="tesla car account connected sign in out setup"><i class="cmark ok" role="img" aria-label="done">✓</i><span class="sl"><b>Connected to Tesla</b><small>…</small></span><span class="cbtns"><button type="button" class="btn" id="carOutBtn">Sign out</button><button type="button" class="btn" id="carSetupBtn" aria-expanded="false">Show the setup</button></span></div>
@@ -289,7 +292,6 @@
           </div></section>
         </div>
         <section class="sgrp"><h6 class="sgh" id="sgCar">On the board</h6><div class="slist" role="group" aria-labelledby="sgCar">
-          <div class="srow set" id="carOnRow" data-kw="tesla car battery charge on off"><label class="sl" for="carOn"><b>Your Tesla on the board</b><small>…</small></label><input type="checkbox" class="sw" role="switch" id="carOn"></div>
           <div class="srow set wide" id="carPartsRow" data-kw="tesla car battery percent range cabin outside temperature asleep state segment parts status bar show"><span class="sl"><b>On the status bar</b><small>…</small></span><span class="schecks" id="carParts"></span></div>
         </div></section>
         <section class="sgrp"><h6 class="sgh" id="sgCarCtl">Controls on the card</h6><div class="slist" role="group" aria-labelledby="sgCarCtl">
