@@ -1,11 +1,13 @@
 // The car's days (2026-12-07): each reading's battery and what the car was doing, in the board's own database, for the
-// curve and the sums of ⌥⌘H. Never where the car was. Kept KEEP_DAYS, gone with a sign-out or another car.
+// curve and the sums of ⌥⌘H, and what this board asked of the car (2026-12-08): each command that went out, and what came
+// of it. Never where the car was. Kept KEEP_DAYS, gone with a sign-out or another car.
 import { dbOpen, dropValue, migrate, scrubDb, stmt } from '../db.mjs';
 import { isCharging, isDriving } from './said.mjs';
 
 const DAY_MS = 86_400_000;
 const KEEP_DAYS = 40;
 const GAP_MS = 3 * 3600_000; // two readings further apart say nothing of what was between: a charge is not carried over it
+const LOG_MAX = 200; // commands a page is given, the newest
 const POINTS = 400; // a week of readings every two minutes is thinned to what a curve can show
 
 const STEPS = [
@@ -18,6 +20,15 @@ const STEPS = [
     inside REAL,
     outside REAL
   ) WITHOUT ROWID`,
+  `CREATE TABLE car_acts (
+    id INTEGER PRIMARY KEY,
+    at INTEGER NOT NULL,
+    what TEXT NOT NULL,
+    value REAL,
+    came TEXT NOT NULL,
+    words TEXT,
+    woke INTEGER NOT NULL
+  )`,
 ];
 
 export const initCarStore = () => migrate('car', STEPS);
@@ -108,10 +119,46 @@ export function carHistory(days, now = Date.now()) {
   };
 }
 
+/** A command that went out: `came` done · refused (`words` why) · unsure, `woke` whether the car was asked up for it. */
+export function noteAct({ at, what, value = null, came, words = null, woke }) {
+  if (!dbOpen()) return;
+
+  stmt('INSERT INTO car_acts (at, what, value, came, words, woke) VALUES (?, ?, ?, ?, ?, ?)').run(
+    at,
+    what,
+    value,
+    came,
+    words,
+    woke ? 1 : 0,
+  );
+
+  stmt('DELETE FROM car_acts WHERE at < ?').run(at - KEEP_DAYS * DAY_MS);
+}
+
+const actOut = ({ woke, ...act }) => ({ ...act, woke: !!woke });
+
+/** The commands, the newest first. */
+export const carLog = () => ({
+  days: KEEP_DAYS,
+  acts: dbOpen()
+    ? stmt('SELECT id, at, what, value, came, words, woke FROM car_acts ORDER BY id DESC LIMIT ?')
+        .all(LOG_MAX)
+        .map(actOut)
+    : [],
+});
+
+export function lastAct() {
+  const act =
+    dbOpen() && stmt('SELECT id, at, what, value, came, words, woke FROM car_acts ORDER BY id DESC LIMIT 1').get();
+
+  return act ? actOut(act) : null;
+}
+
 /** All of it, off the disk too. */
 export function forgetReads() {
   dropValue('car');
   if (!dbOpen()) return;
   stmt('DELETE FROM car_reads').run();
+  stmt('DELETE FROM car_acts').run();
   scrubDb();
 }

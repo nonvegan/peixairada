@@ -1,11 +1,13 @@
 // Your Tesla on the board (2026-12-07), against a fake one (scripts/fakes/faketesla.mjs). What this checks: with no car
-// set up, nothing on the bar, and ⌥⌘H is Settings › Car on the first step; the steps gone through as a person would — the
-// region, the ID, the secret (never read back), the key made and published, the app registered, the account signed in (the
-// browser's hop done by hand) —, each marked as it is done; the segment in its three looks, and what it says of a car
-// parked, charging, driving, asleep, low and left open; its card from a click, put away by a click elsewhere and by esc;
-// the controls as Settings lets them, the trunk and a sleeping car wanting a second press; ⌥⌘H's dialog with the battery's
-// day and its charges, again closing it; the alerts' boxes and the month; a lapsed sign-in said on the bar; the switch off
-// taking all of it away. Nothing of where the car is, nor its VIN, reaches the page.
+// set up, nothing on the bar, and ⌥⌘H is Settings › Car on the first step; its four steps gone through as a person would —
+// the key made and published, Tesla's form with each field's words, the region, the ID, the secret (never read back), the
+// app registered, the account signed in (the browser's hop done by hand) —, each folding as it is done and the next one
+// opening, the four one row at the end; the segment left of the machine's meters, each of its parts ticked by itself, and
+// what it says of a car parked, charging, driving, asleep, low and left open, as wide under the pointer as not; its card
+// from a click, put away by a click elsewhere and by esc; the controls as Settings lets them, on the tile each is of, the
+// limit dragged on the battery, the trunk and a sleeping car wanting a second press; the log of what was asked; ⌥⌘H's
+// dialog with the battery's day and its charges, again closing it; the alerts' boxes and the month; a lapsed sign-in said
+// on the bar; the switch off taking all of it away. Nothing of where the car is, nor its VIN, reaches the page.
 import { dirname, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { waitFor } from '../../lib/testserver.mjs';
@@ -69,8 +71,11 @@ export default async function (ctx) {
 
   const config = async () => (await ctx.server.api('/api/config')).body.car;
 
-  const marks = () =>
-    ctx.evaluate(`[...document.querySelectorAll('#spCar .cmark')].map(el => el.textContent).join('')`);
+  /** The four steps: each one's mark, and which is open. */
+  const steps = () =>
+    ctx.evaluate(
+      `[...document.querySelectorAll('#carSetup .cph')].map(el => el.querySelector('.cmark').textContent + (el.querySelector('.cphb').offsetHeight ? ' open' : '')).join(', ')`,
+    );
 
   /** The car said something else, and the board asked it. */
   const now = async (change, knobs = {}) => {
@@ -84,24 +89,30 @@ export default async function (ctx) {
   assert.equal(await ctx.evaluate(`!!${find('#sbCar')}`), false, 'no car, nothing on the bar');
   await ctx.key('KeyH');
   await ctx.waitFor(`${find('#settings')}.open && !${find('#spCar')}.hidden`, { what: 'Settings › Car' });
-  assert.ok(await ctx.evaluate(`${find('#carGrantRow')}.classList.contains('sflash')`), 'on what Tesla’s form wants');
-  assert.equal(await text('#carOrigin'), 'A site of yours');
-  assert.equal(await ctx.evaluate(`${find('#carOriginCopy')}.hidden`), true, 'none to copy yet');
+  assert.ok(await ctx.evaluate(`${find('#carKeyRow')}.classList.contains('sflash')`), 'on the first thing to do');
+  assert.equal(await steps(), '1 open, 2, 3, 4');
   await ctx.settle();
-  assert.equal(await marks(), '1234567');
   await ctx.shot('01-unset', await rect('#settings'));
 
-  // ---- the steps, as a person goes through them
-  await fill('#carRegion', 'eu');
-  await waitFor(async () => (await marks())[0] === '✓', { what: 'the region' });
-  await fill('#carId', tesla.clientId);
-  await waitFor(async () => (await marks())[1] === '✓', { what: 'the ID' });
-  await fill('#carSecret', tesla.secret);
-  await waitFor(async () => (await marks())[2] === '✓', { what: 'the secret' });
-  // emptied by its own answer, which the stream's word can be ahead of
-  await ctx.waitFor(`${find('#carSecret')}.value === ''`, { what: 'the secret not kept in its box' });
+  // ---- the steps, as a person goes through them: a key, and an address for it
   await click('#carKeyMake');
-  await waitFor(async () => (await marks())[3] === '✓', { what: 'the key' });
+  await ctx.waitFor(`!${find('#carKeyCopy')}.hidden`, { what: 'the key' });
+  assert.match(await text('#carKeyRow small'), /^Made, and on this computer\. Its fingerprint is [0-9a-f]{12}$/);
+
+  await ctx.evaluate(
+    `Object.defineProperty(navigator, 'clipboard', { value: { writeText: async words => { window.copied = words; } } })`,
+  );
+
+  await click('#carWorkerCopy');
+  const { pem } = (await ctx.server.api('/api/car')).body.app.key;
+
+  // the code handed over is one that serves the key, at its path alone
+  const worker = await waitFor(() => ctx.evaluate(`window.copied || ''`), { what: 'the Worker’s code' });
+  const served = (await import(`data:text/javascript,${encodeURIComponent(worker)}`)).default;
+  const keyAt = `https://${DOMAIN}/.well-known/appspecific/com.tesla.3p.public-key.pem`;
+
+  assert.equal((await served.fetch(new Request(keyAt)).text()).trim(), pem.trim());
+  assert.equal(served.fetch(new Request(`https://${DOMAIN}/`)).status, 404);
   await fill('#carDomain', `https://${DOMAIN}/`);
 
   await waitFor(() => ctx.evaluate(`${find('#carDomainRow small')}.classList.contains('serr')`), {
@@ -109,13 +120,39 @@ export default async function (ctx) {
   });
 
   out.missing = await text('#carDomainRow small');
-  tesla.published = (await ctx.server.api('/api/car')).body.app.key.pem;
+  assert.equal(await steps(), '1 open, 2, 3, 4', 'not done before it is found');
+  tesla.published = pem;
+  await ctx.shot('02-key', await rect('#settings'));
   await click('#carKeyLook');
-  await waitFor(async () => (await marks())[4] === '✓', { what: 'the key found at its address' });
-  await click('#carReg');
-  await waitFor(async () => (await marks())[5] === '✓', { what: 'registered' });
+  await waitFor(async () => (await steps()) === '✓, 2 open, 3, 4', { what: 'the key found, its step folded' });
+
+  // the form: each field's words, and what goes in it
   assert.equal(await text('#carOrigin'), `https://${DOMAIN}`, 'the form’s origin is the key’s address');
-  assert.match(await text('#carKeyRow small'), /^On this computer, fingerprint [0-9a-f]{12}\. /);
+  assert.ok((await ctx.evaluate(`${find('#carFormDesc')}.textContent.length`)) <= 150, 'Tesla takes 150 letters');
+  await click('[data-copy="#carOrigin"]');
+  assert.equal(await ctx.evaluate(`window.copied`), `https://${DOMAIN}`);
+  await ctx.settle();
+  await ctx.shot('02-form', await rect('#settings'));
+  await ctx.evaluate(`${find('#carMade')}.scrollIntoView({ block: 'end' })`);
+  await ctx.shot('02-form-end', await rect('#settings'));
+  await click('#carMade');
+  assert.equal(await steps(), '✓, 2, 3 open, 4');
+  assert.equal(await ctx.evaluate(`document.activeElement.id`), 'carRegion', 'the keys on its first box');
+
+  // what Tesla gave
+  await fill('#carRegion', 'eu');
+  await waitFor(async () => (await config())?.region === 'eu', { what: 'the region' });
+  await fill('#carId', tesla.clientId);
+  await ctx.waitFor(`!${find('#carSecret')}.disabled`, { what: 'the ID' });
+  assert.equal(await steps(), '✓, ✓, 3 open, 4');
+  await fill('#carSecret', tesla.secret);
+  await waitFor(async () => (await steps()) === '✓, ✓, ✓, 4 open', { what: 'the secret' });
+  // emptied by its own answer, which the stream's word can be ahead of
+  await ctx.waitFor(`${find('#carSecret')}.value === ''`, { what: 'the secret not kept in its box' });
+
+  // registered, signed in
+  await click('#carReg');
+  await waitFor(async () => /^Done today/.test(await text('#carRegRow small')), { what: 'registered' });
   await ctx.settle();
   await ctx.shot('02-registered', await rect('#settings'));
   await ctx.evaluate(`window.open = url => { window.wentTo = url; }`);
@@ -123,15 +160,41 @@ export default async function (ctx) {
   const url = await waitFor(() => ctx.evaluate(`window.wentTo || ''`), { what: 'Tesla’s page' });
 
   await waitFor(async () => /Waiting/.test(await text('#carSignWord')), { what: 'the wait said' });
-  out.landed = (await (await fetch(url)).text()).match(/<h1>([^<]*)/)?.[1];
-  await waitFor(async () => (await marks()) === '✓✓✓✓✓✓✓', { what: 'signed in' });
+  out.landed = (await (await fetch(url)).text()).match(/<body[^>]*>([^<]*)/)?.[1];
+  await ctx.waitFor(`${find('#carLinkedRow')}.offsetHeight > 0`, { what: 'signed in' });
   await ctx.waitFor(`${find('#sbCar b')}`, { what: 'the car on the bar' });
-  // what Tesla's form wants is out of the way once signed in, and a press away
-  assert.equal(await ctx.evaluate(`${find('#carForm')}.hidden`), true, 'the form is done with');
-  await click('#carFormBtn');
-  assert.equal(await ctx.evaluate(`${find('#carForm')}.hidden`), false, 'and here again');
-  await click('#carFormBtn');
-  assert.equal(await ctx.evaluate(`${find('#carForm')}.hidden`), true);
+
+  // all done: one row, the four a press away, each a line
+  const shown = () =>
+    ctx.evaluate(`[...document.querySelectorAll('#carSetup .cph')].filter(el => el.offsetHeight).length`);
+
+  assert.equal(await shown(), 0, 'the setup is out of the way');
+  await ctx.settle();
+  await ctx.shot('03-linked', await rect('#settings'));
+  await click('#carSetupBtn');
+  assert.equal(await shown(), 4);
+  assert.equal(await steps(), '✓, ✓, ✓, ✓');
+  await click('#carSetup [data-phase="ids"] .cphh button');
+  assert.equal(await steps(), '✓, ✓, ✓ open, ✓');
+  await ctx.settle();
+  await ctx.shot('03-again', await rect('#settings'));
+  // the search finds what is folded
+  await click('#carSetupBtn');
+
+  await ctx.evaluate(
+    `(el => { el.value = 'redirect'; el.dispatchEvent(new Event('input', { bubbles: true })); })(${find('#sq')})`,
+  );
+
+  await ctx.waitFor(`${find('#carRedirRow')}.offsetHeight > 0`, { what: 'the callback, found' });
+  await ctx.settle();
+  await ctx.shot('03-found', await rect('#settings'));
+
+  await ctx.evaluate(
+    `(el => { el.value = ''; el.dispatchEvent(new Event('input', { bubbles: true })); })(${find('#sq')})`,
+  );
+
+  await click('#stCar');
+  assert.equal(await shown(), 0);
   assert.deepEqual(await config(), { region: 'eu', clientId: tesla.clientId, domain: DOMAIN });
 
   // the car: the only one is the one; home from where it stands
@@ -165,28 +228,62 @@ export default async function (ctx) {
   await click('#carLeftOpen');
   await waitFor(async () => !(await config()).alerts, { what: 'both as they came' });
 
-  // ---- the bar, in its three looks
+  // ---- the bar: each part ticked by itself, in the settings or from a right-click; no wider under the pointer
   await click('#settingsClose');
-  const looks = {};
+  await ctx.settle();
 
-  for (const look of ['battery', 'range', 'cabin']) {
-    await fill('#carLook', look);
-
-    looks[look] = await ctx.evaluate(
-      `[...document.querySelectorAll('#sbCar > :not(.cmore, .vh)')].map(el => el.textContent).join(' ').trim()`,
+  const barSays = () =>
+    ctx.evaluate(
+      `[...document.querySelectorAll('#sbCar > :not(.vh)')].map(el => el.textContent.trim()).filter(Boolean).join(' ')`,
     );
-  }
 
-  out.looks = looks;
-  assert.deepEqual(looks, { battery: '71%', range: '71% · 381 km', cabin: '71% · 14°' });
-  await fill('#carLook', 'battery');
+  const tick = part => click(`#carParts [data-part="${part}"]`);
+  const glyphs = () => ctx.evaluate(`[!!${find('#sbCar .cbat')}, !!${find('#sbCar .cglyph')}]`);
+
+  assert.equal(await barSays(), '71%');
+  for (const part of ['range', 'cabin', 'outside']) await tick(part);
+  assert.equal(await barSays(), '71% · 381 km · 14° in · 9° out');
+  const barBox = async () => ({ ...(await rect('#sbar')), x: 700, width: 900 });
+
+  await ctx.shot('04-bar-all', await barBox());
+  await tick('outside');
+  assert.equal(await barSays(), '71% · 381 km · 14°');
+  await tick('battery');
+  assert.deepEqual(await glyphs(), [false, false]);
+  for (const part of ['pct', 'range', 'cabin', 'doing']) await tick(part);
+  assert.equal(await barSays(), '');
+  assert.deepEqual(await glyphs(), [false, true], 'nothing ticked: the car itself, to be clicked');
+
+  const menuRow = words =>
+    ctx.evaluate(
+      `(() => { const el = ${find('#sbCar')}; const r = el.getBoundingClientRect(); el.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: r.left + 8, clientY: r.top + 8 })); const rows = [...document.querySelectorAll('#ctxm button')]; rows.find(row => row.textContent.trim().endsWith(${JSON.stringify(words)})).click(); return rows.map(row => row.textContent.trim()); })()`,
+    );
+
+  out.menu = await menuRow('Battery');
+  await menuRow('Percent');
+  await menuRow('What it is doing');
+  assert.equal(await barSays(), '71%');
+  assert.deepEqual(await ctx.evaluate(`window.peix.prefs().carParts`), ['battery', 'pct', 'doing']);
+  const still = await rect('#sbCar');
+
+  await ctx.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: still.x + 10, y: still.y + 10 });
+  await ctx.settle();
+  assert.equal((await rect('#sbCar')).width, still.width, 'no wider under the pointer');
+
+  // left of the machine's meters
+  assert.ok(
+    await ctx.evaluate(
+      `(() => { document.querySelector('#sbarStats input')?.click(); const car = ${find('#sbCar')}; return !!car && car.nextElementSibling?.matches('.seg:not(.us)') && !!car.nextElementSibling.querySelector('.m'); })()`,
+    ),
+    'the meters follow it',
+  );
+
+  await ctx.evaluate(`document.querySelector('#sbarStats input').click()`);
 
   const states = {};
 
   const state = async (name, change, knobs) => {
     await now(change, knobs);
-
-    const shown = `[...document.querySelectorAll('#sbCar > :not(.cmore, .vh)')].map(el => el.textContent).join(' ').trim()`;
 
     const open = await ctx.evaluate(`!${find('#carp')}.hidden`);
 
@@ -194,7 +291,7 @@ export default async function (ctx) {
     await ctx.settle();
 
     states[name] = {
-      bar: await ctx.evaluate(shown),
+      bar: await barSays(),
       head: await text('#carp .chead'),
       lines: await text('#carp .clines'),
       tiles: await ctx.evaluate(
@@ -261,6 +358,13 @@ export default async function (ctx) {
   await click('#carp [data-step="0.5"]');
   await click('#carp [data-step="0.5"]');
   assert.equal(await text('#carp .ctemp b'), '22°');
+
+  assert.equal(
+    await ctx.evaluate(`${find('#carp .csw')}.getAttribute('aria-checked')`),
+    'true',
+    'the climate’s switch is on',
+  );
+
   await waitFor(() => tesla.did.length === 2, { what: 'the temperature sent' });
   assert.equal(tesla.did.length, 2, 'two steps, one command');
   await now({ climate_state: { is_climate_on: false } });
@@ -271,19 +375,72 @@ export default async function (ctx) {
   await click('#carp [data-do="trunk"]');
   await waitFor(() => tesla.did.length === 3, { what: 'the trunk' });
 
-  // the limit, from its list
-  await ctx.waitFor(`!${find('#carp select')}.disabled`, { what: 'the trunk done' });
-  await fill('#carp select', 90);
+  // the limit, dragged on the battery: said as it goes, sent once it is let go of
+  await ctx.waitFor(`${find('#carp .climit')} && !${find('#carp .climit')}.disabled`, { what: 'the trunk done' });
+  await ctx.settle();
+  const track = await rect('#carp .ctrack');
+
+  const mouse = (type, pct) =>
+    ctx.send('Input.dispatchMouseEvent', {
+      type,
+      x: track.x + (track.width * pct) / 100,
+      y: track.y + track.height / 2,
+      button: 'left',
+      buttons: type === 'mouseReleased' ? 0 : 1,
+      clickCount: 1,
+    });
+
+  await mouse('mousePressed', 80);
+  await mouse('mouseMoved', 86);
+  await mouse('mouseMoved', 90);
+  assert.equal(await text('#carp .clines span:last-child'), 'limit 90%');
+  await ctx.shot('06-limit', await cardBox());
+  await now(); // a word of the car's meanwhile is not drawn under the pointer
+  assert.equal(await text('#carp .clines span:last-child'), 'limit 90%');
+  assert.equal(tesla.did.length, 3, 'nothing sent while it is held');
+  await mouse('mouseReleased', 90);
+  assert.equal(await ctx.evaluate(`${find('#carp')}.hidden`), false, 'the card stays');
   await waitFor(() => tesla.did.length === 4, { what: 'the limit' });
   out.did = tesla.did.map(one => one.what ?? one);
 
   // a word of the car's: no, and why
   tesla.refuse = { flash: 'the lights are off limits' };
-  await ctx.waitFor(`!${find('#carp [data-do="flash"]')}.disabled`, { what: 'the limit done' });
+  await ctx.waitFor(`${find('#carp [data-do="flash"]')}?.disabled === false`, { what: 'the limit done' });
   await click('#carp [data-do="flash"]');
   await ctx.waitFor(`${find('#carp .cerr')}`, { what: 'why not' });
   out.refused = await text('#carp .cerr');
   tesla.refuse = {};
+
+  // ---- the log: the last one on the card, and from it all of them, with what came of each
+  out.last = await text('#carp .clast');
+  assert.match(out.last, /^Flash the lights \d\d:\d\d ! refused ›$/);
+  await click('#carp .clast');
+  await ctx.waitFor(`${find('#carDlg')}.open && ${find('#carDays .clog')}`, { what: 'the log' });
+  await ctx.settle();
+
+  out.log = await ctx.evaluate(
+    `[...document.querySelectorAll('#carDays .clog li')].map(el => el.innerText.replace(/\\s+/g, ' ').trim().replace(/ \\d\\d:\\d\\d$/, ''))`,
+  );
+
+  assert.deepEqual(out.log, [
+    'Flash the lights The car said no: the lights are off limits ! refused',
+    'Charge limit to 90% ✓ done',
+    'Open the trunk ✓ done',
+    'Temperature to 22° ✓ done',
+    'Climate on The car was woken for it ✓ done',
+  ]);
+
+  await ctx.shot('06-log', await rect('#carDlg'));
+  // one more while it is open: in it at once
+  await click('#carNow [data-do="flash"]');
+
+  await ctx.waitFor(`document.querySelectorAll('#carDays .clog li').length === 6`, {
+    what: 'the next one, in the log',
+  });
+
+  await click('#carDays [data-side="days"]');
+  await ctx.waitFor(`${find('#carDays [data-days="1"]')} && !${find('#carDays .clog')}`, { what: 'its days' });
+  await ctx.evaluate(`${find('#carDlg')}.close()`);
 
   // away, unlocked, a window down, a tyre low, and not much left
   await state('wants', {
@@ -297,12 +454,36 @@ export default async function (ctx) {
   assert.equal(states.charging.bar, '64% → 80%');
   assert.equal(states.driving.bar, '64% · D');
   assert.equal(states.driving.head, 'Driving · 87 km/h');
-  assert.ok(!states.driving.buttons.includes('Open the trunk'), 'no trunk on the road');
+  assert.ok(states.parked.buttons.includes('Trunk'));
+  assert.ok(!states.driving.buttons.includes('Trunk'), 'no trunk on the road');
   assert.equal(states.asleep.bar, '64% · asleep');
-  assert.equal(states.asleep.tiles[0], 'CLIMATE — not measured asleep');
+  assert.equal(states.asleep.tiles[0], 'CLIMATE — not measured asleep − 21° +');
   assert.equal(states.climate.head, 'Climate on · 21°');
   assert.equal(states.wants.bar, '14% · unlocked !');
   assert.ok(states.wants.buttons.includes('Lock'));
+
+  // the limit by its keys: they stay on it, and back where it was there is nothing to send
+  const did = tesla.did.length;
+
+  const arrow = async code => {
+    for (const type of ['keyDown', 'keyUp']) {
+      await ctx.send('Input.dispatchKeyEvent', {
+        type,
+        key: code,
+        code,
+        windowsVirtualKeyCode: code === 'ArrowLeft' ? 37 : 39,
+      });
+    }
+  };
+
+  await ctx.evaluate(`${find('#carp .climit')}.focus()`);
+  await arrow('ArrowLeft');
+  assert.equal(await text('#carp .clines span:last-child'), 'limit 85%');
+  assert.ok(await ctx.evaluate(`document.activeElement.matches('#carp .climit')`), 'the keys stay on it');
+  await arrow('ArrowRight');
+  await ctx.sleep(1000);
+  assert.equal(await text('#carp .clines span:last-child'), 'limit 90%');
+  assert.equal(tesla.did.length, did, 'nothing sent');
 
   // ---- the card put away: a click elsewhere, esc, its own segment
   await click('#shead');
@@ -396,7 +577,7 @@ export default async function (ctx) {
   // ---- nothing of where it is, nor its VIN, nor what is secret, in all the stream and the routes say
   const told = await ctx.evaluate(
     `Promise.all([
-      ...['car', 'car/history?days=7', 'config'].map(path => fetch('/api/' + path, { headers: { 'x-peix-key': window.PEIX_KEY } }).then(answer => answer.text())),
+      ...['car', 'car/history?days=7', 'car/log', 'config'].map(path => fetch('/api/' + path, { headers: { 'x-peix-key': window.PEIX_KEY } }).then(answer => answer.text())),
       new Promise(done => { const es = new EventSource('/events?key=' + window.PEIX_KEY); es.addEventListener('snapshot', event => { es.close(); done(event.data); }); }),
     ]).then(all => all.join(''))`,
   );
@@ -425,6 +606,8 @@ export default async function (ctx) {
   await ctx.waitFor(`${find('#settings')}.open && ${find('#carSignRow')}.classList.contains('sflash')`, {
     what: 'its row',
   });
+
+  assert.equal(await steps(), '✓, ✓, ✓, 4 open', 'its step open again, the rest as they were');
 
   // ---- off: all of it away, what is set up kept
   await click('#carOn');

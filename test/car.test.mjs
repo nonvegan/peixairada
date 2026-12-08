@@ -308,6 +308,32 @@ test('the controls, signed and checked by the car: sealed or not, and what it sa
   assert.match((await act({ do: 'flash' })).body.error, /remote access is off/);
   tesla.paired = false;
   assert.equal((await act({ do: 'flash' })).body.why, 'pair');
+
+  // the log: what went out, the newest first, and what came of it — the trunk refused on the road never did
+  const { acts } = (await srv.api('/api/car/log')).body;
+
+  assert.deepEqual(
+    acts.slice(0, 8).map(({ what, value, came, words }) => [what, value, came, words]),
+    [
+      ['flash', null, 'refused', 'the car does not know the board’s key yet — Settings › Car'],
+      ['flash', null, 'refused', acts[1].words],
+      ['flash', null, 'done', null],
+      ['flash', null, 'done', null],
+      ['trunk', 0, 'refused', 'the car said no: something is open'],
+      ['climateOn', null, 'refused', 'the car said no: too_cold'],
+      ['climateOn', null, 'done', null],
+      ['flash', null, 'done', null],
+    ],
+  );
+
+  assert.match(acts[1].words, /remote access is off/);
+
+  assert.deepEqual(
+    acts.filter(({ value }) => value > 1).map(({ what, value }) => `${what} ${value}`),
+    ['chargeLimit 90', 'temperature 22.5', 'chargeLimit 90', 'temperature 22.5'],
+  );
+
+  assert.deepEqual((await carNow(srv)).last, acts[0]);
   assert.equal((await carNow(srv)).can.doors, 'pair');
   tesla.paired = true;
   await srv.post('/api/car/pair');
@@ -367,6 +393,14 @@ test('a sleeping car: woken only by a press that says so, once', async () => {
   assert.deepEqual(tesla.did, ['climateOn']);
   assert.equal(body.awake, true);
   assert.equal(body.month.wakes, 1);
+
+  // in the log once: asleep was a question
+  const { acts } = (await srv.api('/api/car/log')).body;
+
+  assert.deepEqual(
+    acts.map(({ what, came, woke }) => [what, came, woke]),
+    [['climateOn', 'done', true]],
+  );
 });
 
 test('no answer: said as one that may have been done, never sent again', async () => {
@@ -378,6 +412,7 @@ test('no answer: said as one that may have been done, never sent again', async (
 
   assert.equal(status, 502);
   assert.equal(body.why, 'network');
+  assert.equal((await srv.api('/api/car/log')).body.acts[0].came, 'refused');
   assert.equal((await carNow(srv)).doing, null);
 });
 
@@ -506,6 +541,8 @@ test('signed out: the sign-in, the car, its days and your home go; off, nothing 
 
   await withCar(srv, tesla, { poll: { open: 1 } });
   await srv.post('/api/car/home');
+  await srv.post('/api/car/act', { do: 'flash' });
+  assert.equal((await srv.api('/api/car/log')).body.acts.length, 1);
 
   const put = car =>
     srv.api('/api/config', {
@@ -531,6 +568,7 @@ test('signed out: the sign-in, the car, its days and your home go; off, nothing 
   assert.equal(out.state, 'signin');
   assert.equal(out.app.home, false);
   assert.deepEqual((await srv.api('/api/car/history?days=7')).body.points, []);
+  assert.deepEqual((await srv.api('/api/car/log')).body.acts, []);
   assert.ok(!readdirSync(srv.dir).includes('tesla-token'));
   assert.ok(readdirSync(srv.dir).includes('tesla-app'));
   await put(null);
