@@ -5,7 +5,7 @@
 // app registered and your account signed in. A fifth is yours to skip (`prefs.carNoKey`): the board's key on the car, which
 // its controls want and showing it does not — till it is there their switches are off and cannot be turned. All done, they
 // are one row, and a press away. Then what the bar shows, which buttons the card has and which may be used, what
-// calls you, home, the units, and behind a press how often it is read and what that costs. Everything but the bar's parts
+// calls you, home, and behind a press how often it is read and what that costs. Everything but the bar's parts
 // and the skip is the server's: `setup.car` for what is yours to set, its own files for what is secret.
 const carCfg = () => state.config?.car || null;
 
@@ -352,7 +352,6 @@ function carCarSync(cfg, said) {
   $('#carPickRow').hidden = cars.length === 1 && !!app.picked; // nothing to pick
 
   carRow('#carPickRow', off, 'Another one starts its history over');
-  carUnitsSync(said, cfg.off ? off : '');
 
   const { fleet } = app;
   const link = cfg.domain ? `https://tesla.com/_ak/${cfg.domain}` : '';
@@ -400,29 +399,6 @@ function carCarSync(cfg, said) {
   $('#carHome').textContent = app.home ? 'Here, instead' : 'Here, now';
   if (app.home && !app.place) $('#carHome').disabled = true;
   $('#carHomeGone').hidden = !app.home;
-}
-
-// what the numbers are said in (2026-12-08): the car's own, or yours
-const CAR_UNITS = [
-  ['#carDistance', 'distance', own => (own.miles ? 'mi' : 'km'), 'Its range, its drives, how far from home'],
-  [
-    '#carTemperature',
-    'temperature',
-    own => (own.fahrenheit ? '°F' : '°C'),
-    'Inside, outside, what the climate is set to',
-  ],
-];
-
-function carUnitsSync({ car, defaults }, off) {
-  if (!defaults.units) return; // a server from before it
-
-  for (const [sel, key, ownOf, words] of CAR_UNITS) {
-    const own = car?.ownUnits;
-
-    $(sel).options[0].textContent = own ? `As in the car (${ownOf(own)})` : 'As in the car';
-    if (!carPutting) $(sel).value = carSet('units', key);
-    carRow(`${sel}Row`, off, words);
-  }
 }
 
 const CAR_NUMBERS = [
@@ -743,10 +719,6 @@ for (const [sel, group] of CAR_TRI) {
 
     if (stops.length) to(stops[(stops.indexOf(was) + 1) % stops.length]);
   });
-}
-
-for (const [sel, key] of CAR_UNITS) {
-  $(sel).addEventListener('change', event => putCar({ units: { [key]: event.target.value } }, event.target));
 }
 
 $('#carPick').addEventListener('change', event => {

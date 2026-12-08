@@ -71,8 +71,6 @@ export const CONTROLS = { climate: 'use', charging: 'use', windows: 'show', door
 const STOPS = ['hide', 'show', 'use'];
 
 export const BUDGET = 10; // dollars a month: what Tesla takes off the bill
-export const UNITS = { distance: 'car', temperature: 'car' }; // what the numbers are said in: as the car's own screen has them
-const UNIT_OF = { distance: ['car', 'km', 'mi'], temperature: ['car', 'C', 'F'] };
 
 const isObject = value => !!value && typeof value === 'object' && !Array.isArray(value);
 
@@ -87,7 +85,7 @@ function hostOf(value) {
   return /^(?=.{4,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(said) ? said : null;
 }
 
-/** The setup's `car`: `{region, clientId, domain, off, poll, budget, alerts, controls, units}`, each default left unwritten.
+/** The setup's `car`: `{region, clientId, domain, off, poll, budget, alerts, controls}`, each default left unwritten.
  *  `{error}` for what none of it can be; not `strict` (a file read), a bad part is left out. */
 export function cleanCar(input, strict = true) {
   if (!isObject(input)) return { error: 'expected {region, clientId, domain}' };
@@ -160,10 +158,6 @@ export function cleanCar(input, strict = true) {
     return STOPS.includes(value) ? value : bad(`${key} is one of ${STOPS.join(', ')}`);
   });
 
-  part('units', UNITS, (key, value) =>
-    UNIT_OF[key].includes(value) ? value : bad(`${key} is in one of ${UNIT_OF[key].join(', ')}`),
-  );
-
   if (input.budget !== undefined) {
     const budget = number(input.budget, 1, 1000, 'dollars a month');
 
@@ -176,16 +170,6 @@ export function cleanCar(input, strict = true) {
 export const pollOf = () => ({ ...POLL, ...setup.car?.poll });
 const rulesOf = () => ({ ...ALERTS, ...setup.car?.alerts });
 const controlsOf = () => ({ ...CONTROLS, ...setup.car?.controls });
-
-/** What the numbers are said in (2026-12-08): the setup's, else the car's own. They are kept in km and °C whatever it is. */
-function unitsOf(car) {
-  const { distance, temperature } = { ...UNITS, ...setup.car?.units };
-
-  return {
-    miles: distance === 'car' ? !!car.units?.miles : distance === 'mi',
-    fahrenheit: temperature === 'car' ? !!car.units?.fahrenheit : temperature === 'F',
-  };
-}
 
 const budgetOf = () => setup.car?.budget ?? BUDGET;
 
@@ -343,7 +327,7 @@ function take(read, src) {
 
   for (const alert of carAlerts({
     was,
-    car: { ...car, units: unitsOf(car) },
+    car,
     rules: rulesOf(),
     marks: held.marks,
     home: carKept.home,
@@ -709,8 +693,6 @@ function carOut() {
 
   return {
     ...rest,
-    units: unitsOf(car),
-    ownUnits: car.units || null,
     drive: drive ? road : null,
     driving: isDriving(car),
     charging: isCharging(car),
@@ -775,7 +757,7 @@ export function carSummary() {
       home: !!carKept.home,
       place: !!held.now?.drive?.place && !movedSince(held.now),
     },
-    defaults: { poll: POLL, alerts: ALERTS, controls: CONTROLS, units: UNITS, budget: BUDGET },
+    defaults: { poll: POLL, alerts: ALERTS, controls: CONTROLS, budget: BUDGET },
   };
 }
 
