@@ -491,7 +491,7 @@ test('the controls, signed and checked by the car: sealed or not, and what it sa
   assert.deepEqual(
     acts.slice(0, 9).map(({ what, value, came, words }) => [what, value, came, words]),
     [
-      ['lock', null, 'refused', 'the car does not know the board’s key yet — Settings › Car'],
+      ['lock', null, 'refused', 'the car does not know the board’s key yet — Settings › Tesla'],
       ['lock', null, 'refused', acts[1].words],
       ['lock', null, 'done', null],
       ['lock', null, 'done', null],

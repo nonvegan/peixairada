@@ -283,11 +283,11 @@ Spotify gives an app of one's own the songs of your own playlists only: one of s
 ## Your Tesla
 
 Its battery on the status bar, its state on a card, and the controls you let it have — nothing of it shows until Settings
-› Car is set up, and the switch at its top takes all of it away again.
+› Tesla is set up, and the switch at its top takes all of it away again.
 
-- **On the status bar**, left of the machine's meters, what you tick of it: its name, the battery, its %, the range, the cabin's
-  temperature, the one outside, what it is doing (charging and to what, asleep, on the road, unlocked). Tick them in
-  Settings › Car or from a right-click on it. The battery is in the text's own colour, white on a dark theme; it, its % and
+- **On the status bar**, left of the machine's meters, what you tick of it: Tesla's logo, its name, the battery, its %, the range,
+  the cabin's temperature, the one outside, what it is doing (charging and to what, asleep, on the road, unlocked). Tick them in
+  Settings › Tesla or from a right-click on it. The battery is in the text's own colour, white on a dark theme; it, its % and
   the ⚡ after them are green while it charges, and it is grey asleep. A
   `!` before the % is something to look at: left open, a tyre low, the battery low.
 - **A click on it is the card**, made like the plan usage's panel: what the car is doing and where, the battery with its
@@ -299,14 +299,14 @@ Its battery on the status bar, its state on a card, and the controls you let it 
 - **Its controls** are the card's buttons, each with how it stands: the climate, the charge, the windows, the doors. A click
   changes it: shut windows are vented, as from Tesla's app, open ones closed, never on the road. One whose mark has no disc has nothing to
   press: the charge unplugged, say. With the climate on, − and + set its temperature; the charge limit is the mark on the battery,
-  dragged. In Settings › Car each has a switch with three stops: *Hidden*, *Shown* — it only says how things stand, and a click on it
+  dragged. In Settings › Tesla each has a switch with three stops: *Hidden*, *Shown* — it only says how things stand, and a click on it
   goes to its switch — and *Usable*. **Unlocking is off until you turn it on** there; then a click on the locked doors asks first, and
   never works on the road.
 - **⌥⌘H, or the line mark at the card's foot**, is its last day, week or month: the battery, every drive — how far, what it
   took of the battery, its Wh/km — and every charge. A drive the board did not see on the road is told by what it left: *by 13:24*
   is when it was parked again, and short ones close together can be one. The Wh/km come once the board has seen a charge of 4 kWh
   or more. *Commands* is every command this board sent, and why one was not done. What your phone did is not there.
-- **Its units are the car's own**, as its screen has them, or the ones you pick in Settings › Car: km or miles, °C or °F, the history
+- **Its units are the car's own**, as its screen has them, or the ones you pick in Settings › Tesla: km or miles, °C or °F, the history
   with them.
 - **It can tell you** when it is charged, when charging stopped early, when the battery is low (below a % of yours; off
   to begin with) and when it was left open or unlocked away from home (after minutes of yours).
@@ -316,11 +316,11 @@ shut every 30, and the car itself only while it charges (5) or drives (2): all f
 anyway, it is asked once more when somebody is in it or range is gone, so a drive gets its km. A control pressed on a sleeping car asks before it wakes it.
 
 **What it costs**: Tesla charges your app for calls — 500 readings are a dollar, a wake is 2¢ — and gives you $10 a
-month of them for free. The board counts them, shows the month as a short bar at the card's foot and in Settings › Car, and slows itself
+month of them for free. The board counts them, shows the month as a short bar at the card's foot and in Settings › Tesla, and slows itself
 rather than pass what you set there. Under the intervals is what they come to a month, as you type: an estimate, for a day with
 the board open 12 hours, an hour of driving and one of charging. What you press comes on top.
 
-**Setting it up** takes an app of your own at Tesla, free to make. Settings › Car goes through it in four steps, and a
+**Setting it up** takes an app of your own at Tesla, free to make. Settings › Tesla goes through it in four steps, and a
 fifth you can skip, each folding as it is done and the next one opening; all done they are one row, *Connected to Tesla*. A
 click on it, or its chevron, shows them again; they fold by themselves as you leave the pane.
 
@@ -508,7 +508,7 @@ or *key* to find a setting wherever it is):
   project ⌥⌘O starts a chat in, a colour per project, and the projects you hid.
 - **Jira** — your site, email and API token (the token goes to your keychain, never into the file).
 - **Chat** — the chat's repo: a new one, one you're in, an invitation to join; or leaving it (see below).
-- **Car** — your Tesla: the app it goes through, its units, how often it is read, what it tells you, its controls (see above).
+- **Tesla** — your car: the app it goes through, its units, how often it is read, what it tells you, its controls (see above).
 - **Updates & access** — where the board's update stands, what it follows (releases, or every commit) and whether it
   updates itself (off to begin with: the status bar says when a release came, and *Update now* takes it), whether the board's key is required yet and a new key
   (every browser then asks for it again), and where the setup file is.

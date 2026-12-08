@@ -61,7 +61,7 @@ export default async function (ctx) {
         'Jira',
         'Chat',
         'Lunch',
-        'Car',
+        'Tesla',
         'Usage',
         'Updates & access',
       ],

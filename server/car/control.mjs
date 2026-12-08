@@ -1,5 +1,5 @@
 // The car's controls (2026-12-07): the climate, the charge, the windows, the lock — each when it is pressed and never by
-// itself, each group behind your switch in Settings › Car, Tesla's own tick for it and, on most cars, the app's key added
+// itself, each group behind your switch in Settings › Tesla, Tesla's own tick for it and, on most cars, the app's key added
 // to the car on your phone. Unlocking has a switch of its own, off until you turn it on; it and the windows are refused on
 // the road (2026-12-08).
 // A car that wants its commands signed (most: `held.fleet.signed`) gets them signed here (server/car/signed.mjs), a
@@ -113,11 +113,11 @@ const ACTS = {
 };
 
 const WHY = {
-  hidden: ['off', 'off in Settings › Car'],
-  off: ['off', 'off in Settings › Car'],
-  signin: ['signin', 'not signed in to Tesla — Settings › Car'],
+  hidden: ['off', 'off in Settings › Tesla'],
+  off: ['off', 'off in Settings › Tesla'],
+  signin: ['signin', 'not signed in to Tesla — Settings › Tesla'],
   scope: ['scope', 'your sign-in does not let the board do that — sign in again, with it ticked'],
-  pair: ['pair', 'the car does not know the board’s key yet — Settings › Car'],
+  pair: ['pair', 'the car does not know the board’s key yet — Settings › Tesla'],
 };
 
 // ---- waking ---------------------------------------------------------------------------------------------------------------
@@ -188,7 +188,7 @@ async function hello(vin, domain, own, from) {
 async function sendSigned(vin, what, args) {
   const key = publicKey();
 
-  if (!key) throw failure(409, 'key', 'the key to sign with is not here — Settings › Car');
+  if (!key) throw failure(409, 'key', 'the key to sign with is not here — Settings › Tesla');
   const own = ownKey(privateKey());
   const { domain, bytes: command } = COMMANDS[what](args);
   const name = `${vin}:${domain}:${key.print}`;
@@ -271,7 +271,7 @@ export async function carAct(body) {
   const vin = vinNow();
 
   if (can !== 'on') throw failure(409, ...WHY[can]);
-  if (!vin) throw failure(409, 'nocar', 'no car picked — Settings › Car');
+  if (!vin) throw failure(409, 'nocar', 'no car picked — Settings › Tesla');
   if (held.doing) throw failure(409, 'busy', 'the car is at something else — a moment');
   if (act.still && isDriving(held.now)) throw failure(409, 'driving', 'not while the car is on the road');
   const args = act.read?.(body) || {};
