@@ -254,7 +254,7 @@ test('left unlocked or open away from home: after your minutes, once, and never 
   const [said] = alerts(open(9), open(11), { marks });
 
   assert.equal(said.heading, 'Sardinha · unlocked');
-  assert.equal(said.title, 'For 10 min, 11.1 km from home');
+  assert.equal(said.title, 'For 10 min, 11 km from home');
   assert.equal(said.snippet, 'unlocked');
   assert.deepEqual(alerts(open(11), open(30), { marks }), []);
 
@@ -423,6 +423,8 @@ test('the setup’s car: what Tesla takes, its defaults unwritten, the rest refu
     },
   );
 
+  assert.deepEqual(clean({ units: { distance: 'car', temperature: 'F' } }).setup.car, { units: { temperature: 'F' } });
+  assert.match(clean({ units: { distance: 'leagues' } }).error, /car, km, mi/);
   assert.equal(clean(null).setup.car, null);
   assert.match(clean({ region: 'mars' }).error, /not a region/);
   assert.match(clean({ domain: 'my-tesla.example.dev' }).error, /its own name/);
