@@ -365,7 +365,7 @@ function climateRow(said) {
     .filter(Boolean)
     .join(' · ');
 
-  return `<div class="uw cclim"><div class="l1"><span class="n">inside</span><span class="p">${[now, aim].filter(Boolean).join('<span aria-label="to"> → </span>')}</span></div>${bar}<div class="l3"><span>${esc(under)}</span><span>${outside == null ? '' : `${bar && '<i class="upk"></i>'}outside ${carDeg(outside, units)}`}</span></div></div>`;
+  return `<div class="uw cclim"><div class="l1"><span class="n">temperature</span><span class="p">${[now, aim].filter(Boolean).join('<span aria-label="to"> → </span>')}</span></div>${bar}<div class="l3"><span>${esc(under)}</span><span>${outside == null ? '' : `${bar && '<i class="upk"></i>'}outside ${carDeg(outside, units)}`}</span></div></div>`;
 }
 
 // ---- its controls --------------------------------------------------------------------------------------------------------------
