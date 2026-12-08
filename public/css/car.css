@@ -1,7 +1,7 @@
 /* ---- the car (2026-12-07): the bar's segment, the card over it, ⌥⌘H's dialog, Settings › Car ---- */
-/* On the bar: the battery as it stands, its figure, and what else you ticked. Its fill is the card's: green, the monitors'
-     teal while it charges — still, a thing under way that asks nothing of you —, amber when low. What wants a look is the
-     ink and a `!`: red on the bar is a chat's question. */
+/* On the bar: the battery as it stands, its figure, and what else you ticked. In the ink, the
+     battery too, as on the card; charging is the one colour it has (2026-12-08): the battery, its figure and the bolt after it
+     green. What wants a look is the ink and a `!`: red on the bar is a chat's question. */
 #sbar .seg.car b {
   color: var(--ink);
   font-weight: 650;
@@ -19,19 +19,20 @@
   stroke-width: 1.4;
 }
 #sbar .seg.car .cbat .f {
-  fill: var(--idle);
+  fill: var(--ink);
   stroke: none;
 }
 #sbar .seg.car .cbolt {
   flex: none;
-  margin-right: -2px;
-  fill: var(--watch);
+  margin-left: -3px;
+  fill: var(--idle);
 }
 #sbar .seg.car.chg .cbat .f {
-  fill: var(--watch);
+  fill: var(--idle);
 }
-#sbar .seg.car.low .cbat .f {
-  fill: var(--working);
+#sbar .seg.car.chg > b:not(.cbang),
+#carp .cbatt.chg .p {
+  color: var(--idle);
 }
 #sbar .seg.car.zz .cbat .f {
   fill: currentColor;
@@ -403,7 +404,7 @@
   --ln: var(--spend);
 } /* what is spent, as in the usage */
 :is(.ccurve .ln, .ckey i).charge {
-  --ln: var(--watch);
+  --ln: var(--idle);
 }
 .ccurve .ln {
   fill: none;
@@ -424,7 +425,7 @@
   stroke-width: 2;
 }
 .ccurve .end.charge {
-  fill: var(--watch);
+  fill: var(--idle);
 }
 .ccurve .chv line {
   stroke: var(--muted);

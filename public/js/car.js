@@ -181,9 +181,9 @@ function carSeg() {
   // a narrow window keeps the figures alone (.krt goes); with none ticked, the words are what there is
   const inside = [
     carHas('name') ? `<span class="cnm${figures ? ' krt' : ''}">${esc(said.name || said.model)}</span>` : '',
-    car.charging && figures ? BOLT_SVG : '',
     carHas('battery') ? batterySvg(charge.pct) : '',
     carHas('pct') ? `<b>${rn('car', charge.pct)}%</b>` : '',
+    car.charging && figures ? BOLT_SVG : '',
     going ? `<span${figures ? ' class="krt"' : ''}>${going}</span>` : '',
     words.length
       ? `<span${figures ? ' class="krt"' : ''}>${carHas('pct') || going || (carHas('name') && !figures) ? '· ' : ''}${words.join(' · ')}</span>`
@@ -191,7 +191,7 @@ function carSeg() {
   ].join('');
 
   return [
-    `<button class="seg car${on}${asleep ? ' zz' : car.charging ? ' chg' : car.isLow ? ' low' : ''}" id="sbCar" aria-haspopup="dialog" aria-expanded="${carUi.open}" title="${esc(tip)}">${inside || CAR_SVG}${wants.length ? '<b class="cbang">!</b><span class="vh"> wants a look</span>' : ''}</button>`,
+    `<button class="seg car${on}${asleep ? ' zz' : car.charging ? ' chg' : ''}" id="sbCar" aria-haspopup="dialog" aria-expanded="${carUi.open}" title="${esc(tip)}">${inside || CAR_SVG}${wants.length ? '<b class="cbang">!</b><span class="vh"> wants a look</span>' : ''}</button>`,
   ];
 }
 
@@ -284,7 +284,8 @@ function batteryRow(said) {
   const { charge, units } = car;
   const limit = carUi.limit ?? charge.limit;
   const [least, most] = charge.limits || [50, 100];
-  const color = carAsleep(said) ? 'muted' : car.charging ? 'watch' : car.isLow ? 'working' : 'idle';
+  const charging = car.charging && !carAsleep(said);
+  const color = carAsleep(said) ? 'muted' : charging ? 'idle' : 'ink';
 
   const tick =
     limit == null
@@ -298,7 +299,7 @@ function batteryRow(said) {
     car.charging && charge.addedKwh ? `+${charge.addedKwh} kWh` : '',
   ];
 
-  return `<div class="uw cbatt"><div class="l1"><span class="n">battery</span><span class="p">${car.isLow ? '!' : ''}${charge.pct}%</span></div><span class="ubar"><i style="width:${charge.pct}%;--u:var(--${color})"></i>${tick}</span><div class="l3"><span>${under.filter(Boolean).join(' · ')}</span><span class="clim">${limit == null ? '' : `<i class="upk"></i>limit <span class="upn">${limit}%</span>`}</span></div></div>`;
+  return `<div class="uw cbatt${charging ? ' chg' : ''}"><div class="l1"><span class="n">battery</span><span class="p">${car.isLow ? '!' : ''}${charge.pct}%</span></div><span class="ubar"><i style="width:${charge.pct}%;--u:var(--${color})"></i>${tick}</span><div class="l3"><span>${under.filter(Boolean).join(' · ')}</span><span class="clim">${limit == null ? '' : `<i class="upk"></i>limit <span class="upn">${limit}%</span>`}</span></div></div>`;
 }
 
 // the temperatures' bar: one scale whatever the day, so a degree is always at its place
@@ -936,7 +937,7 @@ async function carDaysLoad() {
 const CV = { w: 440, h: 168, x0: 4, x1: 408, y0: 10, y1: 142 };
 const CAR_GAP_MS = 2 * 3600_000; // further apart, what was between is not known: the line is dashed
 
-/** The battery over the span: charging in the watch colour, on the road in the ink, parked muted; the limit a line. */
+/** The battery over the span: charging green, on the road in what is spent's orange, parked grey; the limit a line. */
 function carCurve(history) {
   const { from, to, points } = history;
   const xAt = at => CV.x0 + ((Math.max(from, Math.min(to, at)) - from) / (to - from)) * (CV.x1 - CV.x0);
