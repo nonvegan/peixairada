@@ -44,11 +44,16 @@ function carSteps() {
   ];
 }
 
-/** Where a click that wants the car goes: its switch while off, else the first step not done. */
-const carNextRow = () =>
-  carCfg()?.off
-    ? '#carOnRow'
-    : carSteps().find(([, done]) => !done)?.[0] || (state.car?.state === 'nocar' ? '#carPickRow' : '#carOnRow');
+/** Where a click that wants the car goes: its switch while off, what Tesla's form wants with nothing given yet (the app
+ *  comes first), else the first step not done. */
+function carNextRow() {
+  const cfg = carCfg() || {};
+
+  if (cfg.off) return '#carOnRow';
+  if (!cfg.region && !cfg.clientId && !state.car?.app?.signedIn) return '#carGrantRow';
+
+  return carSteps().find(([, done]) => !done)?.[0] || (state.car?.state === 'nocar' ? '#carPickRow' : '#carOnRow');
+}
 
 /** A row greyed with its reason; its words else. */
 function carRow(sel, off, words) {
@@ -69,6 +74,8 @@ const CAR_SCOPES = [
   ['cmds', 'its controls'],
   ['charging', 'its charging'],
 ];
+
+const carForm = { open: null }; // as you left it, by its button
 
 function carAppSync(cfg, said) {
   const { app } = said;
@@ -101,7 +108,7 @@ function carAppSync(cfg, said) {
     '#carKeyRow',
     off,
     app.key
-      ? `Here, its print ${app.key.print}: publish the public half at the address below; the private one never leaves`
+      ? `On this computer, fingerprint ${app.key.print}. Its public half goes at the address below; the private half stays here`
       : 'A pair: the public half for your address, the private one to sign commands with',
   );
 
@@ -112,7 +119,9 @@ function carAppSync(cfg, said) {
     '#carDomainRow',
     off || (app.key ? '' : 'The key first'),
     app.published?.words ||
-      (cfg.domain ? `https://${cfg.domain}${CAR_KEY_PATH}` : 'Where Tesla finds the public half, over https'),
+      (cfg.domain
+        ? `https://${cfg.domain}${CAR_KEY_PATH}`
+        : 'Your app’s allowed origin: Tesla reads the public half there'),
   );
 
   $('#carDomainRow small').classList.toggle('serr', !off && !!app.published && app.published.is !== 'match');
@@ -128,7 +137,7 @@ function carAppSync(cfg, said) {
           : 'The key and its address first'),
     app.registered
       ? `${$(`#carRegion option[value="${cfg.region}"]`)?.textContent || cfg.region}, ${dayOf(app.registered.at).replace(/^(Today|Yesterday)$/, word => word.toLowerCase())}`
-      : 'Once: Tesla reads the key from your address',
+      : 'Once: it tells Tesla that address, and Tesla reads the key there',
   );
 
   $('#carReg').textContent = app.registered ? 'Register again' : 'Register';
@@ -158,6 +167,13 @@ function carAppSync(cfg, said) {
   $('#carSign').textContent = app.signedIn || login.waiting ? 'Sign in again…' : 'Sign in…';
   $('#carOutBtn').hidden = !app.signedIn;
   if (login.redirect) $('#carRedirect').textContent = login.redirect;
+  // what Tesla's form wants (2026-12-08): in front until there is a sign-in, and then behind a press
+  $('#carForm').hidden = !(carForm.open ?? !app.signedIn);
+  $('#carFormBtn').setAttribute('aria-expanded', String(!$('#carForm').hidden));
+  $('#carOrigin').textContent = cfg.domain ? `https://${cfg.domain}` : 'A site of yours';
+  $('#carOrigin').classList.toggle('none', !cfg.domain);
+  $('#carOriginCopy').hidden = !cfg.domain;
+  $('#carAppFoot').hidden = !app.signedIn;
 }
 
 function carCarSync(cfg, said) {
@@ -343,7 +359,6 @@ function carSetSync() {
   }
 
   carMonthSync(said);
-  for (const link of document.querySelectorAll('#spCar a[data-consent]')) link.hidden = !said.app.consent;
 }
 
 /** The pane come in front: the account's cars, if this server has not asked for them yet. */
@@ -466,7 +481,12 @@ $('#spCar').addEventListener('click', async event => {
     );
   } else if (button.id === 'carKeyLook') carPost('key/look', {}, button);
   else if (button.id === 'carRedirCopy') copySay(button, $('#carRedirect').textContent, 'Copied');
-  else if (button.id === 'carReg') carPost('register', {}, button);
+  else if (button.id === 'carOriginCopy') copySay(button, $('#carOrigin').textContent, 'Copied');
+  else if (button.id === 'carFormBtn') {
+    carForm.open = $('#carForm').hidden;
+    carSetSync();
+    if (carForm.open) $('#carForm').scrollIntoView({ block: 'nearest' });
+  } else if (button.id === 'carReg') carPost('register', {}, button);
   else if (button.id === 'carSign') {
     const said = await carPost('login', {}, button);
 
