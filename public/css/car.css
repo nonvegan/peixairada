@@ -1,7 +1,19 @@
 /* ---- the car (2026-12-07): the bar's segment, the card over it, ⌥⌘H's dialog, Settings › Tesla ---- */
 /* On the bar: the battery as it stands, its figure, and what else you ticked. In the ink, the
-     battery too, as on the card; charging is the one colour it has (2026-12-08): the battery, its figure and the bolt after it
-     green. What wants a look is the ink and a `!`: red on the bar is a chat's question. */
+     battery too, as on the card, till it has a colour of Tesla's (2026-12-08; `batteryColor`): green while it charges, the bolt after
+     the figure with it, yellow when low, red when nearly empty — the one red on the bar that is not a chat's question. */
+:is(#sbar .seg.car, #carp .cbatt)[data-bat='green'] {
+  --bat: var(--idle);
+  --bat-ink: var(--idle);
+}
+:is(#sbar .seg.car, #carp .cbatt)[data-bat='yellow'] {
+  --bat: var(--working);
+  --bat-ink: var(--working-ink);
+}
+:is(#sbar .seg.car, #carp .cbatt)[data-bat='red'] {
+  --bat: var(--needs);
+  --bat-ink: var(--needs);
+}
 #sbar .seg.car b {
   color: var(--ink);
   font-weight: 650;
@@ -38,19 +50,19 @@
   margin-left: -3px;
   fill: var(--idle);
 }
-#sbar .seg.car.chg .cbat .f {
-  fill: var(--idle);
-}
-#sbar .seg.car.chg > b:not(.cbang),
-#carp .cbatt.chg .p {
-  color: var(--idle);
-}
 #sbar .seg.car.zz .cbat .f {
   fill: currentColor;
 }
-#sbar .seg.car.zz > b:not(.cbang, .cwant) {
+#sbar .seg.car.zz > b {
   color: inherit;
   font-weight: 500;
+}
+#sbar .seg.car[data-bat] .cbat .f {
+  fill: var(--bat);
+}
+#sbar .seg.car[data-bat] > b,
+#carp .cbatt[data-bat] .p {
+  color: var(--bat-ink);
 }
 /* a narrow window: the figures alone */
 @media (max-width: 1000px) {

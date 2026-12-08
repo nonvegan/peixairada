@@ -688,8 +688,6 @@ function carOut() {
   if (!car) return null;
   const { drive, placeOdoKm: _odo, ...rest } = car;
   const { place: _place, placeAt: _at, ...road } = drive || {};
-  const open = leftOpen(car);
-  const rules = rulesOf();
 
   return {
     ...rest,
@@ -697,8 +695,7 @@ function carOut() {
     driving: isDriving(car),
     charging: isCharging(car),
     where: whereIs(car, carKept.home),
-    left: open, // unlocked or open, with nobody in it
-    isLow: !!car.charge && !isCharging(car) && car.charge.pct < rules.lowAt, // marked whether or not it calls you
+    left: leftOpen(car), // unlocked or open, with nobody in it
   };
 }
 
