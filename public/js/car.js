@@ -193,12 +193,10 @@ function carSeg() {
 /** A time gone by: the minute today, the day before it else. */
 const whenPast = ts => (dayOf(ts) === 'Today' ? hhmm(ts) : `${dayOf(ts)} ${hhmm(ts)}`);
 
-// its marks, small and in the colour of how the thing stands (`--tone`); the words beside them stay in the ink
+// the marks of what can be pressed and of the log, in the colour of how the thing stands (`--tone`)
 const CAR_ICON = {
-  car: '<path d="M2.2 10.2 3.6 6.5A1.8 1.8 0 0 1 5.3 5.3h5.4a1.8 1.8 0 0 1 1.7 1.2l1.4 3.7v2.4H2.2zM4.2 12.6v1.2M11.8 12.6v1.2M4.5 10h1M10.5 10h1"/>',
   moon: '<path d="M13 9.5A5.5 5.5 0 0 1 6.5 3 5.5 5.5 0 1 0 13 9.5Z"/>',
   bolt: '<path d="M8.8 1.8 3.8 9h3.7l-.6 5.2L12 7H8.2z"/>',
-  battery: '<rect x="1.5" y="4.8" width="11" height="6.4" rx="1.6"/><path d="M14.5 7v2M4 7.2v1.6M6.5 7.2v1.6"/>',
   heat: '<path d="M6.2 9.3V3.6a1.8 1.8 0 0 1 3.6 0v5.7a3 3 0 1 1-3.6 0Z"/><path d="M8 6.2v5"/>',
   fan: '<path d="M8 8.2c-.9-2.6-.6-5.2 1.3-6 1.6-.6 2.7 1 1.9 2.7-.6 1.3-2 2.3-3.2 3.3Zm0 0c2.6-.9 5.2-.6 6 1.3.6 1.6-1 2.7-2.7 1.9C10 10.8 9 9.4 8 8.2Zm0 0c.9 2.6.6 5.2-1.3 6-1.6.6-2.7-1-1.9-2.7.6-1.3 2-2.3 3.2-3.3Zm0 0c-2.6.9-5.2.6-6-1.3-.6-1.6 1-2.7 2.7-1.9C6 5.6 7 7 8 8.2Z"/>',
   locked: '<rect x="3.5" y="7.2" width="9" height="6.3" rx="1.6"/><path d="M5.5 7.2V5a2.5 2.5 0 0 1 5 0v2.2"/>',
@@ -242,17 +240,7 @@ const PLUG_SAYS = {
   stopped: 'Plugged in, not charging',
 };
 
-/** The mark beside it, and its colour. */
-function carMark(said) {
-  const { car } = said;
-
-  if (carAsleep(said)) return carIcon('moon', 'none');
-  if (car.charging) return carIcon('bolt', 'watch');
-  if (carLeft(car)) return carIcon(car.body.locked === false ? 'unlocked' : 'car', 'warn');
-  return carIcon('car', car.driving ? 'spend' : 'fine');
-}
-
-/** The line under it: what else there is to know, and nothing that is as it should be — the lock where no mark says it. */
+/** The line under it: what else there is to know, and nothing that is as it should be but the lock. */
 function carSub(said) {
   const { car } = said;
   const { body, charge, drive } = car;
@@ -271,25 +259,19 @@ function carSub(said) {
           .join(', ')
       : '';
 
-  const says = [
+  return [
     road,
     power,
-    carWakes(said) && !said.doing ? 'Click to wake it' : '',
-    said.can.doors === 'on' || car.driving || body?.locked == null || carLeft(car)
-      ? ''
-      : body.locked
-        ? 'Locked'
-        : 'Unlocked',
+    car.driving || body?.locked == null ? '' : body.locked ? 'Locked' : carLeft(car) ? '' : 'Unlocked', // left so, said above
     open.length
       ? carSays(`${open.slice(0, 2).join(', ')}${open.length > 2 ? ` and ${open.length - 2} more` : ''} open`)
       : '',
     low.length ? `The ${low.join(' and ')} tyre${low.length > 1 ? 's are' : ' is'} low` : '',
     carAsleep(said) ? '' : PLUG_SAYS[charge.state] || '',
-  ].filter(Boolean);
-
-  // nothing else to say of it: since when it has stood there
-  if (!says.length && !car.driving && !car.charging && said.parkedAt) says.push(`Since ${whenPast(said.parkedAt)}`);
-  return says.map(words => `${words}.`).join(' ');
+  ]
+    .filter(Boolean)
+    .map(words => `${words}.`)
+    .join(' ');
 }
 
 /** The battery: the usage's row, its tick the charge limit — where the charge is yours to set, the tick is what you drag. */
@@ -312,7 +294,7 @@ function batteryRow(said) {
     car.charging && charge.addedKwh ? `+${charge.addedKwh} kWh` : '',
   ];
 
-  return `<div class="uw cbatt"><div class="l1"><span class="n">${carIcon(car.charging ? 'bolt' : 'battery', { muted: 'none', watch: 'watch', working: 'warn', idle: 'fine' }[color])}battery</span><span class="p">${car.isLow ? '!' : ''}${charge.pct}%</span></div><span class="ubar"><i style="width:${charge.pct}%;--u:var(--${color})"></i>${tick}</span><div class="l3"><span>${under.filter(Boolean).join(' · ')}</span><span class="clim">${limit == null ? '' : `<i class="upk"></i>limit <span class="upn">${limit}%</span>`}</span></div></div>`;
+  return `<div class="uw cbatt"><div class="l1"><span class="n">battery</span><span class="p">${car.isLow ? '!' : ''}${charge.pct}%</span></div><span class="ubar"><i style="width:${charge.pct}%;--u:var(--${color})"></i>${tick}</span><div class="l3"><span>${under.filter(Boolean).join(' · ')}</span><span class="clim">${limit == null ? '' : `<i class="upk"></i>limit <span class="upn">${limit}%</span>`}</span></div></div>`;
 }
 
 /** The climate: asleep it is not measured, and there is no row. On, its temperature is stepped here. */
@@ -339,7 +321,7 @@ function climateRow(said) {
     climate.outside == null ? '' : `${carDeg(climate.outside, units)} outside`,
   ];
 
-  return `<div class="uw cclim"><div class="l1"><span class="n">${carIcon('heat', climate.on ? 'spend' : 'none')}climate</span><span class="p">${value}</span></div><div class="l3"><span>${under.filter(Boolean).join(' · ')}</span></div></div>`;
+  return `<div class="uw cclim"><div class="l1"><span class="n">climate</span><span class="p">${value}</span></div><div class="l3"><span>${under.filter(Boolean).join(' · ')}</span></div></div>`;
 }
 
 // ---- its controls --------------------------------------------------------------------------------------------------------------
@@ -371,7 +353,7 @@ const ACT_ICON = {
   temperature: 'heat',
   chargeStart: 'bolt',
   chargeStop: 'bolt',
-  chargeLimit: 'battery',
+  chargeLimit: 'bolt',
   lock: 'locked',
   trunk: 'trunk',
   flash: 'flash',
@@ -509,12 +491,28 @@ function carLogHtml() {
       act.woke && 'The car was woken for it',
     ].filter(Boolean);
 
-    return `<li class="uw"><div class="l1"><span class="n">${carIcon(ACT_ICON[act.what] || 'car', act.came === 'done' ? 'none' : 'warn')}${act.came === 'done' ? '' : '!'}${esc(actWords(act, units))}</span><time>${hhmm(act.at)}</time></div>${under.length ? `<div class="l3"><span>${esc(under.join('. '))}</span></div>` : ''}</li>`;
+    return `<li class="uw"><div class="l1"><span class="n">${carIcon(ACT_ICON[act.what], act.came === 'done' ? 'none' : 'warn')}${act.came === 'done' ? '' : '!'}${esc(actWords(act, units))}</span><time>${hhmm(act.at)}</time></div>${under.length ? `<div class="l3"><span>${esc(under.join('. '))}</span></div>` : ''}</li>`;
   };
 
   return `<div class="clog" tabindex="0" role="region" aria-label="The commands this board sent">${[...days]
     .map(([day, acts]) => `<h4>${esc(day)}</h4><ol>${acts.map(row).join('')}</ol>`)
     .join('')}</div><p class="ugc">Sent from this board, not from your phone. Kept ${log.days} days.</p>`;
+}
+
+/** What the month's calls came to, of the dollars Tesla takes off the bill, or as many as Settings says. */
+function creditsRow(month) {
+  const percent = Math.min(100, Math.round((month.spent / month.budget) * 100));
+
+  const calls = [
+    [month.reads, 'reading'],
+    [month.commands, 'command'],
+    [month.wakes, 'wake'],
+  ]
+    .filter(([count]) => count)
+    .map(([count, what]) => `${count} ${what}${count > 1 ? 's' : ''}`)
+    .join(', ');
+
+  return `<div class="uw ccred" title="${esc(`This month at Tesla: ${calls || 'nothing asked yet'}. It starts over on the 1st`)}"><div class="l1"><span>usage credits</span><span>${hotMark(percent)}<b>$${month.spent.toFixed(2)}</b> of $${month.budget}</span></div><span class="ubar"><i style="width:${percent}%;--u:var(--spend)"></i></span></div>`;
 }
 
 // ---- the card's inside: the plan usage's panel (2026-12-08), its head, its first line, its rows, its foot --------------------
@@ -524,7 +522,7 @@ function carCard(said) {
 
   const head = `<div class="uhd"><span>${esc(said.name || said.model || 'The car')}</span><span>${said.reading ? 'asking…' : at ? `as of ${esc(whenPast(at))}` : ''}<button type="button" class="cib" data-car="read" title="Ask the car again. Asleep, it is left to sleep" aria-label="Ask the car again"${said.reading ? ' disabled' : ''}>${ICON.reload}</button></span></div>`;
 
-  const foot = `<div class="ucred clinks"><button type="button" data-car="more" title="Its battery’s last days, the commands sent · ⌥⌘H">${carIcon('days')}History</button><button type="button" data-car="set">${carIcon('set')}Settings</button></div>`;
+  const foot = `${creditsRow(month)}<div class="ucred clinks"><button type="button" data-car="more" title="Its battery’s last days, the commands sent · ⌥⌘H">${carIcon('days')}History</button><button type="button" data-car="set">${carIcon('set')}Settings</button></div>`;
 
   if (!car?.charge) {
     const words = said.error?.words || (said.reading ? 'Asking Tesla…' : 'Tesla has said nothing of it yet');
@@ -550,7 +548,7 @@ function carCard(said) {
     word => CAN_SAYS[word] && !(word === 'pair' && prefs.carNoKey),
   );
 
-  return `${head}${wrong ? `<div class="uerr" role="alert">${esc(wrong)}</div>` : ''}<div class="uverd">${carMark(said)}${first}<span>${esc(carSub(said))}</span></div><div class="uws">${batteryRow(said)}${climateRow(said)}</div>${carPressable(said)}${
+  return `${head}${wrong ? `<div class="uerr" role="alert">${esc(wrong)}</div>` : ''}<div class="uverd">${first}<span>${esc(carSub(said))}</span></div><div class="uws">${batteryRow(said)}${climateRow(said)}</div>${carPressable(said)}${
     why.length
       ? `<div class="utrack">${esc(why.map(word => CAN_SAYS[word]).join(' '))} <button type="button" data-set="${why.includes('pair') ? '#carPairRow' : '#carSignRow'}">Settings › Car</button></div>`
       : ''
