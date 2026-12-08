@@ -62,7 +62,7 @@ export default async function (ctx) {
         'PRs',
         'Chat',
         'Lunch',
-        'Car',
+        'Tesla',
         'Usage',
         'Usage',
         'Loops',

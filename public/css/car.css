@@ -1,4 +1,4 @@
-/* ---- the car (2026-12-07): the bar's segment, the card over it, ⌥⌘H's dialog, Settings › Car ---- */
+/* ---- the car (2026-12-07): the bar's segment, the card over it, ⌥⌘H's dialog, Settings › Tesla ---- */
 /* On the bar: the battery as it stands, its figure, and what else you ticked. In the ink, the
      battery too, as on the card; charging is the one colour it has (2026-12-08): the battery, its figure and the bolt after it
      green. What wants a look is the ink and a `!`: red on the bar is a chat's question. */
@@ -6,7 +6,6 @@
   color: var(--ink);
   font-weight: 650;
 }
-#sbar .seg.car .cglyph,
 #sbar .seg.car .cbat {
   flex: none;
   fill: none;
@@ -16,7 +15,8 @@
   stroke-linecap: round;
 }
 #sbar .seg.car .cglyph {
-  stroke-width: 1.4;
+  flex: none;
+  fill: currentColor;
 }
 #sbar .seg.car .cbat .f {
   fill: var(--ink);
@@ -567,7 +567,7 @@
   margin: 0;
 }
 
-/* Settings › Car (2026-12-08): the way to a car in four steps, the one to do open, the rest a line each; all done, one row */
+/* Settings › Tesla (2026-12-08): the way to a car in four steps, the one to do open, the rest a line each; all done, one row */
 #carSetup {
   display: grid;
   gap: 8px;

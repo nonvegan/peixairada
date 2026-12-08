@@ -1,4 +1,4 @@
-// ---- Settings › Car (2026-12-07) ---------------------------------------------------------------------------------------
+// ---- Settings › Tesla (2026-12-07) ---------------------------------------------------------------------------------------
 // The way to a car on the board in four steps (2026-12-08; `carPhases`), each opening as the one before is done and
 // folding to what it came to: the key pair the board makes and an address of yours for its public half; the app you make
 // at Tesla, its form field by field; what Tesla gave you (the region, the ID, the secret — written, never read back); the
@@ -115,7 +115,7 @@ function carNextRow() {
   );
 }
 
-/** Settings › Car on a row, its step open. */
+/** Settings › Tesla on a row, its step open. */
 function carSettings(sel = carNextRow()) {
   const phase = carPhases().find(({ rows }) => rows.some(([row]) => row === sel));
 

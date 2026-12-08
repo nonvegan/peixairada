@@ -1,4 +1,4 @@
-// Routes: the car (2026-12-07) — how it is, its controls, its days, and Settings › Car's steps: the app's secret and key,
+// Routes: the car (2026-12-07) — how it is, its controls, its days, and Settings › Tesla's steps: the app's secret and key,
 // registering, signing in, which car, home.
 import {
   carAsk,
