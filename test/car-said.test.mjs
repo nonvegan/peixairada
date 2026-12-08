@@ -97,6 +97,13 @@ test('a reading over another: the newer of each part, the place kept where none 
   const hidden = readCar(answer({ drive_state: { latitude: undefined } }, NOW + MIN), NOW + MIN);
 
   assert.deepEqual(mergeCar(live, hidden).drive.place, HOME);
+
+  // a copy that says the locks alone: the odometer and the pressures are what they were, the locks are the copy's
+  const tyres = [2.9, 2.9, 2.8, 2.9];
+  const locks = readCar({ vehicle_state: { locked: false, timestamp: NOW + MIN } }, NOW + MIN);
+  const { body } = mergeCar({ ...live, body: { ...live.body, tyres } }, locks);
+
+  assert.deepEqual([body.locked, body.odoKm, body.tyres], [false, 41_229.9, tyres]);
 });
 
 test('where it is: home, away, the road, not known — never the place', () => {
