@@ -5,6 +5,7 @@ import { readPage } from '../../lib/page.mjs';
 import { CLAUDE_DIR, CONFIG_FILE, NOTIFY, PKG, PORT, SCRATCH_DIR, SINCE, STATE_FILE } from '../env.mjs';
 import { awakeState } from '../awake.mjs';
 import { chatSummary } from '../chat.mjs';
+import { carSummary } from '../car/car.mjs';
 import { clones, cloneState } from '../folders.mjs';
 import { json, NEXT } from '../http.mjs';
 import { keyState } from '../key.mjs';
@@ -70,6 +71,7 @@ export async function eventRoutes(req, res, url, path) {
       chat: chatSummary(),
       lunch: lunchSummary(),
       music: musicSummary(),
+      car: carSummary(),
       about: aboutInfo(),
       awake: awakeState(),
       clones: [...clones.values()].map(cloneState),

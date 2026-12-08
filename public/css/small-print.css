@@ -52,6 +52,7 @@ dialog p.help,
 #stitle > .cn,
 #stitle .ask,
 #sbar .uw .l3 .upn,
+:is(#carp, #carDlg, #spCar .cmonth),
 #themegrid .tsec .n,
 :is(#tmaker, #tpaint) :is(.tmchip, .tmchecks b, .tmsl output, .tmcount) {
   font-variant-numeric: tabular-nums;

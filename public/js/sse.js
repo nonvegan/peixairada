@@ -353,6 +353,8 @@ async function connect() {
       chatChanged();
     }
 
+    if (snapshot.car) carTake(snapshot.car);
+
     if (snapshot.lunch) {
       state.lunch = snapshot.lunch;
       lunchChanged();
@@ -602,6 +604,8 @@ async function connect() {
     state.chat = JSON.parse(event.data);
     chatChanged();
   });
+
+  es.addEventListener('car', event => carTake(JSON.parse(event.data)));
 
   es.addEventListener('lunch', event => {
     state.lunch = JSON.parse(event.data);

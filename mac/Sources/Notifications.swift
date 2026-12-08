@@ -74,7 +74,7 @@ extension AppDelegate {
         content.userInfo = ["sessionId": sessionId, "hash": hash, "kind": kind, "at": at]
         // a reply the page refused (`unsent`, 2026-11-27) takes the banner's place, with nothing to answer it with
         content.categoryIdentifier = kind == "lunch" ? "lunch" : sessionId.isEmpty || kind == "unsent" ? "" : kind == "reply" || kind == "back" ? (drawer ? "reply-drawer" : "reply") : kind == "needs-input" ? "later" : "hour"
-        let req = UNNotificationRequest(identifier: kind == "lunch" ? "lunch" : sessionId.isEmpty ? UUID().uuidString : sessionId,
+        let req = UNNotificationRequest(identifier: kind == "lunch" || kind == "car" ? kind : sessionId.isEmpty ? UUID().uuidString : sessionId,
                                         content: content, trigger: nil)
         UNUserNotificationCenter.current().add(req) { [weak self] err in
           logLine("notify: UN add \(err.map { "failed: \($0.localizedDescription)" } ?? "ok")")
@@ -110,6 +110,8 @@ extension AppDelegate {
       showWindow(nil); toBoard("window.peixLunch?.('menus')", completionHandler: nil)
     case _ where kind == "lunch":   // the banner itself: the menus
       showWindow(nil); toBoard("window.peixLunch?.('menus')", completionHandler: nil)
+    case _ where kind == "car":   // the car's banner (2026-12-07): its card
+      showWindow(nil); toBoard("window.peixCar?.()", completionHandler: nil)
     case "reply" where !id.isEmpty:   // into the chat's Claude, by the page (peixReply): the drawer's socket is the page's to speak
       let text = (response as? UNTextInputNotificationResponse)?.userText ?? ""
       logLine("notify: reply to \(id.prefix(8)) (\(text.count) chars)")

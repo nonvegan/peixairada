@@ -962,7 +962,7 @@ const groupRect = half => {
 // music player (2026-12-06).
 function postPane(session, place = placeOf(session)) {
   if (!inApp) return;
-  const shut = !!document.querySelector('dialog[open], #sbPanel > *, #musicp:not([hidden])');
+  const shut = !!document.querySelector('dialog[open], #sbPanel > *, #musicp:not([hidden]), #carp:not([hidden])');
 
   const panes = shut
     ? []

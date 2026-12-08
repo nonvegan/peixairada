@@ -67,6 +67,7 @@
 <!--#include file="css/lunch.css" -->
 <!--#include file="css/music.css" -->
 <!--#include file="css/music-library.css" -->
+<!--#include file="css/car.css" -->
 <!--#include file="css/ze.css" -->
 <!--#include file="css/lunch-setup.css" -->
 <!--#include file="css/highlight.css" -->
@@ -133,6 +134,7 @@
     <div class="msize" role="separator" aria-orientation="horizontal" aria-label="The player’s height" aria-valuemin="128" aria-valuenow="262" tabindex="0" title="Drag for a taller or a shorter player · double-click for its own height"></div>
   </div>
 </div>
+<div id="carp" role="dialog" aria-label="The car" tabindex="-1" hidden></div>
 <dialog id="settings" class="pop" aria-labelledby="spTitle" tabindex="-1">
   <aside class="snav">
     <label class="sfind"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.5 1.5a5 5 0 1 0 3.03 8.97l3.5 3.5 1.06-1.06-3.5-3.5A5 5 0 0 0 6.5 1.5Zm0 1.5a3.5 3.5 0 1 1 0 7 3.5 3.5 0 0 1 0-7Z"/></svg><input type="search" id="sq" placeholder="Search" aria-label="Search the settings" aria-controls="sbody" autocomplete="off" spellcheck="false"></label>
@@ -147,6 +149,7 @@
       <button role="tab" data-tab="chat" aria-selected="false" aria-controls="spChat" id="stChat" tabindex="-1" style="--sic: var(--accent)"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 3.6A1.6 1.6 0 0 1 4.1 2h7.8a1.6 1.6 0 0 1 1.6 1.6v5.8A1.6 1.6 0 0 1 11.9 11H7.2l-3.2 3v-3a1.6 1.6 0 0 1-1.5-1.6Z"/></svg><span>Chat</span><b class="sn"></b></button>
       <button role="tab" data-tab="lunch" aria-selected="false" aria-controls="spLunch" id="stLunch" tabindex="-1" style="--sic: var(--working)"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.6 1.5v4.2c0 .9.6 1.6 1.4 1.8v7h1.4v-7c.8-.2 1.4-.9 1.4-1.8V1.5H6.7v3.8h-.6V1.5H5.3v3.8h-.6V1.5Zm7.9 0C10 2.1 9.2 3.8 9.2 6v3h1.6v5.5h1.4v-13Z"/></svg><span>Lunch</span><b class="sn"></b></button>
       <button role="tab" data-tab="music" aria-selected="false" aria-controls="spMusic" id="stMusic" tabindex="-1" style="--sic: var(--accent)"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M5.25 3.6 13.75 1.8v8.4h-1.5V4.95L6.75 6.2v5.7h-1.5Z"/><ellipse cx="4.3" cy="11.9" rx="2.05" ry="1.6"/><ellipse cx="11.3" cy="10.3" rx="2.05" ry="1.6"/></svg><span>Music</span><b class="sn"></b></button>
+      <button role="tab" data-tab="car" aria-selected="false" aria-controls="spCar" id="stCar" tabindex="-1" style="--sic: var(--watch)"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path fill-rule="evenodd" d="M4.3 3h7.4c.6 0 1.1.4 1.3.9l1.2 3.3c.5.3.8.8.8 1.4V13h-2.2v-1.3H3.2V13H1V8.6c0-.6.3-1.1.8-1.4L3 3.9C3.2 3.4 3.7 3 4.3 3Zm.3 1.5L3.7 7h8.600l-.9-2.5ZM3.800 8.500a.95.95 0 1 0 0 1.900.95.95 0 0 0 0-1.900Zm8.400 0a.95.95 0 1 0 0 1.900.95.95 0 0 0 0-1.900Z"/></svg><span>Car</span><b class="sn"></b></button>
       <button role="tab" data-tab="usage" aria-selected="false" aria-controls="spUsage" id="stUsage" tabindex="-1" style="--sic: var(--spend)"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 13.5h12V15H2Zm1-4h2.4V12H3Zm3.8-3h2.4V12H6.8Zm3.8-4H13V12h-2.4Z"/></svg><span>Usage</span><b class="sn"></b></button>
       <button role="tab" data-tab="system" aria-selected="false" aria-controls="spSystem" id="stSystem" tabindex="-1" style="--sic: var(--idle)"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path fill-rule="evenodd" d="M8 .8 14 3v4.6c0 3.5-2.5 6.1-6 7.6-3.5-1.5-6-4.1-6-7.6V3Zm2.7 4.6L7.2 9 5.4 7.2 4.3 8.3l2.9 2.9 4.6-4.7Z"/></svg><span>Updates &amp; access</span><b class="sn"></b></button>
     </nav>
@@ -279,6 +282,48 @@
           <div class="srow set sub" id="musicResumeRow" data-kw="music question asking pause resume play again answered"><label class="sl" for="musicResume"><b>Play again once no chat asks</b><small data-d="Off: it stays paused till you play it" data-off="With Full pause picked above"></small></label><input type="checkbox" class="sw" role="switch" id="musicResume" checked></div>
         </div><p class="sgf">A muted chat asking leaves the music be.</p></section>
       </div>
+      <div class="spane" data-tab="car" hidden role="tabpanel" id="spCar" aria-labelledby="stCar">
+        <h5 class="sph">Car</h5>
+        <section class="sgrp"><h6 class="sgh" id="sgCar">On the board</h6><div class="slist" role="group" aria-labelledby="sgCar">
+          <div class="srow set" id="carOnRow" data-kw="tesla car battery charge on off"><label class="sl" for="carOn"><b>Your Tesla on the board</b><small>…</small></label><input type="checkbox" class="sw" role="switch" id="carOn"></div>
+          <div class="srow set" id="carLookRow" data-kw="tesla car battery range cabin temperature segment look"><label class="sl" for="carLook"><b>On the status bar, show</b><small>…</small></label><span class="ssel"><select id="carLook"><option value="battery">The battery and its %</option><option value="range">The % and the range</option><option value="cabin">The % and the cabin</option></select></span></div>
+        </div></section>
+        <section class="sgrp"><h6 class="sgh" id="sgCarApp">Your app at Tesla</h6><div class="slist" role="group" aria-labelledby="sgCarApp">
+          <div class="srow set cstp" id="carRegionRow" data-kw="tesla car region europe america"><i class="cmark" role="img"></i><label class="sl" for="carRegion"><b>Region</b><small>…</small></label><span class="ssel"><select id="carRegion"><option value="">Pick one…</option><option value="eu">Europe, Middle East, Africa</option><option value="na">North America, Asia-Pacific</option></select></span></div>
+          <div class="srow set cstp" id="carIdRow" data-kw="tesla car client id app developer"><i class="cmark" role="img"></i><label class="sl" for="carId"><b>Client ID</b><small>…</small></label><input type="text" class="cin" id="carId" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="xxxxxxxx-xxxx-…"></div>
+          <div class="srow set cstp" id="carSecretRow" data-kw="tesla car client secret app developer"><i class="cmark" role="img"></i><label class="sl" for="carSecret"><b>Client secret</b><small>…</small></label><input type="password" class="cin" id="carSecret" autocomplete="new-password" spellcheck="false"></div>
+          <div class="srow set cstp" id="carKeyRow" data-kw="tesla car key pair public private sign command"><i class="cmark" role="img"></i><span class="sl"><b>The board’s key</b><small>…</small></span><span class="cbtns"><button type="button" class="btn" id="carKeyMake">Make it</button><button type="button" class="btn" id="carKeyCopy">Copy the public key</button></span></div>
+          <div class="srow set cstp" id="carDomainRow" data-kw="tesla car key domain address https well-known"><i class="cmark" role="img"></i><label class="sl" for="carDomain"><b>Where it is published</b><small>…</small></label><span class="cbtns"><input type="text" class="cin" id="carDomain" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="key.example.com"><button type="button" class="btn" id="carKeyLook">Look</button></span></div>
+          <div class="srow set cstp" id="carRegRow" data-kw="tesla car register partner"><i class="cmark" role="img"></i><span class="sl"><b>Registered with Tesla</b><small>…</small></span><button type="button" class="btn" id="carReg">Register</button></div>
+          <div class="srow set cstp" id="carSignRow" data-kw="tesla car sign in account login out scopes permissions"><i class="cmark" role="img"></i><span class="sl"><b><span id="carSignWord">Sign in to Tesla</span></b><small>…</small></span><span class="cbtns"><button type="button" class="btn" id="carOutBtn">Sign out</button><button type="button" class="btn" id="carSign">Sign in…</button></span></div>
+        </div><p class="sgf">Tesla wants each owner’s board to have an app of its own: you make it at <a href="https://developer.tesla.com/en_US/dashboard">developer.tesla.com</a>, with <code id="carRedirect">http://localhost:7334/callback</code> <button type="button" class="slink" id="carRedirCopy">copy</button> as its redirect URI. <a href="#" data-consent hidden>What you let the board do</a> is changed at Tesla.</p></section>
+        <section class="sgrp"><h6 class="sgh" id="sgCarCar">The car</h6><div class="slist" role="group" aria-labelledby="sgCarCar">
+          <div class="srow set" id="carPickRow" data-kw="tesla car pick vehicle model units"><label class="sl" for="carPick"><b>The car on the board</b><small>…</small></label><span class="ssel"><select id="carPick"></select></span></div>
+          <div class="srow set" id="carHomeRow" data-kw="tesla car home location where away"><span class="sl"><b>Home</b><small>…</small></span><span class="cbtns"><button type="button" class="btn" id="carHomeGone">Forget</button><button type="button" class="btn" id="carHome">Here, now</button></span></div>
+        </div></section>
+        <section class="sgrp"><h6 class="sgh" id="sgCarRead">How often it is read</h6><div class="slist" role="group" aria-labelledby="sgCarRead">
+          <div class="srow set" id="carOpenMinRow" data-kw="tesla car read poll interval minutes"><label class="sl" for="carOpenMin"><b>With the board open</b><small>…</small></label><span class="spct"><input type="number" id="carOpenMin" min="1" max="1440" step="1" inputmode="numeric" aria-label="With the board open, every so many minutes">min</span></div>
+          <div class="srow set" id="carShutMinRow" data-kw="tesla car read poll interval minutes"><label class="sl" for="carShutMin"><b>With the board shut</b><small>…</small></label><span class="spct"><input type="number" id="carShutMin" min="1" max="1440" step="1" inputmode="numeric" aria-label="With the board shut, every so many minutes">min</span></div>
+          <div class="srow set" id="carChargeMinRow" data-kw="tesla car read poll interval minutes charging"><label class="sl" for="carChargeMin"><b>While it charges</b><small>…</small></label><span class="spct"><input type="number" id="carChargeMin" min="1" max="1440" step="1" inputmode="numeric" aria-label="While it charges, every so many minutes">min</span></div>
+          <div class="srow set" id="carDriveMinRow" data-kw="tesla car read poll interval minutes driving"><label class="sl" for="carDriveMin"><b>While it drives</b><small>…</small></label><span class="spct"><input type="number" id="carDriveMin" min="1" max="1440" step="1" inputmode="numeric" aria-label="While it drives, every so many minutes">min</span></div>
+          <div class="srow set" id="carBudgetRow" data-kw="tesla car money dollars budget cost limit"><label class="sl" for="carBudget"><b>At most, a month</b><small>…</small></label><span class="spct">$<input type="number" id="carBudget" min="1" max="1000" step="1" inputmode="numeric" aria-label="At most, dollars a month"></span></div>
+          <div class="srow set cmonth" id="carMonth" data-kw="tesla car month money spent reads"></div>
+        </div><p class="sgf">A reading never wakes the car. Asleep, it is left to sleep, and the board says when what it shows was true.</p></section>
+        <section class="sgrp"><h6 class="sgh" id="sgCarTell">Tell me when</h6><div class="slist" role="group" aria-labelledby="sgCarTell">
+          <div class="srow set" id="carDoneRow" data-kw="tesla car alert notification charged done limit"><label class="sl" for="carDone"><b>It is charged</b><small>…</small></label><input type="checkbox" class="sw" role="switch" id="carDone"></div>
+          <div class="srow set" id="carStoppedRow" data-kw="tesla car alert notification charging stopped interrupted"><label class="sl" for="carStopped"><b>Charging stopped early</b><small>…</small></label><input type="checkbox" class="sw" role="switch" id="carStopped"></div>
+          <div class="srow set" id="carLowRow" data-kw="tesla car alert notification low battery"><label class="sl" for="carLow"><b>The battery is low</b><small>…</small></label><input type="checkbox" class="sw" role="switch" id="carLow"></div>
+          <div class="srow set sub" id="carLowAtRow" data-kw="tesla car alert low battery percent level"><label class="sl" for="carLowAt"><b>Below</b><small>…</small></label><span class="spct"><input type="number" id="carLowAt" min="5" max="95" step="1" inputmode="numeric" aria-label="Low is below this percent">%</span></div>
+          <div class="srow set" id="carLeftRow" data-kw="tesla car alert notification unlocked open door window trunk away"><label class="sl" for="carLeftOpen"><b>It was left open or unlocked</b><small>…</small></label><input type="checkbox" class="sw" role="switch" id="carLeftOpen"></div>
+          <div class="srow set sub" id="carOpenForRow" data-kw="tesla car alert unlocked open minutes"><label class="sl" for="carOpenFor"><b>After</b><small>…</small></label><span class="spct"><input type="number" id="carOpenFor" min="1" max="1440" step="1" inputmode="numeric" aria-label="Left open for this many minutes">min</span></div>
+        </div></section>
+        <section class="sgrp"><h6 class="sgh" id="sgCarCtl">Controls on the card</h6><div class="slist" role="group" aria-labelledby="sgCarCtl">
+          <div class="srow set" id="carCtlClimateRow" data-kw="tesla car control command climate heat cool temperature"><label class="sl" for="carCtlClimate"><b>Climate</b><small>…</small></label><input type="checkbox" class="sw" role="switch" id="carCtlClimate"></div>
+          <div class="srow set" id="carCtlChargingRow" data-kw="tesla car control command charge start stop limit"><label class="sl" for="carCtlCharging"><b>Charging</b><small>…</small></label><input type="checkbox" class="sw" role="switch" id="carCtlCharging"></div>
+          <div class="srow set" id="carCtlDoorsRow" data-kw="tesla car control command lock trunk flash"><label class="sl" for="carCtlDoors"><b>Lock, trunk and lights</b><small>…</small></label><input type="checkbox" class="sw" role="switch" id="carCtlDoors"></div>
+          <div class="srow set" id="carPairRow" data-kw="tesla car control command key pair phone virtual"><span class="sl"><b><span id="carPairWord">The board’s key, added to the car</span></b><small>…</small></span><span class="cbtns"><button type="button" class="btn" id="carPairCopy">Copy the link</button><button type="button" class="btn" id="carPairLook">Look again</button></span></div>
+        </div><p class="sgf">A press on a sleeping car wakes it first, for 2¢, and asks you before it does.</p></section>
+      </div>
       <div class="spane" data-tab="usage" hidden role="tabpanel" id="spUsage" aria-labelledby="stUsage">
         <h5 class="sph">Usage</h5>
         <section class="sgrp"><h6 class="sgh" id="sgTrack">Track</h6><div class="slist" role="group" aria-labelledby="sgTrack">
@@ -388,6 +433,10 @@
 <dialog id="lunchd" aria-labelledby="lunchTitle" tabindex="-1">
   <div class="chalk" id="lunchBoard"></div>
   <div class="lfoot" id="lunchFoot"></div>
+</dialog>
+<dialog id="carDlg" aria-labelledby="carTitle" tabindex="-1">
+  <div id="carNow"></div>
+  <div id="carDays"></div>
 </dialog>
 <dialog id="zeGame" aria-label="Zé, the Bruce Lee of Barcelos — a game" tabindex="-1">
   <div id="zeStack"><canvas id="zeCanvas" width="800" height="450" role="img" aria-label="Zé eats the meat, grows, and dodges the vegetables"></canvas></div>
@@ -528,6 +577,8 @@
 <!--#include file="js/lunch.js" -->
 <!--#include file="js/music.js" -->
 <!--#include file="js/music-library.js" -->
+<!--#include file="js/car.js" -->
+<!--#include file="js/car-settings.js" -->
 <!--#include file="js/ze/game.js" -->
 <!--#include file="js/ze/round.js" -->
 <!--#include file="js/ze/draw.js" -->

@@ -125,6 +125,7 @@ const state = {
   chat: { on: false, repo: null, room: null, unread: 0, invites: [] },
   lunch: /** @type {Lunch} */ ({ on: false, set: false, places: [] }),
   music: null, // what plays and its source, the server's (2026-12-06, server/music.mjs)
+  car: null, // your Tesla as the server knows it (2026-12-07)
   priority: [],
 };
 
@@ -184,6 +185,8 @@ const prefs = {
   musicParts: ['cover', 'bars', 'title', 'artist', 'progress', 'time', 'controls'], // …and what it shows on the bar (2026-12-06, midnight; the line 2026-12-08): of MUSIC_PARTS
   musicListParts: 'cover bars title artist album device progress time controls modes volume next'.split(' '), // …under the list: all of it, it has the room (2026-12-06, night)
   musicHeight: null, // the rows' part of the player's card, as dragged (2026-12-07); none, the card's own
+  carSeg: 'battery', // the car on the bar (2026-12-07): battery · range · cabin
+  carDays: 1, // and its dialog's curve: the last day, or 7
   peopleCompact: true,
   changesScope: 'turn',
   editor: 'vscode',

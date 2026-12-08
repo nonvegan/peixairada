@@ -5,6 +5,7 @@ import { homedir } from 'node:os';
 import { CONFIG_FILE, inClaudeDir } from '../env.mjs';
 import { chatReset, chatRoute } from '../chat.mjs';
 import { chatPicRoute } from '../chat-pics.mjs';
+import { carSetupChanged } from '../car/car.mjs';
 import { folderCache, suggestRoots } from '../folders.mjs';
 import { json, jsonBody, NEXT } from '../http.mjs';
 import { jiraInfo, jiraReset, saveJiraToken } from '../jira.mjs';
@@ -97,6 +98,7 @@ export async function setupRoutes(req, res, url, path) {
     const chatWas = setup.chat?.repo ?? null;
     const lunchWas = JSON.stringify(setup.lunch ?? null);
     const musicWas = JSON.stringify(setup.music ?? null);
+    const carWas = JSON.stringify(setup.car ?? null);
 
     setSetup({ ...setup, ...result.setup });
     folderCache.clear();
@@ -104,6 +106,7 @@ export async function setupRoutes(req, res, url, path) {
     if ((setup.chat?.repo ?? null) !== chatWas) chatReset();
     if (JSON.stringify(setup.lunch ?? null) !== lunchWas) lunchSetupChanged(lunchWas);
     if (JSON.stringify(setup.music ?? null) !== musicWas) musicSetupChanged(musicWas);
+    if (JSON.stringify(setup.car ?? null) !== carWas) carSetupChanged(carWas);
     const failed = saveConfig();
 
     broadcast('config', boardConfig());

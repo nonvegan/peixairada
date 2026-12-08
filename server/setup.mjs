@@ -1,4 +1,4 @@
-// The setup, the user's CONFIG_FILE (2026-09-28): roots, quick, projects, jira, chat, lunch, themes — read, shaped
+// The setup, the user's CONFIG_FILE (2026-09-28): roots, quick, projects, jira, chat, lunch, car, themes — read, shaped
 // (cleanSetup), written, read again on a hand edit; Peacock's colours moved into it once (2026-10-15).
 import {
   chmodSync,
@@ -17,6 +17,7 @@ import { CONFIG_FILE } from './env.mjs';
 import { chatReset } from './chat.mjs';
 import { folderCache, isDir } from './folders.mjs';
 import { jiraReset } from './jira.mjs';
+import { carSetupChanged, cleanCar } from './car/car.mjs';
 import { cleanLunch, lunchSetupChanged } from './lunch.mjs';
 import { cleanMusic, musicSetupChanged } from './music.mjs';
 import { projectDir } from './sessions.mjs';
@@ -183,6 +184,21 @@ export function cleanSetup(config, strict = false, toMake = new Set()) {
       if (cleaned.error) {
         if (strict) return fail(`music: ${cleaned.error}`);
       } else out.music = cleaned.music;
+    }
+  }
+
+  if ('car' in config) {
+    // the car (2026-12-07): your app at Tesla, how often it is read, what calls you, what can be pressed — or null, none;
+    // the secret, the key and the sign-in are kept apart
+    const car = config.car;
+
+    if (car === null) out.car = null;
+    else {
+      const cleaned = cleanCar(car, strict);
+
+      if (cleaned.error) {
+        if (strict) return fail(`car: ${cleaned.error}`);
+      } else out.car = cleaned.car;
     }
   }
 
@@ -493,6 +509,7 @@ export const boardConfig = () => ({
   chat: setup.chat ?? null,
   lunch: setup.lunch ?? null,
   music: setup.music ?? null,
+  car: setup.car ?? null,
   themes: setup.themes ?? { custom: {}, edits: {} },
   file: CONFIG_FILE,
   error: configError,
@@ -540,6 +557,7 @@ export function saveConfig() {
   if ('chat' in setup) out.chat = setup.chat;
   if ('lunch' in setup) out.lunch = setup.lunch;
   if ('music' in setup) out.music = setup.music;
+  if ('car' in setup) out.car = setup.car;
   const read = readConfigFile();
 
   // a file that broke since it was read (a hand edit) is never written over (2026-11-27): its keys would go with it
@@ -631,6 +649,7 @@ export function reloadConfig() {
   const chatWas = setup.chat?.repo ?? null;
   const lunchWas = JSON.stringify(setup.lunch ?? null);
   const musicWas = JSON.stringify(setup.music ?? null);
+  const carWas = JSON.stringify(setup.car ?? null);
   const read = readConfigFile();
 
   if (read.error) {
@@ -651,6 +670,7 @@ export function reloadConfig() {
   if ((setup.chat?.repo ?? null) !== chatWas) chatReset();
   if (JSON.stringify(setup.lunch ?? null) !== lunchWas) lunchSetupChanged(lunchWas);
   if (JSON.stringify(setup.music ?? null) !== musicWas) musicSetupChanged(musicWas);
+  if (JSON.stringify(setup.car ?? null) !== carWas) carSetupChanged(carWas);
 }
 
 // ---- Peacock's colours, moved into the setup once (2026-10-15) ------------------------------------------------------

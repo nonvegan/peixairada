@@ -55,6 +55,8 @@ import {
   tracked,
 } from './state.mjs';
 import { cpuBusy } from './stats.mjs';
+import { CAR_TICK_MS, carBoot, carTick } from './car/car.mjs';
+import { initCarStore } from './car/history.mjs';
 import { openDb, scrubDb } from './db.mjs';
 import { findTasks, pruneTasks, sweepTasks } from './tasks.mjs';
 import { dropUntracked, initTokenStore, scanTokens, tallyTokens, tokensTouched } from './tokens.mjs';
@@ -128,6 +130,7 @@ export async function main() {
     initUsageStore();
     initTokenStore();
     initPrStore(); // the merged PRs' answers, before the transcripts name them (2026-12-07)
+    initCarStore();
     // what each switch off would delete, deleted (2026-12-03): left by a board stopped before its delete, or a state file
     // set by hand; off the disk too
     if (!tracked('usage')) forgetUsage();
@@ -146,6 +149,7 @@ export async function main() {
   } // a reply before the board kept what it showed is no new one (2026-10-12)
 
   loadConfig();
+  carBoot();
   rmSync(join(LUNCH_DIR, 'chrome'), { recursive: true, force: true }); // lunch's Instagram login, a Chrome profile, gone with the login (2026-11-23)
   // The transcripts are watched before they are read (2026-10-14): FSEvents tells only of what comes after the watch
   // starts, and a reply written while the scan or the adoption ran stayed unread until the file's next line.
@@ -263,6 +267,7 @@ export async function main() {
     musicTick();
   }, MUSIC_TICK_MS);
 
+  setInterval(() => carTick(), CAR_TICK_MS); // the car (2026-12-07): asked when it is due, never ahead of it
   setTimeout(lunchTick, Math.min(5000, LUNCH_TICK_MS)); // lunch's clock (2026-10-18): the morning's looks, the reminder   // a stat against the board's own record of it: a save-by-rename, a file not there yet, one made and gone between two looks
 
   if (VSWEB_FRESH_MS > 0) {

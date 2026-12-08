@@ -61,11 +61,13 @@ export default async function (ctx) {
         'Jira',
         'Chat',
         'Lunch',
+        'Car',
+        'Usage',
         'Updates & access',
       ],
       ['setup'],
     ],
-    "a modal of ten panes (the chat's since 2026-10-17, lunch's since 2026-10-18, Space's since 2026-11-18), the setup in front",
+    "a modal of twelve panes (the chat's since 2026-10-17, lunch's since 2026-10-18, Space's since 2026-11-18, the usage's since 2026-12-01, the car's since 2026-12-07), the setup in front",
   );
 
   ctx.assert.ok(
