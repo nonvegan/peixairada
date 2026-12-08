@@ -371,6 +371,10 @@ export default async function (ctx) {
       ),
       buttons: await buttons(),
       credits: await text('#carp .ccred'),
+      // what wears the green of a charge: the bar's battery and figure, the card's, and what is last of the bar's figures
+      green: await ctx.evaluate(
+        `(() => { const probe = document.createElement('i'); probe.style.color = 'var(--idle)'; const seg = ${find('#sbCar')}; seg.append(probe); const green = getComputedStyle(probe).color; probe.remove(); const is = (el, what) => getComputedStyle(el)[what] === green; return [is(seg.querySelector('.cbat .f'), 'fill'), is(seg.querySelector(':scope > b'), 'color'), is(${find('#carp .cbatt .p')}, 'color'), ${find('#carp .cbatt .ubar i')}.style.getPropertyValue('--u') === 'var(--idle)', !!seg.querySelector(':scope > b + .cbolt')]; })()`,
+      ),
       temps: await ctx.evaluate(
         `[${find('#carp .cclim .ubar i')}?.style.width, ${find('#carp .cclim .ubar b')}?.style.left]`,
       ),
@@ -562,6 +566,17 @@ export default async function (ctx) {
   out.states = states;
   assert.equal(states.parked.bar, '71%');
   assert.equal(states.charging.bar, '64% → 80%');
+
+  assert.deepEqual(
+    states.charging.green,
+    Array(5).fill(true),
+    'charging: both batteries and figures green, the bolt after the %',
+  );
+
+  for (const name of ['parked', 'driving', 'asleep', 'wants']) {
+    assert.deepEqual(states[name].green, Array(5).fill(false), `${name}: no colour, no bolt`);
+  }
+
   assert.equal(states.driving.bar, '64% · D');
   assert.equal(states.parked.says, 'Parked at home. Locked.');
   assert.match(states.charging.says, /^Charging to 80%\. Done at \d\d:\d\d, 11 kW\. Locked\.$/);
