@@ -19,6 +19,7 @@ import {
   readCar,
   spentOf,
   whereIs,
+  windowsTo,
 } from '../server/car/said.mjs';
 
 const { cleanCar, cleanSetup } = await import('../server.mjs');
@@ -147,6 +148,15 @@ test('what it does, and what was left open', () => {
   assert.deepEqual(leftOpen(car({ vehicle_state: aired })), ['all four windows open']);
   assert.deepEqual(car({ vehicle_state: { ...aired, rt: 1 } }).body.open, ['trunk', 'all four windows']);
   assert.equal(car({ vehicle_state: { ...aired, rp_window: 0 } }).body.open.length, 3);
+  assert.equal(car({ vehicle_state: aired }).body.windows, true);
+  assert.equal(car().body.windows, false);
+  assert.equal(car({ vehicle_state: { fd_window: undefined } }).body.windows, null, 'not said');
+
+  // what a command should come to: the windows alone
+  const { body } = car({ vehicle_state: { rt: 1, fd_window: 1 } });
+
+  assert.deepEqual(windowsTo(body, false).open, ['trunk']);
+  assert.deepEqual(windowsTo(body, true).open, ['trunk', 'all four windows']);
   assert.equal(leftOpen(car({ vehicle_state: { locked: false, is_user_present: true } })), null, 'somebody is in it');
   assert.equal(carModel('5YJ3E7EB0FF000000'), 'Model 3');
   assert.equal(carModel('nonsense'), 'Tesla');

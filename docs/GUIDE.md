@@ -265,15 +265,16 @@ Its battery on the status bar, its state on a card, and the controls you let it 
   temperature, the one outside, what it is doing (charging and to what, asleep, on the road, unlocked). Tick them in
   Settings › Car or from a right-click on it. The battery is in the text's own colour, white on a dark theme; it, its % and
   the ⚡ after them are green while it charges, and it is grey asleep. A
-  `!` is something to look at: left open, a tyre low, the battery low.
+  `!` before the % is something to look at: left open, a tyre low, the battery low.
 - **A click on it is the card**, made like the plan usage's panel: what the car is doing and where, the battery with its
   limit, the temperature inside with a tick for the one outside (blue is cold, green mild, orange hot), and when that was true.
   What is open is said too — a door, a trunk, the windows —, and a tyre low. ↻ asks again.
 - **Asleep, the card says for how long**, near enough: since the car was last known to be up. It measures nothing then, so the
   battery and the temperatures are the last ones, in grey, with when they were read. Click *Asleep* — on the card, or the word on
   the status bar — to wake it and have fresh numbers. It asks you first, as a wake is 2¢ and takes up to a minute.
-- **Its controls** are the card's row of marks, each with its name and how it stands, lit while on or unlocked: the climate,
-  the charge while it is plugged in, the doors. A click changes it. With the climate on, − and + set its temperature; the
+- **Its controls** are the card's row of marks, each with its name and how it stands, lit while on, open or unlocked: the
+  climate, the charge while it is plugged in, the windows, the doors. A click changes it: shut windows are vented, as from
+  Tesla's app, open ones closed, never on the road. With the climate on, − and + set its temperature; the
   charge limit is the mark on the battery, dragged. Each is a switch in Settings. **Unlocking is off until you turn it on**
   there; then a click on the locked doors asks first, and never works on the road.
 - **⌥⌘H, or the line mark at the card's foot**, is the battery's last day or week: the km driven, the charges and their kWh. Its

@@ -6,7 +6,7 @@
 // the steps one row at the end; the segment left of the machine's meters, each of its parts ticked by itself, and what it
 // says of a car parked, charging, driving, asleep, low and left open, as wide under the pointer as not; its card from a
 // click, put away by a click elsewhere and by esc; *Asleep* pressed, on the card and on the bar, asking and waking it; the
-// controls as Settings lets them, the limit dragged on the battery, an unlock and a wake asked first; ⌥⌘H's dialog with the
+// controls as Settings lets them, the limit dragged on the battery, the windows vented and shut, an unlock and a wake asked first; ⌥⌘H's dialog with the
 // log of what was asked, the battery's day and its charges, no control in it, again closing it; the alerts' boxes and the
 // month; a lapsed sign-in said on the bar; the switch off taking all of it away. Nothing of where the car is, nor its VIN,
 // reaches the page.
@@ -171,11 +171,11 @@ export default async function (ctx) {
   // the key on the car is yours to skip: the car shows all the same, and its controls' switches stay off till it is there
   const controls = () =>
     ctx.evaluate(
-      `['#carCtlClimate', '#carCtlCharging', '#carCtlDoors', '#carCtlUnlock'].map(sel => document.querySelector(sel)).map(el => (el.checked ? 'on' : 'off') + (el.disabled ? ', barred' : '')).join(' · ')`,
+      `['#carCtlClimate', '#carCtlCharging', '#carCtlWindows', '#carCtlDoors', '#carCtlUnlock'].map(sel => document.querySelector(sel)).map(el => (el.checked ? 'on' : 'off') + (el.disabled ? ', barred' : '')).join(' · ')`,
     );
 
   await ctx.waitFor(`${find('#carKeylessRow')}.hidden === false`, { what: 'the key said to be missing' });
-  assert.equal(await controls(), 'off, barred · off, barred · off, barred · off, barred');
+  assert.equal(await controls(), 'off, barred · off, barred · off, barred · off, barred · off, barred');
   await ctx.settle();
   await ctx.shot('03-key', await rect('#settings'));
   await click('#carPairSkip');
@@ -198,7 +198,7 @@ export default async function (ctx) {
   tesla.paired = true;
   await click('#carPairLook');
   await ctx.waitFor(`${find('#carKeylessRow')}.hidden`, { what: 'the key on the car' });
-  assert.equal(await controls(), 'on · on · on · off');
+  assert.equal(await controls(), 'on · on · on · on · off');
 
   // all done: one row, the steps a press away, each a line
   const shown = () =>
@@ -581,7 +581,9 @@ export default async function (ctx) {
   assert.equal(states.parked.says, 'Parked at home. Locked.');
   assert.match(states.charging.says, /^Charging to 80%\. Done at \d\d:\d\d, 11 kW\. Locked\.$/);
   assert.equal(states.driving.says, 'Driving, 87 km/h. To Work in 18 min, with 44% left.');
-  assert.deepEqual(states.parked.buttons, ['Climate Off', 'Doors Locked']);
+  assert.deepEqual(states.parked.buttons, ['Climate Off', 'Windows Closed', 'Doors Locked']);
+  assert.deepEqual(states.charging.buttons, ['Climate Off', 'Charge On', 'Windows Closed', 'Doors Locked']);
+  assert.ok(!states.driving.buttons.some(says => says.startsWith('Windows')), 'the windows are not for the road');
   assert.match(states.parked.credits, /^usage credits \$\d\.\d\d of \$10$/);
   assert.ok(states.charging.buttons.includes('Charge On'));
   assert.equal(states.asleep.bar, '64% · asleep');
@@ -596,11 +598,24 @@ export default async function (ctx) {
     'filled to the one inside, the tick outside’s, on −10° to 40°',
   );
 
-  assert.equal(states.wants.bar, '14% · unlocked !');
+  assert.equal(states.wants.bar, '!14% · unlocked', 'the mark before the figure, as the meters have it');
 
   assert.equal(states.wants.says, 'Left unlocked, 12 km from home. Driver’s window open. The back right tyre is low.');
 
   assert.ok(states.wants.buttons.includes('Doors Unlocked'));
+  assert.ok(states.wants.buttons.includes('Windows Open'));
+
+  // the windows: one is open, so a press shuts them; shut, it vents them
+  await click('#carp [data-do="windowsClose"]');
+  await waitFor(() => tesla.did.at(-1) === 'windowsClose', { what: 'the windows shut' });
+  await ctx.waitFor(`${find('#carp [data-do="windowsVent"]')}?.disabled === false`, { what: 'vent in its place' });
+  assert.equal(await text('#carp .uverd'), 'Left unlocked, 12 km from home. The back right tyre is low.');
+  await click('#carp [data-do="windowsVent"]');
+  await waitFor(() => tesla.did.at(-1) === 'windowsVent', { what: 'the windows vented' });
+  await ctx.waitFor(`/All four windows open/.test(${find('#carp .uverd')}.innerText)`, { what: 'said on the card' });
+  await ctx.settle();
+  await ctx.shot('06-vented', await cardBox());
+  await now({ vehicle_state: { fd_window: 0, fp_window: 0, rd_window: 0, rp_window: 0 } });
 
   // the limit by its keys: they stay on it, and back where it was there is nothing to send
   const did = tesla.did.length;

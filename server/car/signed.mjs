@@ -359,6 +359,8 @@ export const COMMANDS = {
   chargeStart: () => ({ domain: DOMAIN.infotainment, bytes: action(6, pack([2, nothing])) }),
   chargeStop: () => ({ domain: DOMAIN.infotainment, bytes: action(6, pack([5, nothing])) }),
   chargeLimit: ({ percent }) => ({ domain: DOMAIN.infotainment, bytes: action(5, pack([1, percent])) }),
+  windowsVent: () => ({ domain: DOMAIN.infotainment, bytes: action(34, pack([3, nothing])) }),
+  windowsClose: () => ({ domain: DOMAIN.infotainment, bytes: action(34, pack([4, nothing])) }),
   lock: () => ({ domain: DOMAIN.locks, bytes: pack([2, 1]) }), // RKE_ACTION_LOCK
   unlock: () => ({ domain: DOMAIN.locks, bytes: pack([2, 0]) }), // RKE_ACTION_UNLOCK: a 0 that has to be written out
 };

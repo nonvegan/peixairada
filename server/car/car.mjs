@@ -65,7 +65,7 @@ const COPYLESS_MIN = 30; // a car with no copy at Tesla, awake and parked: never
 // ---- the setup ------------------------------------------------------------------------------------------------------------
 export const POLL = { open: 10, shut: 30, charging: 5, driving: 2 }; // minutes
 export const ALERTS = { done: true, stopped: true, low: false, open: true, lowAt: 20, openFor: 10 };
-export const CONTROLS = { climate: true, charging: true, doors: true, unlock: false }; // doors: to lock them
+export const CONTROLS = { climate: true, charging: true, windows: true, doors: true, unlock: false }; // doors: to lock them
 export const BUDGET = 10; // dollars a month: what Tesla takes off the bill
 
 const isObject = value => !!value && typeof value === 'object' && !Array.isArray(value);
@@ -613,6 +613,7 @@ export function controlsNow() {
   const scope = {
     climate: allowed('cmds'),
     charging: allowed('charging') || allowed('cmds'),
+    windows: allowed('cmds'),
     doors: allowed('cmds'),
     unlock: allowed('cmds'),
   };
