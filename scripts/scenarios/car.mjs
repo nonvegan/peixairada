@@ -350,9 +350,10 @@ export default async function (ctx) {
       bar: await barSays(),
       says: await text('#carp .uverd'),
       rows: await ctx.evaluate(
-        `[...document.querySelectorAll('#carp .uw')].map(el => el.innerText.replace(/\\s+/g, ' ').trim())`,
+        `[...document.querySelectorAll('#carp .uws .uw')].map(el => el.innerText.replace(/\\s+/g, ' ').trim())`,
       ),
       buttons: await buttons(),
+      credits: await text('#carp .ccred'),
     };
 
     await ctx.shot(`05-${name}`, await cardBox());
@@ -532,14 +533,15 @@ export default async function (ctx) {
   assert.equal(states.parked.bar, '71%');
   assert.equal(states.charging.bar, '64% → 80%');
   assert.equal(states.driving.bar, '64% · D');
-  assert.match(states.parked.says, /^Parked at home\.( Since \d\d:\d\d\.)?$/);
-  assert.match(states.charging.says, /^Charging to 80%\. Done at \d\d:\d\d, 11 kW\.$/);
+  assert.equal(states.parked.says, 'Parked at home. Locked.');
+  assert.match(states.charging.says, /^Charging to 80%\. Done at \d\d:\d\d, 11 kW\. Locked\.$/);
   assert.equal(states.driving.says, 'Driving, 87 km/h. To Work in 18 min, with 44% left.');
   assert.deepEqual(states.parked.buttons, ['Climate Off', 'Doors Locked', 'Trunk Closed', 'Lights Flash']);
+  assert.match(states.parked.credits, /^usage credits \$\d\.\d\d of \$10$/);
   assert.ok(states.charging.buttons.includes('Charge On'));
   assert.ok(!states.driving.buttons.some(says => says.startsWith('Trunk')), 'no trunk on the road');
   assert.equal(states.asleep.bar, '64% · asleep');
-  assert.equal(states.asleep.says, 'Asleep at home. Click to wake it.');
+  assert.equal(states.asleep.says, 'Asleep at home. Locked.');
   assert.equal(states.asleep.rows.length, 1, 'asleep, the cabin is not measured');
   assert.equal(states.climate.rows[1], 'climate − 21° + 16° inside · 9° outside');
   assert.equal(states.wants.bar, '14% · unlocked !');
