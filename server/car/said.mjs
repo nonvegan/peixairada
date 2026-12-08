@@ -174,7 +174,8 @@ export const CAR_PARTS = ['charge', 'climate', 'body', 'drive'];
 
 /** A reading over the one held: each part the newer of the two. A place stays till the car says another — an answer
  *  with no location (the scope not granted, a car that hides it) says nothing of where it is. So do the odometer and the
- *  tyres' pressures (2026-12-08): Tesla's copy of a real car has neither. */
+ *  tyres' pressures (2026-12-08): Tesla's copy of a real car has neither. And the temperatures, `tempAt` when they were
+ *  read: a car just up measures none yet. */
 export function mergeCar(held, read) {
   const merged = { ...held };
 
@@ -184,6 +185,12 @@ export function mergeCar(held, read) {
 
   if (merged.drive && !merged.drive.place && held?.drive?.place) {
     merged.drive = { ...merged.drive, place: held.drive.place, placeAt: held.drive.placeAt ?? held.drive.at };
+  }
+
+  if (merged.climate && merged.climate.inside == null && held?.climate?.inside != null) {
+    const { inside, outside, at, tempAt = at } = held.climate;
+
+    merged.climate = { ...merged.climate, inside, outside: merged.climate.outside ?? outside, tempAt };
   }
 
   if (merged.body && held?.body) {
