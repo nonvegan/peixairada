@@ -15,7 +15,7 @@
   overflow-y: auto;
   overscroll-behavior: contain;
 }
-#sbar .uhd {
+:is(#sbar, #carp, #carDlg) .uhd {
   display: flex;
   justify-content: space-between;
   font-size: var(--fs-2xs);
@@ -23,10 +23,10 @@
   text-transform: uppercase;
   letter-spacing: 0.7px;
 }
-#sbar .uhd {
+:is(#sbar, #carp, #carDlg) .uhd {
   align-items: center;
 }
-#sbar .uhd span:last-child {
+:is(#sbar, #carp, #carDlg) .uhd span:last-child {
   display: inline-flex;
   align-items: center;
   gap: 2px;
@@ -92,49 +92,49 @@
 #sbar .ufoot .cib {
   margin: -4px -4px -4px auto;
 }
-#sbar .uerr {
+:is(#sbar, #carp, #carDlg) .uerr {
   font-size: var(--fs-xs);
   color: var(--ink);
   background: var(--utrack);
   padding: 4px 8px;
   border-radius: var(--r-3);
 }
-#sbar .uverd {
+:is(#sbar, #carp, #carDlg) .uverd {
   display: grid;
   gap: 2px;
 }
-#sbar .uverd b {
+:is(#sbar, #carp, #carDlg) .uverd b {
   color: var(--ink);
   font-size: var(--fs-lg);
   font-weight: 700;
 }
-#sbar .uws {
+:is(#sbar, #carp, #carDlg) .uws {
   display: grid;
   gap: 11px;
 }
-#sbar .uw {
+:is(#sbar, #carp, #carDlg) .uw {
   display: grid;
   gap: 5px;
 }
-#sbar .uw .l1,
-#sbar .uw .l3 {
+:is(#sbar, #carp, #carDlg) .uw .l1,
+:is(#sbar, #carp, #carDlg) .uw .l3 {
   display: flex;
   justify-content: space-between;
   gap: 8px;
 }
-#sbar .uw .l1 .n {
+:is(#sbar, #carp, #carDlg) .uw .l1 .n {
   color: var(--ink);
   font-weight: 600;
 }
-#sbar .uw .l1 .p {
+:is(#sbar, #carp, #carDlg) .uw .l1 .p {
   color: var(--ink);
   font-weight: 700;
 }
-#sbar .uw .l3 {
+:is(#sbar, #carp, #carDlg) .uw .l3 {
   font-size: var(--fs-xs);
 }
 /* the bar's even-pace tick, beside its words: the mark says which they are (2026-12-01) */
-#sbar .uw .l3 .upk {
+:is(#sbar, #carp, #carDlg) .uw .l3 .upk {
   display: inline-block;
   width: 2px;
   height: 9px;
@@ -146,30 +146,30 @@
 }
 /* its number right-aligned in a box as wide as 100 %, an unseen copy setting the width: the tick and its words at one
    x from row to row, whatever the digits (2026-12-06) */
-#sbar .uw .l3 .upn {
+:is(#sbar, #carp, #carDlg) .uw .l3 .upn {
   display: inline-block;
   text-align: right;
 }
-#sbar .uw .l3 .upn::before {
+:is(#sbar, #carp, #carDlg) .uw .l3 .upn::before {
   content: '100%';
   display: block;
   height: 0;
   overflow: hidden;
   visibility: hidden;
 }
-#sbar .ubar {
+:is(#sbar, #carp, #carDlg) .ubar {
   position: relative;
   height: 5px;
   border-radius: var(--r-1);
   background: var(--utrack);
 }
-#sbar .ubar i {
+:is(#sbar, #carp, #carDlg) .ubar i {
   position: absolute;
   inset: 0 auto 0 0;
   border-radius: var(--r-1);
   background: linear-gradient(90deg, color-mix(in srgb, var(--u) 50%, transparent), var(--u));
 }
-#sbar .ubar b {
+:is(#sbar, #carp, #carDlg) .ubar b {
   position: absolute;
   top: -3px;
   bottom: -3px;
@@ -180,36 +180,36 @@
   opacity: 0.4;
 }
 /* the graph: the window from its start to its reset, its polls a line, a gap in them a gap */
-#sbar .ugraph {
+:is(#sbar, #carp, #carDlg) .ugraph {
   position: relative;
   display: grid;
   gap: 6px;
   padding-top: 10px;
   border-top: 1px solid var(--line);
 }
-#sbar .ugt {
+:is(#sbar, #carp, #carDlg) .ugt {
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
   align-items: center;
 }
-#sbar .ugt .ugn {
+:is(#sbar, #carp, #carDlg) .ugt .ugn {
   margin-left: auto;
   display: inline-flex;
   align-items: center;
   gap: 4px;
   font-size: var(--fs-xs);
 }
-#sbar .ugt .ugn .ugw {
+:is(#sbar, #carp, #carDlg) .ugt .ugn .ugw {
   color: var(--ink);
   font-weight: 600;
   white-space: nowrap;
 }
 /* the graph's time and height, each a click (2026-12-02): "now" or the whole window; the top's word fitted or the cap */
-#sbar .ugt .ugn button.ugw {
+:is(#sbar, #carp, #carDlg) .ugt .ugn button.ugw {
   background: none;
 }
-#sbar .ugt .ugn button.ugw:hover {
+:is(#sbar, #carp, #carDlg) .ugt .ugn button.ugw:hover {
   background: var(--ctl-hi);
   text-decoration: underline;
   text-decoration-color: var(--line);
@@ -236,16 +236,16 @@
   background: var(--ctl-hi);
   color: var(--ink);
 }
-#sbar .ugt .ugn button {
+:is(#sbar, #carp, #carDlg) .ugt .ugn button {
   padding: 0 6px;
 }
-#sbar .ugt .ugn button:disabled {
+:is(#sbar, #carp, #carDlg) .ugt .ugn button:disabled {
   opacity: 0.35;
 }
-#sbar .ugc {
+:is(#sbar, #carp, #carDlg) .ugc {
   font-size: var(--fs-2xs);
 }
-#sbar .ugt button {
+:is(#sbar, #carp, #carDlg) .ugt button {
   font: inherit;
   font-size: var(--fs-xs);
   color: var(--ink);
@@ -254,10 +254,10 @@
   border: 1px solid transparent;
   background: var(--ctl);
 }
-#sbar .ugt button:hover {
+:is(#sbar, #carp, #carDlg) .ugt button:hover {
   background: var(--ctl-hi);
 }
-#sbar .ugt button[aria-pressed='true'] {
+:is(#sbar, #carp, #carDlg) .ugt button[aria-pressed='true'] {
   background: color-mix(in srgb, var(--spend) 24%, transparent);
 }
 #sbar .ugr {
@@ -503,12 +503,12 @@
   background: var(--repo);
 }
 /* what is not tracked, and the way there (2026-12-01) */
-#sbar .utrack {
+:is(#sbar, #carp, #carDlg) .utrack {
   font-size: var(--fs-xs);
   padding-top: 10px;
   border-top: 1px solid var(--line);
 }
-#sbar .utrack button {
+:is(#sbar, #carp, #carDlg) .utrack button {
   font: inherit;
   color: var(--ink);
   padding: 0;
@@ -519,7 +519,7 @@
   text-underline-offset: 2px;
   cursor: pointer;
 }
-#sbar .ucred {
+:is(#sbar, #carp, #carDlg) .ucred {
   display: flex;
   justify-content: space-between;
   gap: 8px;
@@ -527,7 +527,7 @@
   border-top: 1px solid var(--line);
   font-size: var(--fs-xs);
 }
-#sbar .ucred b {
+:is(#sbar, #carp, #carDlg) .ucred b {
   color: var(--ink);
   font-weight: 600;
 }

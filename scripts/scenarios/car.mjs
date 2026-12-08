@@ -2,12 +2,14 @@
 // set up, nothing on the bar, and ⌥⌘H is Settings › Car on the first step; its four steps gone through as a person would —
 // the key made and published, Tesla's form with each field's words, the region, the ID, the secret (never read back), the
 // app registered, the account signed in (the browser's hop done by hand) —, each folding as it is done and the next one
-// opening, the four one row at the end; the segment left of the machine's meters, each of its parts ticked by itself, and
-// what it says of a car parked, charging, driving, asleep, low and left open, as wide under the pointer as not; its card
-// from a click, put away by a click elsewhere and by esc; the controls as Settings lets them, on the tile each is of, the
-// limit dragged on the battery, the trunk and a sleeping car wanting a second press; the log of what was asked; ⌥⌘H's
-// dialog with the battery's day and its charges, again closing it; the alerts' boxes and the month; a lapsed sign-in said
-// on the bar; the switch off taking all of it away. Nothing of where the car is, nor its VIN, reaches the page.
+// opening; the fifth, the key on the car, skipped — the car only shown, its controls' switches barred — and done after all;
+// the steps one row at the end; the segment left of the machine's meters, each of its parts ticked by itself, and what it
+// says of a car parked, charging, driving, asleep, low and left open, as wide under the pointer as not; its card from a
+// click, put away by a click elsewhere and by esc; *Asleep* pressed, on the card and on the bar, asking and waking it; the
+// controls as Settings lets them, the limit dragged on the battery, the trunk and a wake asked first; ⌥⌘H's dialog with the
+// log of what was asked, the battery's day and its charges, no control in it, again closing it; the alerts' boxes and the
+// month; a lapsed sign-in said on the bar; the switch off taking all of it away. Nothing of where the car is, nor its VIN,
+// reaches the page.
 import { dirname, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { waitFor } from '../../lib/testserver.mjs';
@@ -15,6 +17,8 @@ import { DOMAIN } from '../../lib/testcar.mjs';
 import { startFakeTesla, VIN } from '../fakes/faketesla.mjs';
 
 const tesla = await startFakeTesla();
+
+tesla.paired = false; // the board's key is not on the car yet
 
 export const meta = { server: true, fixture: 'auto', env: tesla.env };
 
@@ -71,7 +75,7 @@ export default async function (ctx) {
 
   const config = async () => (await ctx.server.api('/api/config')).body.car;
 
-  /** The four steps: each one's mark, and which is open. */
+  /** The steps: each one's mark, and which is open. */
   const steps = () =>
     ctx.evaluate(
       `[...document.querySelectorAll('#carSetup .cph')].map(el => el.querySelector('.cmark').textContent + (el.querySelector('.cphb').offsetHeight ? ' open' : '')).join(', ')`,
@@ -90,7 +94,7 @@ export default async function (ctx) {
   await ctx.key('KeyH');
   await ctx.waitFor(`${find('#settings')}.open && !${find('#spCar')}.hidden`, { what: 'Settings › Car' });
   assert.ok(await ctx.evaluate(`${find('#carKeyRow')}.classList.contains('sflash')`), 'on the first thing to do');
-  assert.equal(await steps(), '1 open, 2, 3, 4');
+  assert.equal(await steps(), '1 open, 2, 3, 4, 5');
   await ctx.settle();
   await ctx.shot('01-unset', await rect('#settings'));
 
@@ -120,11 +124,11 @@ export default async function (ctx) {
   });
 
   out.missing = await text('#carDomainRow small');
-  assert.equal(await steps(), '1 open, 2, 3, 4', 'not done before it is found');
+  assert.equal(await steps(), '1 open, 2, 3, 4, 5', 'not done before it is found');
   tesla.published = pem;
   await ctx.shot('02-key', await rect('#settings'));
   await click('#carKeyLook');
-  await waitFor(async () => (await steps()) === '✓, 2 open, 3, 4', { what: 'the key found, its step folded' });
+  await waitFor(async () => (await steps()) === '✓, 2 open, 3, 4, 5', { what: 'the key found, its step folded' });
 
   // the form: each field's words, and what goes in it
   assert.equal(await text('#carOrigin'), `https://${DOMAIN}`, 'the form’s origin is the key’s address');
@@ -136,7 +140,7 @@ export default async function (ctx) {
   await ctx.evaluate(`${find('#carMade')}.scrollIntoView({ block: 'end' })`);
   await ctx.shot('02-form-end', await rect('#settings'));
   await click('#carMade');
-  assert.equal(await steps(), '✓, 2, 3 open, 4');
+  assert.equal(await steps(), '✓, 2, 3 open, 4, 5');
   assert.equal(await ctx.evaluate(`document.activeElement.id`), 'carRegion', 'the keys on its first box');
 
   // what Tesla gave
@@ -144,9 +148,9 @@ export default async function (ctx) {
   await waitFor(async () => (await config())?.region === 'eu', { what: 'the region' });
   await fill('#carId', tesla.clientId);
   await ctx.waitFor(`!${find('#carSecret')}.disabled`, { what: 'the ID' });
-  assert.equal(await steps(), '✓, ✓, 3 open, 4');
+  assert.equal(await steps(), '✓, ✓, 3 open, 4, 5');
   await fill('#carSecret', tesla.secret);
-  await waitFor(async () => (await steps()) === '✓, ✓, ✓, 4 open', { what: 'the secret' });
+  await waitFor(async () => (await steps()) === '✓, ✓, ✓, 4 open, 5', { what: 'the secret' });
   // emptied by its own answer, which the stream's word can be ahead of
   await ctx.waitFor(`${find('#carSecret')}.value === ''`, { what: 'the secret not kept in its box' });
 
@@ -161,10 +165,42 @@ export default async function (ctx) {
 
   await waitFor(async () => /Waiting/.test(await text('#carSignWord')), { what: 'the wait said' });
   out.landed = (await (await fetch(url)).text()).match(/<body[^>]*>([^<]*)/)?.[1];
-  await ctx.waitFor(`${find('#carLinkedRow')}.offsetHeight > 0`, { what: 'signed in' });
+  await waitFor(async () => (await steps()) === '✓, ✓, ✓, ✓, 5 open', { what: 'signed in' });
   await ctx.waitFor(`${find('#sbCar b')}`, { what: 'the car on the bar' });
 
-  // all done: one row, the four a press away, each a line
+  // the key on the car is yours to skip: the car shows all the same, and its controls' switches stay off till it is there
+  const controls = () =>
+    ctx.evaluate(
+      `['#carCtlClimate', '#carCtlCharging', '#carCtlDoors'].map(sel => document.querySelector(sel)).map(el => (el.checked ? 'on' : 'off') + (el.disabled ? ', barred' : '')).join(' · ')`,
+    );
+
+  await ctx.waitFor(`${find('#carKeylessRow')}.hidden === false`, { what: 'the key said to be missing' });
+  assert.equal(await controls(), 'off, barred · off, barred · off, barred');
+  await ctx.settle();
+  await ctx.shot('03-key', await rect('#settings'));
+  await click('#carPairSkip');
+  await ctx.waitFor(`${find('#carLinkedRow')}.offsetHeight > 0`, { what: 'the steps folded' });
+  assert.match(await text('#carLinkedRow small'), /Its controls are off/);
+  assert.equal(await text('#carCtlClimateRow small'), 'Once the car has the board’s key');
+  await ctx.evaluate(`${find('#carKeylessRow')}.scrollIntoView({ block: 'center' })`);
+  await ctx.settle();
+  await ctx.shot('03-keyless', await rect('#settings'));
+  await ctx.evaluate(`${find('#settings')}.close()`);
+  await click('#sbCar');
+  assert.equal(await ctx.evaluate(`!!${find('#carp .cpress')} || !!${find('#carp .utrack')}`), false, 'only shown');
+  await ctx.settle();
+  await ctx.shot('03-only-shown', await rect('#carp'));
+  await click('#carp [data-car="set"]');
+  await click('#carKeyless');
+  assert.equal(await steps(), '✓, ✓, ✓, ✓, 5 open');
+  await click('#carPairLook');
+  await ctx.waitFor(`/^Not yet/.test(document.querySelector('.note')?.textContent || '')`, { what: 'not there yet' });
+  tesla.paired = true;
+  await click('#carPairLook');
+  await ctx.waitFor(`${find('#carKeylessRow')}.hidden`, { what: 'the key on the car' });
+  assert.equal(await controls(), 'on · on · on');
+
+  // all done: one row, the steps a press away, each a line
   const shown = () =>
     ctx.evaluate(`[...document.querySelectorAll('#carSetup .cph')].filter(el => el.offsetHeight).length`);
 
@@ -172,10 +208,10 @@ export default async function (ctx) {
   await ctx.settle();
   await ctx.shot('03-linked', await rect('#settings'));
   await click('#carSetupBtn');
-  assert.equal(await shown(), 4);
-  assert.equal(await steps(), '✓, ✓, ✓, ✓');
+  assert.equal(await shown(), 5);
+  assert.equal(await steps(), '✓, ✓, ✓, ✓, ✓');
   await click('#carSetup [data-phase="ids"] .cphh button');
-  assert.equal(await steps(), '✓, ✓, ✓ open, ✓');
+  assert.equal(await steps(), '✓, ✓, ✓ open, ✓, ✓');
   await ctx.settle();
   await ctx.shot('03-again', await rect('#settings'));
   // the search finds what is folded
@@ -199,11 +235,19 @@ export default async function (ctx) {
 
   // the car: the only one is the one; home from where it stands
   await ctx.waitFor(`${find('#carPick')}.options[0]?.text.includes('Sardinha')`, { what: 'the car’s name' });
+  assert.equal(await ctx.evaluate(`${find('#carPickRow')}.hidden`), true, 'one car: nothing to pick');
   await ctx.waitFor(`!${find('#carHome')}.disabled`, { what: 'where it is' });
   await click('#carHome');
   await ctx.waitFor(`!${find('#carHomeGone')}.hidden`, { what: 'home set' });
 
-  for (const [index, sel] of ['#carOnRow', '#carPickRow', '#carBudgetRow', '#carLeftRow', '#carPairRow'].entries()) {
+  // how often it is read is behind its row
+  assert.equal(await ctx.evaluate(`${find('#carBudgetRow')}.offsetHeight`), 0);
+  await ctx.evaluate(`${find('#carReadRow')}.scrollIntoView({ block: 'end' })`);
+  await ctx.settle();
+  await ctx.shot('03-settings-end', await rect('#settings'));
+  await click('#carReadBtn');
+
+  for (const [index, sel] of ['#carOnRow', '#carLeftRow', '#carBudgetRow'].entries()) {
     await ctx.evaluate(`${find(sel)}.scrollIntoView({ block: 'center' })`);
     await ctx.settle();
     await ctx.shot(`03-settings-${index}`, await rect('#settings'));
@@ -245,7 +289,10 @@ export default async function (ctx) {
   assert.equal(await barSays(), '71% · 381 km · 14° in · 9° out');
   const barBox = async () => ({ ...(await rect('#sbar')), x: 700, width: 900 });
 
+  await tick('name');
+  assert.equal(await barSays(), 'Sardinha 71% · 381 km · 14° in · 9° out');
   await ctx.shot('04-bar-all', await barBox());
+  await tick('name');
   await tick('outside');
   assert.equal(await barSays(), '71% · 381 km · 14°');
   await tick('battery');
@@ -281,6 +328,7 @@ export default async function (ctx) {
   await ctx.evaluate(`document.querySelector('#sbarStats input').click()`);
 
   const states = {};
+  const buttons = () => ctx.evaluate(`[...document.querySelectorAll('#carp .ugraph button')].map(el => el.innerText)`);
 
   const state = async (name, change, knobs) => {
     await now(change, knobs);
@@ -292,12 +340,11 @@ export default async function (ctx) {
 
     states[name] = {
       bar: await barSays(),
-      head: await text('#carp .chead'),
-      lines: await text('#carp .clines'),
-      tiles: await ctx.evaluate(
-        `[...document.querySelectorAll('#carp .ctile')].map(el => el.innerText.replace(/\\s+/g, ' ').trim())`,
+      says: await text('#carp .uverd'),
+      rows: await ctx.evaluate(
+        `[...document.querySelectorAll('#carp .uw')].map(el => el.innerText.replace(/\\s+/g, ' ').trim())`,
       ),
-      buttons: await ctx.evaluate(`[...document.querySelectorAll('#carp .cctl')].map(el => el.innerText)`),
+      buttons: await buttons(),
     };
 
     await ctx.shot(`05-${name}`, await cardBox());
@@ -342,43 +389,66 @@ export default async function (ctx) {
   await state('asleep');
   assert.equal(tesla.calls['POST wake_up'] || 0, wakes, 'a reading wakes nothing');
 
-  // a control on it: asked twice, as it costs a wake
-  const buttons = () => ctx.evaluate(`[...document.querySelectorAll('#carp .cctl')].map(el => el.innerText)`);
-
-  await click('#carp [data-do="climateOn"]');
-  assert.ok((await buttons()).includes('Asleep: wake it? 2¢'), 'the second press asked for');
+  // *Asleep* pressed: asked once, put away by *Not now*, and from the word on the bar too
+  await click('#carp .uverd [data-car="wake"]');
+  assert.equal(await text('#carp .ugraph span'), 'Wake it for fresh numbers? Up to a minute, and 2¢.');
   await ctx.shot('06-wake', await cardBox());
-  assert.equal(tesla.did.length, 0, 'nothing done yet');
+  await click('#carp [data-car="no"]');
+  assert.ok((await buttons()).includes('Flash lights'), 'the buttons back');
+  await click('#sbCar');
+  assert.equal(await ctx.evaluate(`${find('#carp')}.hidden`), true);
+  await click('#sbCar .czz');
+  assert.deepEqual(await buttons(), ['Wake it', 'Not now'], 'the bar’s word asks as the card’s');
+  tesla.naps = 1;
+  tesla.set({ charge_state: { battery_level: 63 } });
+  await click('#carp [data-car="yes"]');
+  await ctx.waitFor(`/^Waking it/.test(${find('#carp .ugraph')}?.innerText || '')`, { what: 'it waking' });
+  await ctx.shot('06-waking', await cardBox());
+
+  await ctx.waitFor(`/^Parked/.test(${find('#carp .uverd')}.innerText) && !window.peix.state().car?.doing`, {
+    what: 'the car up, and read',
+  });
+
+  assert.match(await text('#carp .cbatt'), /63%/, 'what it says now');
+  assert.equal(tesla.calls['POST wake_up'], wakes + 1);
+
+  // a control on it: asked first, as it costs a wake
+  tesla.asleep = true;
+  tesla.did = [];
+  await now();
   await click('#carp [data-do="climateOn"]');
+  assert.equal(await text('#carp .ugraph span'), 'Wake it and turn the climate on? Up to a minute, and 2¢.');
+  assert.equal(tesla.did.length, 0, 'nothing done yet');
+  await click('#carp [data-car="yes"]');
   await waitFor(() => tesla.did.length === 1, { what: 'the climate on' });
-  await ctx.waitFor(`${find('#carp [data-do="climateOff"]')}`, { what: 'Climate off in its place' });
+
+  await ctx.waitFor(`${find('#carp [data-do="climateOff"]')}?.disabled === false`, {
+    what: 'Climate off in its place',
+  });
+
   await state('climate', { climate_state: { is_climate_on: true, inside_temp: 16 } });
 
   // its temperature: shown as it is stepped, sent once
   await click('#carp [data-step="0.5"]');
   await click('#carp [data-step="0.5"]');
-  assert.equal(await text('#carp .ctemp b'), '22°');
-
-  assert.equal(
-    await ctx.evaluate(`${find('#carp .csw')}.getAttribute('aria-checked')`),
-    'true',
-    'the climate’s switch is on',
-  );
+  assert.equal(await text('#carp .cclim .ugt b'), '22°');
 
   await waitFor(() => tesla.did.length === 2, { what: 'the temperature sent' });
   assert.equal(tesla.did.length, 2, 'two steps, one command');
   await now({ climate_state: { is_climate_on: false } });
 
-  // the trunk: a second press, and let go of by itself or with the card
+  // the trunk: asked first, whoever is at the car
   await click('#carp [data-do="trunk"]');
-  assert.ok((await buttons()).includes('Open it? Press again'));
-  await click('#carp [data-do="trunk"]');
+  assert.equal(await text('#carp .ugraph span'), 'Open the trunk?');
+  assert.equal(await ctx.evaluate(`document.activeElement.dataset.car`), 'yes', 'the keys on the answer');
+  await ctx.shot('06-trunk', await cardBox());
+  await click('#carp [data-car="yes"]');
   await waitFor(() => tesla.did.length === 3, { what: 'the trunk' });
 
   // the limit, dragged on the battery: said as it goes, sent once it is let go of
   await ctx.waitFor(`${find('#carp .climit')} && !${find('#carp .climit')}.disabled`, { what: 'the trunk done' });
   await ctx.settle();
-  const track = await rect('#carp .ctrack');
+  const track = await rect('#carp .ubar');
 
   const mouse = (type, pct) =>
     ctx.send('Input.dispatchMouseEvent', {
@@ -393,10 +463,10 @@ export default async function (ctx) {
   await mouse('mousePressed', 80);
   await mouse('mouseMoved', 86);
   await mouse('mouseMoved', 90);
-  assert.equal(await text('#carp .clines span:last-child'), 'limit 90%');
+  assert.equal(await text('#carp .clim'), 'limit 90%');
   await ctx.shot('06-limit', await cardBox());
   await now(); // a word of the car's meanwhile is not drawn under the pointer
-  assert.equal(await text('#carp .clines span:last-child'), 'limit 90%');
+  assert.equal(await text('#carp .clim'), 'limit 90%');
   assert.equal(tesla.did.length, 3, 'nothing sent while it is held');
   await mouse('mouseReleased', 90);
   assert.equal(await ctx.evaluate(`${find('#carp')}.hidden`), false, 'the card stays');
@@ -407,34 +477,35 @@ export default async function (ctx) {
   tesla.refuse = { flash: 'the lights are off limits' };
   await ctx.waitFor(`${find('#carp [data-do="flash"]')}?.disabled === false`, { what: 'the limit done' });
   await click('#carp [data-do="flash"]');
-  await ctx.waitFor(`${find('#carp .cerr')}`, { what: 'why not' });
-  out.refused = await text('#carp .cerr');
+  await ctx.waitFor(`${find('#carp .uerr')}`, { what: 'why not' });
+  out.refused = await text('#carp .uerr');
   tesla.refuse = {};
 
-  // ---- the log: the last one on the card, and from it all of them, with what came of each
-  out.last = await text('#carp .clast');
-  assert.match(out.last, /^Flash the lights \d\d:\d\d ! refused ›$/);
-  await click('#carp .clast');
+  // ---- the log: every command this board sent, and what came of one that was not just done
+  await click('#carp [data-car="more"]');
+  await click('#carDays [data-side="log"]');
   await ctx.waitFor(`${find('#carDlg')}.open && ${find('#carDays .clog')}`, { what: 'the log' });
   await ctx.settle();
 
   out.log = await ctx.evaluate(
-    `[...document.querySelectorAll('#carDays .clog li')].map(el => el.innerText.replace(/\\s+/g, ' ').trim().replace(/ \\d\\d:\\d\\d$/, ''))`,
+    `[...document.querySelectorAll('#carDays .clog li')].map(el => el.innerText.replace(/\\s+/g, ' ').trim().replace(/ \\d\\d:\\d\\d/, ''))`,
   );
 
   assert.deepEqual(out.log, [
-    'Flash the lights The car said no: the lights are off limits ! refused',
-    'Charge limit to 90% ✓ done',
-    'Open the trunk ✓ done',
-    'Temperature to 22° ✓ done',
-    'Climate on The car was woken for it ✓ done',
+    '!Flash the lights Not done: the car said no: the lights are off limits',
+    'Charge limit to 90%',
+    'Open the trunk',
+    'Temperature to 22°',
+    'Climate on The car was woken for it',
+    'Wake it',
   ]);
 
+  assert.equal(await ctx.evaluate(`document.querySelectorAll('#carDlg [data-do]').length`), 0, 'nothing to press here');
   await ctx.shot('06-log', await rect('#carDlg'));
-  // one more while it is open: in it at once
-  await click('#carNow [data-do="flash"]');
+  // one more while it is open, from another page: in it at once
+  await ctx.server.post('/api/car/act', { do: 'flash' });
 
-  await ctx.waitFor(`document.querySelectorAll('#carDays .clog li').length === 6`, {
+  await ctx.waitFor(`document.querySelectorAll('#carDays .clog li').length === 7`, {
     what: 'the next one, in the log',
   });
 
@@ -453,13 +524,22 @@ export default async function (ctx) {
   assert.equal(states.parked.bar, '71%');
   assert.equal(states.charging.bar, '64% → 80%');
   assert.equal(states.driving.bar, '64% · D');
-  assert.equal(states.driving.head, 'Driving · 87 km/h');
-  assert.ok(states.parked.buttons.includes('Trunk'));
-  assert.ok(!states.driving.buttons.includes('Trunk'), 'no trunk on the road');
+  assert.equal(states.parked.says, 'Parked at home. Locked.');
+  assert.match(states.charging.says, /^Charging to 80%\. Done at \d\d:\d\d, 11 kW\. Locked\.$/);
+  assert.equal(states.driving.says, 'Driving, 87 km/h. To Work in 18 min, with 44% left.');
+  assert.ok(states.parked.buttons.includes('Open trunk'));
+  assert.ok(!states.driving.buttons.includes('Open trunk'), 'no trunk on the road');
   assert.equal(states.asleep.bar, '64% · asleep');
-  assert.equal(states.asleep.tiles[0], 'CLIMATE — not measured asleep − 21° +');
-  assert.equal(states.climate.head, 'Climate on · 21°');
+  assert.equal(states.asleep.says, 'Asleep at home. Locked.');
+  assert.equal(states.asleep.rows.length, 1, 'asleep, the cabin is not measured');
+  assert.equal(states.climate.rows[1], 'climate − 21° + 16° inside · 9° outside');
   assert.equal(states.wants.bar, '14% · unlocked !');
+
+  assert.equal(
+    states.wants.says,
+    'Left unlocked, 12 km from home. Trunk, driver’s window open. The back right tyre is low.',
+  );
+
   assert.ok(states.wants.buttons.includes('Lock'));
 
   // the limit by its keys: they stay on it, and back where it was there is nothing to send
@@ -478,11 +558,11 @@ export default async function (ctx) {
 
   await ctx.evaluate(`${find('#carp .climit')}.focus()`);
   await arrow('ArrowLeft');
-  assert.equal(await text('#carp .clines span:last-child'), 'limit 85%');
+  assert.equal(await text('#carp .clim'), 'limit 85%');
   assert.ok(await ctx.evaluate(`document.activeElement.matches('#carp .climit')`), 'the keys stay on it');
   await arrow('ArrowRight');
   await ctx.sleep(1000);
-  assert.equal(await text('#carp .clines span:last-child'), 'limit 90%');
+  assert.equal(await text('#carp .clim'), 'limit 90%');
   assert.equal(tesla.did.length, did, 'nothing sent');
 
   // ---- the card put away: a click elsewhere, esc, its own segment
@@ -512,8 +592,8 @@ export default async function (ctx) {
   await ctx.key('KeyH');
   await ctx.waitFor(`${find('#carDlg')}.open && ${find('#carDays .ccurve')}`, { what: 'the dialog and its curve' });
   await ctx.settle();
-  out.day = { stats: await text('#carDays .cstats'), charges: await text('#carDays .cchs tbody') };
-  assert.match(out.day.stats, /^2[56]\.\d kWh charged, once 6\d km driven$/);
+  out.day = await text('#carDays .uws');
+  assert.match(out.day, /^driven 6\d km charged 2[56]\.\d kWh .*→ \d+%$/);
   await ctx.shot('07-day', await rect('#carDlg'));
   const svg = await rect('#carDays .ccurve');
 
@@ -607,7 +687,7 @@ export default async function (ctx) {
     what: 'its row',
   });
 
-  assert.equal(await steps(), '✓, ✓, ✓, 4 open', 'its step open again, the rest as they were');
+  assert.equal(await steps(), '✓, ✓, ✓, 4 open, 5', 'its step open again, the rest as they were');
 
   // ---- off: all of it away, what is set up kept
   await click('#carOn');
