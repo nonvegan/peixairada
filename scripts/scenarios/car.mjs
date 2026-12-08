@@ -20,6 +20,10 @@ const tesla = await startFakeTesla();
 
 tesla.paired = false; // the board's key is not on the car yet
 
+const windows = is => ({ vehicle_state: { fd_window: is, fp_window: is, rd_window: is, rp_window: is } });
+
+tesla.set(windows(undefined)); // nor has the car said its windows
+
 export const meta = { server: true, fixture: 'auto', env: tesla.env };
 
 const HOUR = 3600_000;
@@ -459,7 +463,8 @@ export default async function (ctx) {
 
   const unplugged = { charge_state: { charging_state: 'Disconnected', charger_power: 0, minutes_to_full_charge: 0 } };
 
-  await state('parked');
+  await state('unsaid');
+  await state('parked', windows(0));
 
   await state('charging', {
     charge_state: {
@@ -670,6 +675,7 @@ export default async function (ctx) {
   assert.equal(states.parked.says, 'Parked at home. Locked.');
   assert.match(states.charging.says, /^Charging to 80%\. Done at \d\d:\d\d, 11 kW\. Locked\.$/);
   assert.equal(states.driving.says, 'Driving, 87 km/h. To Work in 18 min, with 44% left.');
+  assert.deepEqual(states.unsaid.buttons, ['Climate Off', 'Windows Not known', 'Doors Locked'], 'there all the same');
   assert.deepEqual(states.parked.buttons, ['Climate Off', 'Windows Closed', 'Doors Locked']);
   assert.deepEqual(states.charging.buttons, ['Climate Off', 'Charge On', 'Windows Closed', 'Doors Locked']);
   assert.ok(!states.driving.buttons.some(says => says.startsWith('Windows')), 'the windows are not for the road');
@@ -711,7 +717,7 @@ export default async function (ctx) {
   await ctx.waitFor(`/All four windows open/.test(${find('#carp .uverd')}.innerText)`, { what: 'said on the card' });
   await ctx.settle();
   await ctx.shot('06-vented', await cardBox());
-  await now({ vehicle_state: { fd_window: 0, fp_window: 0, rd_window: 0, rp_window: 0 } });
+  await now(windows(0));
 
   // the limit by its keys: they stay on it, and back where it was there is nothing to send
   const did = tesla.did.length;
