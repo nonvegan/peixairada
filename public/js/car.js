@@ -474,12 +474,12 @@ const CTL_ROW = {
   unlock: '#carCtlUnlockRow',
 };
 
-/** The buttons the card has, always in the same places. One with nothing to press says how things stand, with no ground. */
+/** The buttons the card has, always in the same places. One with nothing to press says how things stand, with no disc. */
 const carButtons = ({ car, can, doing }) =>
   CAR_BUTTONS.filter(carShows).map(button => {
     const { name, icon, lit, says, what, by = button, not } = BUTTON_OF[button](car);
     const asking = doing?.what === what;
-    const inside = `${carIcon(icon)}<b>${name}</b><small>${asking ? 'Asking…' : says}</small>`;
+    const inside = `<i>${carIcon(icon)}</i><b>${name}</b><small>${asking ? 'Asking…' : says}</small>`;
     const look = lit ? ' lit' : '';
 
     if (can[by] !== 'on') {
@@ -515,7 +515,7 @@ function carPressable(said) {
   const buttons = carButtons(said);
 
   return buttons.length
-    ? `<div class="ugraph"><div class="cpress" style="--n:${buttons.length === 4 ? 2 : buttons.length}">${buttons.join('')}</div></div>`
+    ? `<div class="ugraph"><div class="cpress${buttons.length > 3 ? ' two' : ''}">${buttons.join('')}</div></div>`
     : '';
 }
 
