@@ -520,7 +520,7 @@ test('the controls, signed and checked by the car: sealed or not, and what it sa
 test('what cannot be asked: no unlock till you turn it on, no value past the car’s own, nothing your switch has off', async () => {
   const { tesla, srv } = await board();
 
-  await withCar(srv, tesla, { controls: { doors: false } });
+  await withCar(srv, tesla, { controls: { doors: 'show', unlock: true } });
   const act = body => srv.post('/api/car/act', body);
 
   for (const name of ['trunk', 'constructor', '__proto__', undefined, 'honk']) {

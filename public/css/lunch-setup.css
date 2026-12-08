@@ -291,6 +291,7 @@
       box-shadow 0.12s;
   } /* the faces fold at once, and come back fading */
   .pop input.sw::after,
+  #spCar .ctr :is(i, svg),
   #tline .tl-thumb {
     transition: none;
   }
