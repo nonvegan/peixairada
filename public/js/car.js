@@ -415,12 +415,13 @@ function carButtons(said) {
           car.charging,
         )
       : '',
-    can.windows === 'on' && body?.windows != null && !car.driving
+    // there while it is not known how they are too (2026-12-08): a car asleep since the board first read it has not said
+    can.windows === 'on' && body && !car.driving
       ? slot(
           body.windows ? 'windowsClose' : 'windowsVent',
           body.windows ? 'windowOpen' : 'window',
           'Windows',
-          body.windows ? 'Open' : 'Closed',
+          body.windows == null ? 'Not known' : body.windows ? 'Open' : 'Closed',
           body.windows,
         )
       : '',
@@ -1225,7 +1226,7 @@ function carRows() {
     does(car.charging ? `Stop charging ${name}` : `Charge ${name}`, car.charging ? 'chargeStop' : 'chargeStart');
   }
 
-  if (can.windows === 'on' && car.body?.windows != null && !car.driving) {
+  if (can.windows === 'on' && car.body && !car.driving) {
     does(
       car.body.windows ? `Close the windows of ${name}` : `Vent the windows of ${name}`,
       car.body.windows ? 'windowsClose' : 'windowsVent',
