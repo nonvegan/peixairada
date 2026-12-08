@@ -225,7 +225,7 @@ export default async function (ctx) {
   await ctx.evaluate(`${find('#settings')}.close()`);
   await click('#sbCar');
 
-  // only shown: its buttons say how things stand, each the way to its own row
+  // only shown: its buttons say how things stand
   const pressable = () => ctx.evaluate(`[...document.querySelectorAll('#carp .cpress [data-do]')].length`);
 
   assert.equal(await ctx.evaluate(`!!${find('#carp .utrack')}`), false, 'nothing is missing');
@@ -590,12 +590,30 @@ export default async function (ctx) {
 
   // unlocking: off to begin with, when locked is no button; on, asked first
   assert.equal(await ctx.evaluate(`!!${find('#carp [data-do="unlock"]')}`), false);
-  await click('#carp [data-set="#carCtlUnlockRow"]');
 
-  await ctx.waitFor(`${find('#settings')}.open && ${find('#carCtlUnlockRow')}.classList.contains('sflash')`, {
-    what: 'its row',
-  });
+  assert.equal(
+    await ctx.evaluate(`document.querySelectorAll('#carp .cpress > .no:enabled').length`),
+    0,
+    'off, no press',
+  );
 
+  // under the pointer its disc alone is lit
+  const fan = await rect('#carp [data-do="climateOn"]');
+
+  await ctx.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: fan.x + fan.width - 12, y: fan.y + 12 });
+  await ctx.settle();
+
+  assert.deepEqual(
+    await ctx.evaluate(
+      `(el => [getComputedStyle(el).backgroundColor, getComputedStyle(el.querySelector('i')).backgroundColor !== getComputedStyle(document.querySelector('#carp .cpress .no i')).backgroundColor])(${find('#carp [data-do="climateOn"]')})`,
+    ),
+    ['rgba(0, 0, 0, 0)', true],
+  );
+
+  await ctx.shot('06-hover', await cardBox());
+  await click('#carp [data-car="set"]');
+  await ctx.waitFor(`${find('#settings')}.open`, { what: 'its settings' });
+  await ctx.evaluate(`${find('#carCtlWindowsRow')}.scrollIntoView({ block: 'center' })`);
   await ctx.settle();
   await ctx.shot('06-buttons', await rect('#settings'));
 
@@ -628,7 +646,12 @@ export default async function (ctx) {
   await kept('the knob pressed, the next stop', { charging: 'hide', windows: 'show' });
   await ctx.evaluate(`${find('#settings')}.close()`);
   await click('#sbCar');
-  await ctx.waitFor(`${find('#carp [data-set="#carCtlWindowsRow"]')}`, { what: 'the windows only shown' });
+
+  await ctx.waitFor(
+    `[...document.querySelectorAll('#carp .cpress > .no b')].map(el => el.textContent).join() === 'Windows,Doors'`,
+    { what: 'the windows only shown' },
+  );
+
   out.stops = await buttons();
   assert.deepEqual(out.stops, ['Climate Off', 'Windows Closed', 'Doors Locked'], 'the charge off the card');
   assert.equal((await ctx.server.post('/api/car/act', { do: 'chargeStart' })).status, 409, 'nor from anywhere else');
