@@ -69,7 +69,7 @@ const BOLT_SVG =
 const batterySvg = pct =>
   `<svg class="cbat" viewBox="0 0 24 12" width="24" height="12" aria-hidden="true"><rect x=".75" y=".75" width="20" height="10.5" rx="2.5"/><path d="M22.5 4v4"/><rect class="f" x="2.5" y="2.5" width="${Math.max(1, (pct / 100) * 16.5).toFixed(1)}" height="7" rx="1"/></svg>`;
 
-// ---- its numbers, in the car's own units or the settings' (`units`), each with its unit ----------------------------------
+// ---- its numbers, in the units of its own screen (`units`), each with its unit but on the bar ----------------------------
 const carKm = (km, units, digits = 0) => {
   const said = (units?.miles ? km / 1.609344 : km).toFixed(digits);
 
@@ -83,6 +83,9 @@ const carDeg = (celsius, units, digits = 0) => {
 
   return `${Number(said.toFixed(units?.fahrenheit ? 0 : digits))}°${units?.fahrenheit ? 'F' : 'C'}`;
 };
+
+/** On the bar, the number alone: the tooltip and the card have its unit. */
+const carBare = said => said.replace(/ (km|mi)$|[CF]$/, '');
 
 /** A step of what the climate is set to, in °C: half a degree, or one of Fahrenheit's — to the half the car takes, which is
  *  never another one of those. */
@@ -169,9 +172,9 @@ function carSeg() {
   const going = car.charging && charge.limit != null && carHas('doing') ? `→ ${charge.limit}%` : '';
 
   const words = [
-    carHas('range') && range,
-    carHas('cabin') && cabin && (carHas('outside') && outside ? `${cabin} in` : cabin),
-    carHas('outside') && outside && `${outside} out`,
+    carHas('range') && carBare(range),
+    carHas('cabin') && cabin && `${carBare(cabin)}${carHas('outside') && outside ? ' in' : ''}`,
+    carHas('outside') && outside && `${carBare(outside)} out`,
     carHas('doing') && (asleep && carWakes(said) ? `<span class="czz">${does}</span>` : does), // a press on it asks
   ].filter(Boolean);
 
