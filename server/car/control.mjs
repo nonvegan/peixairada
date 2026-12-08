@@ -1,6 +1,7 @@
-// The car's controls (2026-12-07): the climate, the charge, the lock, the trunk, the lights — each when it is pressed and
+// The car's controls (2026-12-07): the climate, the charge, the lock — each when it is pressed and
 // never by itself, each group behind your switch in Settings › Car, Tesla's own tick for it and, on most cars, the app's
-// key added to the car on your phone. There is no unlock and no way to ask for one: that stays on the phone.
+// key added to the car on your phone. Unlocking has a switch of its own, off until you turn it on, and is refused on the
+// road (2026-12-08).
 // A car that wants its commands signed (most: `held.fleet.signed`) gets them signed here (server/car/signed.mjs), a
 // handshake first for each of its two subsystems; an older one Tesla's plain command. A sleeping car is woken only when
 // the press says so (`wake`), or is for just that (`carWake`): it is the dearest call there is. What was asked is shown at
@@ -8,7 +9,18 @@
 // no answer is never sent again, and is said as one that may have been done. Each that went out is in the log (`noteAct`,
 // 2026-12-08).
 import { randomBytes } from 'node:crypto';
-import { carPicked, carRead, controlsNow, held, lookAtFleet, MIN_MS, sayCar, vehiclePath, vinNow } from './car.mjs';
+import {
+  carPicked,
+  carRead,
+  controlsNow,
+  held,
+  lookAtFleet,
+  MIN_MS,
+  sayCar,
+  setAwake,
+  vehiclePath,
+  vinNow,
+} from './car.mjs';
 import { noteAct } from './history.mjs';
 import { carText, isDriving } from './said.mjs';
 import {
@@ -84,13 +96,7 @@ const ACTS = {
     comes: ({ percent }) => part('charge', { limit: percent }),
   },
   lock: { group: 'doors', plain: 'door_lock', comes: () => part('body', { locked: true }) },
-  trunk: {
-    group: 'doors',
-    plain: 'actuate_trunk',
-    body: () => ({ which_trunk: 'rear' }),
-    was: () => (held.now?.body?.open ? Number(held.now.body.open.includes('trunk')) : null), // one command opens and shuts it
-  },
-  flash: { group: 'doors', plain: 'flash_lights' },
+  unlock: { group: 'unlock', plain: 'door_unlock', comes: () => part('body', { locked: false }) },
 };
 
 const WHY = {
@@ -117,7 +123,7 @@ async function wake(vin) {
     answer = await teslaAsk('GET', vehiclePath(vin));
   }
 
-  held.awake = true;
+  setAwake(true);
 }
 
 // ---- signed ---------------------------------------------------------------------------------------------------------------
@@ -253,13 +259,13 @@ export async function carAct(body) {
   if (can !== 'on') throw failure(409, ...WHY[can]);
   if (!vin) throw failure(409, 'nocar', 'no car picked — Settings › Car');
   if (held.doing) throw failure(409, 'busy', 'the car is at something else — a moment');
-  if (what === 'trunk' && isDriving(held.now)) throw failure(409, 'driving', 'not while the car is on the road');
+  if (what === 'unlock' && isDriving(held.now)) throw failure(409, 'driving', 'not while the car is on the road');
   const args = act.read?.(body) || {};
   const asleep = () => failure(409, 'wake', 'the car is asleep');
 
   if (held.awake === false && body.wake !== true) throw asleep();
   const at = Date.now();
-  const value = args.celsius ?? args.percent ?? act.was?.() ?? null;
+  const value = args.celsius ?? args.percent ?? null;
   let woke = false;
 
   /** In the log, under the car it was asked of: another picked meanwhile has its own. */
@@ -282,7 +288,7 @@ export async function carAct(body) {
       await send(vin, what, args);
     } catch (error) {
       if (error.why !== 'asleep') throw error;
-      held.awake = false; // asleep since it was last read
+      setAwake(false); // asleep since it was last read
       if (body.wake !== true) throw asleep();
       await up();
       step('sending');
