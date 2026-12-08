@@ -136,6 +136,13 @@ export function makeCatalog(host) {
   const plain = one => (one ? { ...one, of: undefined } : one); // the getter read: as it goes on the wire
   const bare = one => ({ ...plain(one), album: undefined }); // an album's own songs do not name it
 
+  /** An album asked for by itself, or one of those saved: with its first fifty songs. */
+  const whole = id => {
+    const inIt = songs.filter(one => one.of === id);
+
+    return { ...album(id), tracks: { total: inIt.length, items: inIt.slice(0, 50).map(bare) } };
+  };
+
   const file = {
     type: 'track',
     id: null,
@@ -221,7 +228,7 @@ export function makeCatalog(host) {
       }
 
       if (key === 'GET /v1/me/albums') {
-        return wants('user-library-read') || ok(page(catalog.albums, uri => ({ album: album(uri.split(':')[2]) })));
+        return wants('user-library-read') || ok(page(catalog.albums, uri => ({ album: whole(uri.split(':')[2]) })));
       }
 
       if (key === 'GET /v1/me/player/recently-played') {
@@ -265,10 +272,7 @@ export function makeCatalog(host) {
 
       const inIt = songs.filter(one => one.of === id);
 
-      if (what === 'albums' && !part) {
-        return ok({ ...album(id), tracks: { total: inIt.length, items: inIt.slice(0, 50).map(bare) } });
-      }
-
+      if (what === 'albums' && !part) return ok(whole(id));
       if (what === 'albums' && part === 'tracks') return ok(page(inIt, bare));
       if (what === 'playlists' && !part) return ok(list(id));
 
