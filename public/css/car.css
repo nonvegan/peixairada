@@ -178,31 +178,10 @@
 :is(#carp, #carDlg) :is(.c-none, .c-fine, .c-watch, .c-spend, .c-warn) {
   color: var(--tone);
 }
-:is(#carp, #carDlg) .uw .n {
+:is(#carp, #carDlg) .clog .n {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-}
-/* what is so, its mark in a disc beside the two lines */
-#carp .uverd {
-  grid-template-columns: 34px minmax(0, 1fr);
-  column-gap: 10px;
-  align-items: center;
-}
-#carp .uverd > .ic.st {
-  grid-row: 1 / 3;
-  box-sizing: border-box;
-  width: 34px;
-  height: 34px;
-  padding: 8px;
-  border-radius: 50%;
-  background: color-mix(in srgb, var(--tone) 18%, transparent);
-}
-#carp .uverd > :is(b, .czz):has(+ span:empty) {
-  grid-row: 1 / 3;
-}
-#carp .uverd > span:empty {
-  display: none;
 }
 /* what can be pressed: a disc with its mark, its name and how it stands under it */
 #carp .cpress {
@@ -302,6 +281,23 @@
 #carp .cclim .ugt b {
   min-width: 4ch;
   text-align: center;
+}
+/* the month at Tesla: small print with a thin bar, over the links */
+#carp .ccred {
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  font-size: var(--fs-xs);
+}
+#carp .ccred b {
+  color: var(--ink);
+  font-weight: 600;
+}
+#carp .ccred .ubar {
+  height: 3px;
+}
+#carp .ccred + .clinks {
+  padding-top: 0;
+  border-top: 0;
 }
 #carp .clinks button {
   display: inline-flex;

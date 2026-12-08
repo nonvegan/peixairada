@@ -283,7 +283,7 @@ shut every 30, and the car itself only while it charges (5) or drives (2): all f
 control pressed on a sleeping car asks before it wakes it.
 
 **What it costs**: Tesla charges your app for calls — 500 readings are a dollar, a wake is 2¢ — and takes $10 a month off
-the bill. The board counts them, shows the month in Settings › Car, and slows itself rather than pass what you set there.
+the bill. The board counts them, shows the month as a thin bar at the card's foot and in Settings › Car, and slows itself rather than pass what you set there.
 
 **Setting it up** takes an app of your own at Tesla, free to make. Settings › Car goes through it in four steps, and a
 fifth you can skip, each folding as it is done and the next one opening; all done they are one row, *Connected to Tesla*, with
