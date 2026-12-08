@@ -287,11 +287,12 @@ Its battery on the status bar, its state on a card, and the controls you let it 
 
 - **On the status bar**, left of the machine's meters, what you tick of it: its name, the battery, its %, the range, the cabin's
   temperature, the one outside, what it is doing (charging and to what, asleep, on the road, unlocked). Tick them in
-  Settings › Car or from a right-click on it. The battery is green, teal while it charges, amber when low, grey asleep. A
+  Settings › Car or from a right-click on it. The battery is in the text's own colour, white on a dark theme; it, its % and
+  the ⚡ after them are green while it charges, and it is grey asleep. A
   `!` is something to look at: left open, a tyre low, the battery low.
 - **A click on it is the card**, made like the plan usage's panel: what the car is doing and where, the battery with its
   limit, the temperature inside with a tick for the one outside (blue is cold, green mild, orange hot), and when that was true.
-  What is wrong is said too: what was left open, a tyre low. ↻ asks again.
+  What is open is said too — a door, a trunk, the windows —, and a tyre low. ↻ asks again.
 - **Asleep, the card says for how long**, near enough: since the car was last known to be up. It measures nothing then, so the
   battery and the temperatures are the last ones, in grey, with when they were read. Click *Asleep* — on the card, or the word on
   the status bar — to wake it and have fresh numbers. It asks you first, as a wake is 2¢ and takes up to a minute.
