@@ -181,7 +181,7 @@ const prefs = {
   sounds: false,
   barStats: ['cpu', 'mem'],
   musicPlace: 'right', // where what plays shows (2026-12-06): right · left (the status bar's), list (a strip at its foot), called
-  musicParts: ['cover', 'bars', 'title', 'artist', 'time', 'controls'], // …and what it shows on the bar (2026-12-06, midnight): of MUSIC_PARTS
+  musicParts: ['cover', 'bars', 'title', 'artist', 'progress', 'time', 'controls'], // …and what it shows on the bar (2026-12-06, midnight; the line 2026-12-08): of MUSIC_PARTS
   musicListParts: 'cover bars title artist album device progress time controls modes volume next'.split(' '), // …under the list: all of it, it has the room (2026-12-06, night)
   musicHeight: null, // the rows' part of the player's card, as dragged (2026-12-07); none, the card's own
   peopleCompact: true,
@@ -235,7 +235,9 @@ try {
 
   // music's parts as they come now, for the sets kept from before too (2026-12-06, midnight): once, what is ticked after stays
   if (!kept.musicSets) Object.assign(prefs, { musicParts, musicListParts });
-  prefs.musicSets = true;
+  // …and the track's line along the bar's, for one kept since without it (2026-12-08): once too
+  else if (kept.musicSets === true) prefs.musicParts = [...new Set([...(prefs.musicParts || []), 'progress'])];
+  prefs.musicSets = 2;
   for (const old of ['musicSeg', 'musicModes']) delete prefs[old];
 } catch {
   // none kept, or not JSON, or storage refused: the defaults above

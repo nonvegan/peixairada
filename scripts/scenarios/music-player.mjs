@@ -106,12 +106,13 @@ export default async function (ctx) {
 
     out.barText = await ctx.evaluate(`${find('#sbMusic')}.textContent`);
 
-    // what it shows there as it comes: the bars, the album image, the title, the artist, the time, the track's controls
+    // what it shows there as it comes: the bars, the album image, the title, the artist, the track's line, its time, its
+    // controls
     ctx.assert.deepEqual(
       await ctx.evaluate(
         `['.meq', '.mcov', '.mt', '.mtm', '.mln', '.mwhere'].filter(sel => document.querySelector('#sbMusic ' + sel))`,
       ),
-      ['.meq', '.mcov', '.mt', '.mtm'],
+      ['.meq', '.mcov', '.mt', '.mtm', '.mln'],
     );
 
     ctx.assert.match(out.barText, /Low Tide.*The Anchovies/);

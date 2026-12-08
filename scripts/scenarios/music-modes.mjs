@@ -3,7 +3,8 @@
 // next the shuffled one; repeat going off → the whole list → this song → off, two quick presses two steps, the keys staying
 // on it; a song on repeat said under the list, and no word of it in Up next; turned on another device, the board follows, the queue too;
 // what Spotify does not let be turned greyed or stepped over, a refusal put back; on the bar and under the list a part of
-// their own, pressed there with no card; the launcher's rows; under the list every part, for a set kept from before, once.
+// their own, pressed there with no card; the launcher's rows; under the list every part, for a set kept from before, once;
+// on the bar the track's line, for a set kept without it, once.
 import { waitFor } from '../../lib/testserver.mjs';
 import { startFakeSpotify } from '../fakes/fakespotify.mjs';
 
@@ -163,6 +164,19 @@ export default async function (ctx) {
     await ctx.reload();
     await ctx.waitFor(`!!${find('#mstrip [data-m="toggle"]')}`, { what: 'the player, loaded again' });
     ctx.assert.equal(await ctx.evaluate(`!!${find('#mstrip [data-m="shuffle"]')}`), false, 'unticked stays so');
+
+    // the bar's, as a browser kept them before the track's line came with them: it has it, the rest as it was; unticked
+    // then, it is gone for good
+    await ctx.evaluate(
+      `(() => { const key = 'peixairada-prefs'; localStorage.setItem(key, JSON.stringify({ ...JSON.parse(localStorage.getItem(key)), musicPlace: 'right', musicSets: true, musicParts: ['title', 'time'] })); })()`,
+    );
+
+    await ctx.reload();
+    await ctx.waitFor(`!!${find('#sbMusic .mln i')}?.style.transform`, { what: "the track's line, on the bar" });
+    ctx.assert.equal(await ctx.evaluate(`${find('#sbMusic')}.dataset.parts`), 'title progress time');
+    await parts(['title', 'time']);
+    await ctx.reload();
+    await ctx.waitFor(`${find('#sbMusic')}?.dataset.parts === 'title time'`, { what: 'the bar, loaded again' });
 
     // the launcher
     await ctx.key('KeyL');
