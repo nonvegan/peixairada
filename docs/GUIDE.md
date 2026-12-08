@@ -267,12 +267,13 @@ Its battery on the status bar, its state on a card, and the controls you let it 
   `!` is something to look at: left open, a tyre low, the battery low.
 - **A click on it is the card**, made like the plan usage's panel: what the car is doing and where, the battery with its
   limit, the temperature inside with a tick for the one outside (blue is cold, green mild, orange hot), and when that was true. What is wrong is said too: what was left open, a tyre low. ↻ asks again.
-- **Asleep, click *Asleep*** — on the card, or the word on the status bar — to wake it and have fresh numbers. It asks you
+- **Asleep, the card says for how long**, near enough: since the car was last known to be up. Click *Asleep* — on the card, or the
+  word on the status bar — to wake it and have fresh numbers. It asks you
   first, as a wake is 2¢ and takes up to a minute.
-- **Its controls** are the card's row of marks, each lit by how it stands, with its name and that under it: the climate, the
-  charge while it is plugged in, the doors, the trunk, the lights. A click changes it. With the
-  climate on, − and + beside its temperature; the charge limit is the mark on the battery, dragged. Each group is a switch
-  in Settings. The trunk asks first. Unlocking stays on your phone.
+- **Its controls** are the card's row of marks, each with its name and how it stands, lit while on or unlocked: the climate,
+  the charge while it is plugged in, the doors. A click changes it. With the climate on, − and + set its temperature; the
+  charge limit is the mark on the battery, dragged. Each is a switch in Settings. **Unlocking is off until you turn it on**
+  there; then a click on the locked doors asks first, and never works on the road.
 - **⌥⌘H, or *History* on the card**, is the battery's last day or week: the km driven, the charges and their kWh. Its
   *Commands* is every command this board sent, and why one was not done. What your phone did is not there.
 - **It can tell you** when it is charged, when charging stopped early, when the battery is low (below a % of yours; off

@@ -196,7 +196,9 @@ test('parked: the copy, and the car itself only for what changed; asleep, never 
 
   tesla.asleep = true;
   tesla.report(Date.now() - 3600_000);
-  await until(srv, car => car.awake === false, 'the car asleep');
+  const { asleepAt } = await until(srv, car => car.awake === false, 'the car asleep');
+
+  assert.ok(asleepAt > 0 && asleepAt <= Date.now(), 'since it was last known to be up');
   const copies = tesla.calls['GET vehicle_data_cached'];
 
   await waitFor(() => tesla.calls['GET vehicle_data_cached'] > copies + 3, { what: 'the copy read on' });
@@ -210,6 +212,7 @@ test('parked: the copy, and the car itself only for what changed; asleep, never 
   assert.equal(lives(), before + 1);
   assert.equal(asked.body.awake, false);
   assert.equal(asked.body.error, null, 'asleep is no failure');
+  assert.equal(asked.body.asleepAt, asleepAt, 'and has been since the same moment');
   assert.equal(tesla.calls['POST wake_up'], undefined);
 
   // the copy says it charges: the car is asked, and on
@@ -218,6 +221,7 @@ test('parked: the copy, and the car itself only for what changed; asleep, never 
   tesla.report();
   const car = await until(srv, one => one.car.charging && one.src === 'car', 'the car itself, charging');
 
+  assert.equal(car.asleepAt, 0);
   assert.equal(car.car.charge.kw, 11);
   assert.equal(car.car.charge.mins, 38);
 });
@@ -227,7 +231,7 @@ test('the sign-in’s scopes hold: no place, no controls, and each says so', asy
   const car = await withCar(srv, tesla);
 
   assert.deepEqual(car.app.scopes, { data: true, place: false, cmds: false, charging: false });
-  assert.deepEqual(car.can, { climate: 'scope', charging: 'scope', doors: 'scope' });
+  assert.deepEqual(car.can, { climate: 'scope', charging: 'scope', doors: 'scope', unlock: 'off' });
   assert.equal(car.car.where.at, null);
   assert.equal((await srv.post('/api/car/home')).body.why, 'scope');
   assert.equal((await srv.post('/api/car/act', { do: 'lock' })).body.why, 'scope');
@@ -239,7 +243,7 @@ test('the sign-in’s scopes hold: no place, no controls, and each says so', asy
 test('the controls, signed and checked by the car: sealed or not, and what it says no to', async () => {
   const { tesla, srv } = await board();
 
-  await withCar(srv, tesla);
+  await withCar(srv, tesla, { controls: { unlock: true } });
   const act = body => srv.post('/api/car/act', body);
 
   tesla.set({ vehicle_state: { locked: false }, charge_state: { charging_state: 'Stopped' } });
@@ -257,8 +261,7 @@ test('the controls, signed and checked by the car: sealed or not, and what it sa
       { do: 'chargeStart' },
       { do: 'chargeStop' },
       { do: 'lock' },
-      { do: 'trunk' },
-      { do: 'flash' },
+      { do: 'unlock' },
     ]) {
       const { status, body: said } = await act(body);
 
@@ -273,8 +276,7 @@ test('the controls, signed and checked by the car: sealed or not, and what it sa
       'chargeStart',
       'chargeStop',
       'lock',
-      'trunk',
-      'flash',
+      'unlock',
     ]);
   }
 
@@ -292,39 +294,39 @@ test('the controls, signed and checked by the car: sealed or not, and what it sa
 
   tesla.set({ drive_state: { shift_state: 'D', speed: 20 } });
   await srv.post('/api/car/read');
-  assert.equal((await act({ do: 'trunk' })).body.why, 'driving', 'the trunk stays shut on the road');
+  assert.equal((await act({ do: 'unlock' })).body.why, 'driving', 'never unlocked on the road');
   tesla.set({ drive_state: { shift_state: null, speed: null } });
   await srv.post('/api/car/read');
-  tesla.refuse = { trunk: 'open' };
-  assert.equal((await act({ do: 'trunk' })).body.error, 'the car said no: something is open');
+  tesla.refuse = { lock: 'open' };
+  assert.equal((await act({ do: 'lock' })).body.error, 'the car said no: something is open');
 
   // busy twice, then done; its clock begun again, done; a key it does not know, said
   tesla.refuse = {};
   tesla.did = [];
   tesla.faults = [1, 2];
-  assert.equal((await act({ do: 'flash' })).status, 200);
+  assert.equal((await act({ do: 'lock' })).status, 200);
   tesla.faults = [17];
-  assert.equal((await act({ do: 'flash' })).status, 200);
-  assert.deepEqual(tesla.did, ['flash', 'flash']);
+  assert.equal((await act({ do: 'lock' })).status, 200);
+  assert.deepEqual(tesla.did, ['lock', 'lock']);
   tesla.faults = [21];
-  assert.match((await act({ do: 'flash' })).body.error, /remote access is off/);
+  assert.match((await act({ do: 'lock' })).body.error, /remote access is off/);
   tesla.paired = false;
-  assert.equal((await act({ do: 'flash' })).body.why, 'pair');
+  assert.equal((await act({ do: 'lock' })).body.why, 'pair');
 
-  // the log: what went out, the newest first, and what came of it — the trunk refused on the road never did
+  // the log: what went out, the newest first, and what came of it — the unlock refused on the road never did
   const { acts } = (await srv.api('/api/car/log')).body;
 
   assert.deepEqual(
     acts.slice(0, 8).map(({ what, value, came, words }) => [what, value, came, words]),
     [
-      ['flash', null, 'refused', 'the car does not know the board’s key yet — Settings › Car'],
-      ['flash', null, 'refused', acts[1].words],
-      ['flash', null, 'done', null],
-      ['flash', null, 'done', null],
-      ['trunk', 0, 'refused', 'the car said no: something is open'],
+      ['lock', null, 'refused', 'the car does not know the board’s key yet — Settings › Car'],
+      ['lock', null, 'refused', acts[1].words],
+      ['lock', null, 'done', null],
+      ['lock', null, 'done', null],
+      ['lock', null, 'refused', 'the car said no: something is open'],
       ['climateOn', null, 'refused', 'the car said no: too_cold'],
       ['climateOn', null, 'done', null],
-      ['flash', null, 'done', null],
+      ['unlock', null, 'done', null],
     ],
   );
 
@@ -342,13 +344,13 @@ test('the controls, signed and checked by the car: sealed or not, and what it sa
   assert.equal((await carNow(srv)).can.doors, 'on');
 });
 
-test('what cannot be asked: no unlock, no value past the car’s own, nothing your switch has off', async () => {
+test('what cannot be asked: no unlock till you turn it on, no value past the car’s own, nothing your switch has off', async () => {
   const { tesla, srv } = await board();
 
   await withCar(srv, tesla, { controls: { doors: false } });
   const act = body => srv.post('/api/car/act', body);
 
-  for (const name of ['unlock', 'constructor', '__proto__', undefined, 'honk']) {
+  for (const name of ['trunk', 'constructor', '__proto__', undefined, 'honk']) {
     assert.equal((await act({ do: name })).status, 400, String(name));
   }
 
@@ -356,6 +358,7 @@ test('what cannot be asked: no unlock, no value past the car’s own, nothing yo
   assert.equal((await act({ do: 'temperature', celsius: '21' })).status, 400);
   assert.equal((await act({ do: 'chargeLimit', percent: 20 })).status, 400);
   assert.equal((await act({ do: 'lock' })).body.why, 'off');
+  assert.equal((await act({ do: 'unlock' })).body.why, 'off', 'off to begin with');
   assert.equal((await carNow(srv)).can.doors, 'off');
   assert.deepEqual(tesla.did, []);
 });
@@ -454,7 +457,7 @@ test('no answer: said as one that may have been done, never sent again', async (
 
   await withCar(srv, tesla);
   tesla.down = true;
-  const { status, body } = await srv.post('/api/car/act', { do: 'flash' });
+  const { status, body } = await srv.post('/api/car/act', { do: 'lock' });
 
   assert.equal(status, 502);
   assert.equal(body.why, 'network');
@@ -587,7 +590,7 @@ test('signed out: the sign-in, the car, its days and your home go; off, nothing 
 
   await withCar(srv, tesla, { poll: { open: 1 } });
   await srv.post('/api/car/home');
-  await srv.post('/api/car/act', { do: 'flash' });
+  await srv.post('/api/car/act', { do: 'lock' });
   assert.equal((await srv.api('/api/car/log')).body.acts.length, 1);
 
   const put = car =>
