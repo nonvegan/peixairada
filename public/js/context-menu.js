@@ -63,6 +63,8 @@ function prioRows(session, card) {
 }
 
 function ctxRows(event) {
+  if (event.target.closest('#sbCar') && state.car?.car) return carPartRows(); // the car's own (2026-12-08)
+
   // the status bar: what else it says, ticked, and its settings (2026-10-16 — as the menu bar's and the Dock's are set
   // from a right-click on them)
   if (event.target.closest('#sbar')) {

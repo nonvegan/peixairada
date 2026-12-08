@@ -261,13 +261,19 @@ in, so a story reaches it through the Slack channel, as a colleague's screenshot
 Its battery on the status bar, its state on a card, and the controls you let it have — nothing of it shows until Settings
 › Car is set up.
 
-- **On the status bar**, the battery and its %: or the % and the range, or the % and the cabin, as you pick. Charging is
-  teal, with where it stops; asleep is grey. A `!` is something to look at: left open, a tyre low, the battery low.
-- **A click on it is the card**: the range and the charge, the climate, the locks, where it is (home, away and how far)
-  and the tyres, and whether that came from the car itself or from Tesla's copy of what it said last. ↻ asks the car.
+- **On the status bar**, left of the machine's meters, what you tick of it: the battery, its %, the range, the cabin's
+  temperature, the one outside, what it is doing (charging and to what, asleep, on the road, unlocked). Tick them in
+  Settings › Car or from a right-click on it. The battery is green, teal while it charges, amber when low, grey asleep. A
+  `!` is something to look at: left open, a tyre low, the battery low.
+- **A click on it is the card**: the charge, the climate, the locks, where it is (home, away and how far) and the tyres,
+  and whether that came from the car itself or from Tesla's copy of what it said last. ↻ asks the car.
 - **⌥⌘H** is the same card with the battery's last day or week beside it: the charges, their kWh, the km driven.
-- **Its controls** — warm it, start or stop the charge, its limit, lock, the trunk, flash the lights — are each a switch
-  in Settings. The trunk is pressed twice. Unlocking stays on your phone.
+- **Its controls are on what they are of**: the climate's switch and its temperature, start or stop the charge, its limit
+  (drag the mark on the battery), lock, the trunk, flash the lights. Each group is a switch in Settings. The trunk is
+  pressed twice. Unlocking stays on your phone.
+- **Every command is in a log**: the last one at the card's foot, and a click on it for all of them — what was asked and
+  when, done or refused and why, whether the car was woken for it. The same list is *Commands* in ⌥⌘H. It has what this
+  board sent, not what your phone did.
 - **It can tell you** when it is charged, when charging stopped early, when the battery is low (below a % of yours; off
   to begin with) and when it was left open or unlocked away from home (after minutes of yours).
 
@@ -278,27 +284,35 @@ asks before it wakes it.
 **What it costs**: Tesla charges your app for calls — 500 readings are a dollar, a wake is 2¢ — and takes $10 a month off
 the bill. The board counts them, shows the month in Settings › Car, and slows itself rather than pass what you set there.
 
-**Setting it up** takes an app of your own at Tesla, free to make, and Settings › Car goes through it a step at a time:
+**Setting it up** takes an app of your own at Tesla, free to make. Settings › Car goes through it in four steps, each
+folding as it is done and the next one opening; once you are signed in they are one row, *Connected to Tesla*, with *Show
+the setup* to see them again.
 
-1. At [developer.tesla.com](https://developer.tesla.com/en_US/dashboard) make an app. What its form wants:
+1. **A key, and a web address for it.** *Make it* makes a key pair. *Copy the public half* is what you publish at
+   `https://<your address>/.well-known/appspecific/com.tesla.3p.public-key.pem` (below, if you have no site). *Look* says
+   whether it is there.
+2. **An app at Tesla**, made at [developer.tesla.com](https://developer.tesla.com/en_US/dashboard). The step has every
+   field of its form, with a copy of what goes there:
 
    | In the form | What goes there | What it is |
    |---|---|---|
+   | Application name | a name of yours, without *Tesla* in it | |
+   | Description | at most 150 characters | |
    | Grant type | Authorization Code and Machine-to-Machine | the first signs you in, the second registers the app |
    | Allowed origin | `https://<your address>` | the app's own address on the web, where Tesla reads the public key: https, no path, no *tesla* in it |
    | Allowed redirect URI | `http://localhost:7334/callback` | the callback: where Tesla sends your browser once you have signed in — this computer, so exactly that |
    | Allowed returned URL | nothing | where Tesla's permissions page could send you back to: not used |
    | Scopes | Vehicle Information; Location, Commands and Charging Management if you want them | its state; where it is, its controls, its charging |
-2. In Settings › Car give your region, the app's client ID and its secret.
-3. *Make it* makes a key pair, and *Copy the public key* is what you publish at
-   `https://<your address>/.well-known/appspecific/com.tesla.3p.public-key.pem` (below, if you have no site). *Look* says
-   whether it is there.
-4. *Register*, once; then *Sign in…*, on Tesla's own page, from a browser on the computer the board runs on.
-5. For the controls, open the link in the last row on your phone and say yes: it adds the board's key to the car.
+3. **What Tesla gave you**: your region, the app's client ID and its secret.
+4. **Register it, and sign in**: *Register*, once; then *Sign in…*, on Tesla's own page, from a browser on the computer the
+   board runs on.
+
+For the controls there is one thing more: open the link at the foot of Settings › Car on your phone and say yes. It adds
+the board's key to the car.
 
 **With no site of your own**, a Cloudflare Worker on its free plan is enough. Its address is
-`https://<its name>.<your account>.workers.dev`, so leave *tesla* out of the name; its code is this, with the public key
-pasted in. It has to stay up: Tesla wants the key there for as long as you use it.
+`https://<its name>.<your account>.workers.dev`, so leave *tesla* out of the name. Its code is this: step 1's *this code*
+copies it with your public key in it. It has to stay up: Tesla wants the key there for as long as you use it.
 
 ```js
 const KEY = `-----BEGIN PUBLIC KEY-----
@@ -319,8 +333,8 @@ export default {
 The public key is no secret: it only lets others check what your board signed. The private one never goes there.
 
 The secret, the sign-in and the private key are files only you can read, beside the state file. Where the car is and its
-VIN never reach the page; *home* is one place kept on your computer. The battery's history goes in `db/board.db`, 40 days
-of it, and goes when you sign out.
+VIN never reach the page; *home* is one place kept on your computer. The battery's history and the commands
+go in `db/board.db`, 40 days of them, and go when you sign out.
 
 ## Zé's game
 

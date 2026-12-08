@@ -179,7 +179,7 @@ const prefs = {
   clauding: 'ring',
   sounds: false,
   barStats: ['cpu', 'mem'],
-  carSeg: 'battery', // the car on the bar (2026-12-07): battery · range · cabin
+  carParts: ['battery', 'pct', 'doing'], // the car on the bar (2026-12-08): of CAR_PARTS
   carDays: 1, // and its dialog's curve: the last day, or 7
   peopleCompact: true,
   changesScope: 'turn',
@@ -322,6 +322,12 @@ if (!prefs.zzLane) {
 if (!prefs.pinned) {
   prefs.prio = true;
   prefs.pinned = 1;
+}
+
+// the car's segment was one of three looks for a day (2026-12-08): its parts, then
+if ('carSeg' in prefs) {
+  if (['range', 'cabin'].includes(prefs.carSeg)) prefs.carParts = ['battery', 'pct', prefs.carSeg, 'doing'];
+  delete prefs.carSeg;
 }
 
 // what the status bar adds (sbStats, none by default until 2026-10-09, then CPU and memory as barStats): a pick carries
