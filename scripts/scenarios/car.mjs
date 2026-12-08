@@ -825,9 +825,15 @@ export default async function (ctx) {
   assert.ok(states.charging.buttons.includes('Charge On'));
   assert.equal(states.asleep.bar, '64% · asleep');
   assert.match(states.asleep.says, /^Asleep at home\. For \d+ min\. Locked\.$/);
-  assert.match(states.asleep.rows[1], /^inside 14°C last read \d\d:\d\d outside 9°C$/, 'asleep, the last temperatures');
-  assert.equal(states.climate.rows[1], 'inside 16°C → − 21°C + climate on outside 9°C');
-  assert.equal(states.parked.rows[1], 'inside 14°C climate off outside 9°C');
+
+  assert.match(
+    states.asleep.rows[1],
+    /^temperature 14°C last read \d\d:\d\d outside 9°C$/,
+    'asleep, the last temperatures',
+  );
+
+  assert.equal(states.climate.rows[1], 'temperature 16°C → − 21°C + climate on outside 9°C');
+  assert.equal(states.parked.rows[1], 'temperature 14°C climate off outside 9°C');
 
   assert.deepEqual(
     states.parked.temps,
@@ -993,7 +999,7 @@ export default async function (ctx) {
   await menuRow('Range');
   if (await ctx.evaluate(`${find('#carp')}.hidden`)) await click('#sbCar');
   assert.ok(!states.imperial.rows.some(row => /km|°C/.test(row)), JSON.stringify(states.imperial.rows));
-  assert.equal(states.imperial.rows[1], 'inside 61°F → − 70°F + climate on outside 48°F');
+  assert.equal(states.imperial.rows[1], 'temperature 61°F → − 70°F + climate on outside 48°F');
 
   // a step is one degree of those, each a half the car takes
   tesla.did = [];
