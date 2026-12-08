@@ -182,7 +182,9 @@ function carSeg() {
   const inside = [
     carHas('name') ? `<span class="cnm${figures ? ' krt' : ''}">${esc(said.name || said.model)}</span>` : '',
     carHas('battery') ? batterySvg(charge.pct) : '',
-    carHas('pct') ? `<b>${rn('car', charge.pct)}%</b>` : '',
+    carHas('pct')
+      ? `<b${wants.length ? ' class="cwant"' : ''}>${wants.length ? '!' : ''}${rn('car', charge.pct)}%</b>`
+      : '',
     car.charging && figures ? BOLT_SVG : '',
     going ? `<span${figures ? ' class="krt"' : ''}>${going}</span>` : '',
     words.length
@@ -191,7 +193,7 @@ function carSeg() {
   ].join('');
 
   return [
-    `<button class="seg car${on}${asleep ? ' zz' : car.charging ? ' chg' : ''}" id="sbCar" aria-haspopup="dialog" aria-expanded="${carUi.open}" title="${esc(tip)}">${inside || CAR_SVG}${wants.length ? '<b class="cbang">!</b><span class="vh"> wants a look</span>' : ''}</button>`,
+    `<button class="seg car${on}${asleep ? ' zz' : car.charging ? ' chg' : ''}" id="sbCar" aria-haspopup="dialog" aria-expanded="${carUi.open}" title="${esc(tip)}">${inside || CAR_SVG}${wants.length ? `${carHas('pct') ? '' : '<b class="cbang">!</b>'}<span class="vh"> wants a look</span>` : ''}</button>`,
   ];
 }
 
@@ -207,6 +209,8 @@ const CAR_ICON = {
   fan: '<path d="M8 8.2c-.9-2.6-.6-5.2 1.3-6 1.6-.6 2.7 1 1.9 2.7-.6 1.3-2 2.3-3.2 3.3Zm0 0c2.6-.9 5.2-.6 6 1.3.6 1.6-1 2.7-2.7 1.9C10 10.8 9 9.4 8 8.2Zm0 0c.9 2.6.6 5.2-1.3 6-1.6.6-2.7-1-1.9-2.7.6-1.3 2-2.3 3.2-3.3Zm0 0c-2.6.9-5.2.6-6-1.3-.6-1.6 1-2.7 2.7-1.9C6 5.6 7 7 8 8.2Z"/>',
   locked: '<rect x="3.5" y="7.2" width="9" height="6.3" rx="1.6"/><path d="M5.5 7.2V5a2.5 2.5 0 0 1 5 0v2.2"/>',
   unlocked: '<rect x="3.5" y="7.2" width="9" height="6.3" rx="1.6"/><path d="M5.5 7.2V5a2.5 2.5 0 0 1 4.8-1"/>',
+  window: '<path d="M2 12.5V9l4-5.2a1.5 1.5 0 0 1 1.2-.6H14v9.3z"/>',
+  windowOpen: '<path d="M2 12.5V9l4-5.2a1.5 1.5 0 0 1 1.2-.6H14v9.3zM2.4 8.6H14"/>',
   days: '<path d="M2.5 12.5 6 8.5l2.5 2 5-6.5M13.5 7.5V4H10"/>',
   set: '<path d="M2.5 4.5h6M12 4.5h1.5M2.5 11.5H4M7.5 11.5h6"/><circle cx="10.2" cy="4.5" r="1.7"/><circle cx="5.8" cy="11.5" r="1.7"/>',
 };
@@ -362,6 +366,8 @@ const ASK_SAYS = {
   chargeStart: () => 'start charging',
   chargeStop: () => 'stop charging',
   chargeLimit: ({ percent }) => `set the limit to ${percent}%`,
+  windowsVent: () => 'vent the windows',
+  windowsClose: () => 'close the windows',
   lock: () => 'lock it',
   unlock: () => 'unlock it',
 };
@@ -375,12 +381,14 @@ const ACT_ICON = {
   chargeStart: 'bolt',
   chargeStop: 'bolt',
   chargeLimit: 'bolt',
+  windowsVent: 'windowOpen',
+  windowsClose: 'window',
   lock: 'locked',
   unlock: 'unlocked',
 };
 
-/** What can be pressed, always in the same order: a mark, lit while on or unlocked, its name, and how it stands.
- *  Locked is no button while unlocking is off in Settings, as it is to begin with. */
+/** What can be pressed, always in the same order: a mark, lit while on, open or unlocked, its name, and how it
+ *  stands. Locked is no button while unlocking is off in Settings, as it is to begin with. */
 function carButtons(said) {
   const { car, can, doing } = said;
   const { body, charge, climate } = car;
@@ -406,6 +414,15 @@ function carButtons(said) {
           car.charging,
         )
       : '',
+    can.windows === 'on' && body?.windows != null && !car.driving
+      ? slot(
+          body.windows ? 'windowsClose' : 'windowsVent',
+          body.windows ? 'windowOpen' : 'window',
+          'Windows',
+          body.windows ? 'Open' : 'Closed',
+          body.windows,
+        )
+      : '',
     body?.locked != null && (can.doors === 'on' || can.unlock === 'on')
       ? slot(
           body.locked ? can.unlock === 'on' && !car.driving && 'unlock' : can.doors === 'on' && 'lock',
@@ -415,7 +432,7 @@ function carButtons(said) {
           !body.locked,
         )
       : '',
-  ].join('');
+  ].filter(Boolean);
 }
 
 /** The card's foot: what can be pressed — in its place, what is being asked of you, or how far the car is with waking. */
@@ -439,7 +456,9 @@ function carPressable(said) {
 
   const buttons = carButtons(said);
 
-  return buttons && `<div class="ugraph"><div class="cpress">${buttons}</div></div>`;
+  return buttons.length
+    ? `<div class="ugraph"><div class="cpress${buttons.length > 3 ? ' two' : ''}">${buttons.join('')}</div></div>`
+    : '';
 }
 
 // ---- what was asked of it -----------------------------------------------------------------------------------------------------
@@ -452,6 +471,8 @@ const ACT_SAYS = {
   chargeStart: () => 'Start charging',
   chargeStop: () => 'Stop charging',
   chargeLimit: value => `Charge limit to ${value}%`,
+  windowsVent: () => 'Vent the windows',
+  windowsClose: () => 'Close the windows',
   lock: () => 'Lock',
   unlock: () => 'Unlock',
   trunk: () => 'The trunk', // no longer sent (2026-12-08), nor the lights: what was is in the log for its 40 days
@@ -1129,6 +1150,13 @@ function carRows() {
 
   if (can.charging === 'on' && ['charging', 'stopped', 'starting'].includes(car.charge.state)) {
     does(car.charging ? `Stop charging ${name}` : `Charge ${name}`, car.charging ? 'chargeStop' : 'chargeStart');
+  }
+
+  if (can.windows === 'on' && car.body?.windows != null && !car.driving) {
+    does(
+      car.body.windows ? `Close the windows of ${name}` : `Vent the windows of ${name}`,
+      car.body.windows ? 'windowsClose' : 'windowsVent',
+    );
   }
 
   if (can.doors === 'on' && car.body?.locked === false) does(`Lock ${name}`, 'lock');
