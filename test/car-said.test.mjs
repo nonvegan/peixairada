@@ -142,6 +142,11 @@ test('what it does, and what was left open', () => {
     'driver’s window open',
   ]);
 
+  const aired = { fd_window: 2, fp_window: 2, rd_window: 2, rp_window: 2 };
+
+  assert.deepEqual(leftOpen(car({ vehicle_state: aired })), ['all four windows open']);
+  assert.deepEqual(car({ vehicle_state: { ...aired, rt: 1 } }).body.open, ['trunk', 'all four windows']);
+  assert.equal(car({ vehicle_state: { ...aired, rp_window: 0 } }).body.open.length, 3);
   assert.equal(leftOpen(car({ vehicle_state: { locked: false, is_user_present: true } })), null, 'somebody is in it');
   assert.equal(carModel('5YJ3E7EB0FF000000'), 'Model 3');
   assert.equal(carModel('nonsense'), 'Tesla');

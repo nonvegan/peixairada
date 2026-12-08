@@ -104,6 +104,15 @@ const OPENINGS = [
   ['rp_window', 'window behind the passenger'],
 ];
 
+/** What is open, in words; the four windows, opened together more often than one by one, as one. */
+function openIn(block) {
+  const open = OPENINGS.filter(([name]) => (num(block[name], 0, 1e6) || 0) > 0);
+  const windows = open.filter(([name]) => name.endsWith('_window'));
+
+  if (windows.length < 4) return open.map(([, words]) => words);
+  return [...open.filter(one => !windows.includes(one)).map(([, words]) => words), 'all four windows'];
+}
+
 const TYRES = ['fl', 'fr', 'rl', 'rr']; // front left, front right, back left, back right
 
 function bodyOf(block, now) {
@@ -113,7 +122,7 @@ function bodyOf(block, now) {
 
   const body = {
     locked: flag(block.locked),
-    open: OPENINGS.filter(([name]) => (num(block[name], 0, 1e6) || 0) > 0).map(([, words]) => words),
+    open: openIn(block),
     known: OPENINGS.some(([name]) => num(block[name]) != null), // nothing open, or nothing said
     odoKm: times(num(block.odometer, 0, 5e6), KM, 1),
     tyres: tyres.some(bar => bar != null) ? tyres : null,
