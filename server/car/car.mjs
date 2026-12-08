@@ -60,7 +60,8 @@ export const CAR_TICK_MS = Math.min(5000, MIN_MS);
 const FRESH_MIN = 15; // a part of the copy this new is of a car still up
 const NAP_MIN = 20; // and one with nothing newer than this is taken for asleep, when Tesla does not say
 const OPEN_MIN = 1; // the card opened asks again what is older than this
-const COPYLESS_MIN = 30; // a car with no copy at Tesla, awake and parked: never asked more often, or it would not sleep
+const GONE_KM = 3; // range lost since the car itself was asked: it may have been driven
+const COPYLESS_MIN = 30; // what only the car can say, awake and parked: never asked more often, or it would not sleep
 
 // ---- the setup ------------------------------------------------------------------------------------------------------------
 export const POLL = { open: 10, shut: 30, charging: 5, driving: 2 }; // minutes
@@ -172,6 +173,7 @@ export const held = {
   readAt: 0, // the last answer
   triedAt: 0, // the last ask
   liveAt: 0, // the last answer of the car's own
+  liveKm: null, // the range it gave then
   awake: null, // true · false · null, not known
   upAt: 0, // when it was last known to be up
   parkedAt: 0, // when it was last seen to stop
@@ -197,6 +199,7 @@ const FRESH = {
   readAt: 0,
   triedAt: 0,
   liveAt: 0,
+  liveKm: null,
   awake: null,
   upAt: 0,
   parkedAt: 0,
@@ -219,9 +222,12 @@ export const vinNow = () => (VIN_RE.test(carKept.vin || '') ? carKept.vin : null
 const ready = () => isOn() && !!signedIn() && !!vinNow();
 
 const keepCar = () => {
-  const { now, src, readAt, liveAt, awake, upAt, parkedAt, marks, fleet } = held;
+  const { now, src, readAt, liveAt, liveKm, awake, upAt, parkedAt, marks, fleet } = held;
 
-  keepValue('car', JSON.stringify({ vin: vinNow(), now, src, readAt, liveAt, awake, upAt, parkedAt, marks, fleet }));
+  keepValue(
+    'car',
+    JSON.stringify({ vin: vinNow(), now, src, readAt, liveAt, liveKm, awake, upAt, parkedAt, marks, fleet }),
+  );
 };
 
 function meterNow(now = Date.now()) {
@@ -260,9 +266,21 @@ export function carBoot() {
 
   if (isObject(meter) && typeof meter.month === 'string') held.meter = meter;
   if (!isObject(car) || car.vin !== vinNow() || !isObject(car.now)) return;
-  const { now, src, readAt, liveAt, awake, upAt, parkedAt, marks, fleet } = car;
+  const { now, src, readAt, liveAt, liveKm = null, awake, upAt, parkedAt, marks, fleet } = car;
 
-  Object.assign(held, { now, src, readAt, liveAt, awake, upAt: upAt || 0, parkedAt, marks: marks || {}, fleet });
+  Object.assign(held, {
+    now,
+    src,
+    readAt,
+    liveAt,
+    liveKm,
+    awake,
+    upAt: upAt || 0,
+    parkedAt,
+    marks: marks || {},
+    fleet,
+  });
+
   held.triedAt = readAt || 0; // a restart asks nothing ahead of its time
 }
 
@@ -294,7 +312,11 @@ function take(read, src) {
   held.now = car;
   held.src = src;
   held.readAt = now;
-  if (src === 'car') held.liveAt = now;
+
+  if (src === 'car') {
+    held.liveAt = now;
+    held.liveKm = car.charge?.rangeKm ?? null;
+  }
 
   for (const alert of carAlerts({
     was,
@@ -381,7 +403,8 @@ async function readCopyless(vin) {
   if (held.awake && Date.now() - held.liveAt >= COPYLESS_MIN * MIN_MS) await readLive(vin);
 }
 
-/** What Tesla's copy just said of a car that is up: it charges, or it has been somewhere, and only it says the rest. */
+/** What Tesla's copy just said of a car that is up: it charges, or it goes or has been somewhere, and only it says the rest.
+ *  A real car's copy has no odometer (2026-12-08): somebody in it and range gone are what a drive shows there. */
 function worthAsking(was) {
   const car = held.now;
   const fresh = part => !!car[part] && Date.now() - car[part].at < FRESH_MIN * MIN_MS;
@@ -389,6 +412,10 @@ function worthAsking(was) {
   if (held.awake === false) return false;
   if (isCharging(car) && fresh('charge')) return true;
   if (!fresh('body')) return false;
+  if (car.body.inside) return true;
+  if (fresh('charge') && held.liveKm != null && held.liveKm - car.charge.rangeKm >= GONE_KM) return true;
+  // open when the car last said, and only it can say they were shut since
+  if (car.body.windows && car.body.windowsAt && Date.now() - held.liveAt >= COPYLESS_MIN * MIN_MS) return true;
   const rolled = was?.body?.odoKm != null && car.body.odoKm != null && car.body.odoKm > was.body.odoKm + 0.1;
 
   return rolled || (allowed('place') && (!car.drive?.place || movedSince(car)));
@@ -657,6 +684,8 @@ function carOut() {
   };
 }
 
+let turn = Date.now(); // which word on the car is the later one, over a restart too
+
 export function carSummary() {
   const now = Date.now();
   const meter = meterNow(now);
@@ -670,6 +699,7 @@ export function carSummary() {
   const picked = held.cars?.find(car => car.vin === vinNow());
 
   return {
+    turn: ++turn, // an answer can come after an event that was said after it (2026-12-08)
     state,
     name: held.now?.name || picked?.name || null,
     model: vinNow() ? carModel(vinNow()) : null,
@@ -715,7 +745,7 @@ export function carSummary() {
 
 export function sayCar() {
   const summary = carSummary();
-  const said = JSON.stringify(summary);
+  const said = JSON.stringify({ ...summary, turn: 0 });
 
   if (said === held.said) return;
   held.said = said;

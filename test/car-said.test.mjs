@@ -1,10 +1,10 @@
 // The car, the pure parts (2026-12-07): Tesla's answer shaped (its miles and its missing words), a reading over another,
-// where the car is without saying where, what calls you and how often, the month's money, the charges in a day, and the
-// setup's `car`.
+// where the car is without saying where, what calls you and how often, the month's money, the charges and the drives in a
+// day, and the setup's `car`.
 import './env.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { chargesIn } from '../server/car/history.mjs';
+import { chargesIn, drivesIn } from '../server/car/history.mjs';
 import {
   carAlerts,
   carModel,
@@ -49,7 +49,7 @@ test('Tesla’s answer: miles into km, its parts dated, what it does not say nul
 
   assert.equal(read.name, 'Sardinha');
   assert.equal(read.charge.pct, 71);
-  assert.equal(read.charge.rangeKm, 381);
+  assert.equal(read.charge.rangeKm, 380.9);
   assert.equal(read.charge.state, 'unplugged');
   assert.equal(read.climate.inside, 14.2);
   assert.equal(read.body.odoKm, 41_229.9);
@@ -105,6 +105,20 @@ test('a reading over another: the newer of each part, the place kept where none 
   const { body } = mergeCar({ ...live, body: { ...live.body, tyres } }, locks);
 
   assert.deepEqual([body.locked, body.odoKm, body.tyres], [false, 41_229.9, tyres]);
+  assert.deepEqual([body.odoAt, body.tyresAt], [NOW, NOW], 'and when they were read');
+  assert.equal(live.body.odoAt, undefined);
+
+  // nor does it say the windows: shut they stay shut, open they stay open, beside what it does say of the doors
+  assert.equal(body.windows, false);
+  const vented = { ...live, body: windowsTo(live.body, true) };
+  const doors = at => readCar({ vehicle_state: { locked: true, df: 1, rt: 0, timestamp: at } }, at);
+  const still = mergeCar(mergeCar(vented, doors(NOW + MIN)), doors(NOW + 2 * MIN));
+
+  assert.deepEqual(still.body.open, ['driver’s door', 'all four windows']);
+  assert.deepEqual([still.body.windows, still.body.windowsAt], [true, NOW]);
+  const shut = mergeCar(still, readCar(answer({}, NOW + 3 * MIN), NOW + 3 * MIN));
+
+  assert.deepEqual([shut.body.windows, shut.body.windowsAt, shut.body.open], [false, undefined, []]);
 
   // a car just up measures no temperature yet: the last ones, and when they were read, till it does
   const blank = at => readCar(answer({ climate_state: { inside_temp: null, outside_temp: null } }, at), at);
@@ -300,6 +314,82 @@ test('a day’s charges: one a plug, across its readings, one seen only by what 
       [65, 90, null],
     ],
   );
+});
+
+const run = (minutes, pct, odo, doing = '', more = {}) => ({
+  at: NOW + minutes * MIN,
+  pct,
+  odo,
+  doing,
+  range_km: pct * 5,
+  added: null,
+  ...more,
+});
+
+const brief = drives =>
+  drives.map(({ from, to, seen, km, pctFrom, pctTo }) => [
+    (from - NOW) / MIN,
+    (to - NOW) / MIN,
+    seen ? 'seen' : 'unseen',
+    km,
+    `${pctFrom}-${pctTo}`,
+  ]);
+
+test('a drive on the road: from the first reading that saw it to the first one parked, a stop at a light no end of it', () => {
+  const rows = [
+    run(0, 80, 100),
+    run(9, 79, 104, 'drive'),
+    run(11, 79, 104, 'drive'), // at a light
+    run(13, 78, 108, 'drive'),
+    run(15, 77, 110.04),
+    run(30, 77, 110.04),
+    run(40, 77, 110.04, 'drive'), // in gear, not gone yet
+    run(42, 76, 113, 'drive'),
+    run(44, 76, 113.1), // moved over
+    run(46, 76, 113.2),
+  ];
+
+  const drives = drivesIn(rows, 0.15);
+
+  assert.deepEqual(brief(drives), [
+    [9, 15, 'seen', 10, '80-77'],
+    [40, 44, 'seen', 3.1, '77-76'],
+  ]);
+
+  assert.deepEqual(
+    drives.map(drive => drive.kwh),
+    [2.25, 0.75],
+    '15 km of range, at 0.15 kWh each',
+  );
+
+  assert.equal(drivesIn(rows)[0].kwh, null, 'not known what a km of range is');
+  assert.equal(drives[1].on, false);
+  assert.equal(drivesIn(rows.slice(0, 4))[0].on, true, 'still at it');
+});
+
+test('a drive nobody saw: by what it left, where the battery lost it, with no odometer between', () => {
+  const rows = [run(0, 80, 100), run(30, 80, null), run(60, 79, null), run(80, 72, null), run(110, 72, 125)];
+
+  assert.deepEqual(brief(drivesIn(rows)), [[60, 80, 'unseen', 25, '79-72']]);
+  assert.equal(drivesIn(rows, 0.15)[0].kwh, 5.25);
+
+  // hours between the two: what it lost standing would be in it
+  const far = [run(0, 80, 100), run(400, 60, 150)];
+
+  assert.deepEqual(brief(drivesIn(far)), [[0, 400, 'unseen', 50, '80-60']]);
+  assert.equal(drivesIn(far, 0.15)[0].kwh, null);
+
+  // on the charger since: it stood there from the charge's first reading, whatever the copy's odometer was then
+  const plugged = [
+    run(0, 71, 100),
+    run(8, 70, 100, 'charge', { added: 0 }),
+    run(10, 70, 104.2, 'charge', { added: 0.1 }),
+    run(40, 75, 104.2, 'charge', { added: 4 }),
+  ];
+
+  assert.deepEqual(brief(drivesIn(plugged)), [[0, 8, 'unseen', 4.2, '71-70']]);
+  assert.deepEqual(drivesIn([run(0, 80, null), run(9, 79, null)]), [], 'no odometer, no drives');
+  assert.deepEqual(drivesIn([]), []);
 });
 
 test('the setup’s car: what Tesla takes, its defaults unwritten, the rest refused by name', () => {

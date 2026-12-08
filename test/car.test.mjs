@@ -277,6 +277,119 @@ test('parked: the copy, and the car itself only for what changed; asleep, never 
   assert.equal(car.car.charge.mins, 38);
 });
 
+test('what the copy of a real car does not say is what it was, and a drive has the car asked', async () => {
+  const { tesla, srv } = await board();
+
+  await listen(srv);
+  const first = await withCar(srv, tesla, { poll: { open: 1, shut: 1 } });
+  const lives = () => tesla.calls['GET vehicle_data'] || 0;
+  const copied = car => car.src === 'copy' && !car.reading;
+  const before = lives();
+
+  assert.equal(first.car.body.windows, false);
+  tesla.report();
+  const { car } = await until(srv, copied, 'the copy');
+
+  assert.deepEqual([car.body.windows, car.body.odoKm, car.body.tyres.length], [false, 41_230, 4], 'not gone with it');
+
+  // a km of range is lost standing; three may have been driven, and its odometer says
+  tesla.set({ charge_state: { battery_range: 380 / 1.609344 } });
+  tesla.report();
+  await until(srv, one => copied(one) && one.car.charge.rangeKm === 380, 'a little less');
+  assert.equal(lives(), before);
+
+  tesla.set({
+    charge_state: { battery_range: 375 / 1.609344, battery_level: 70 },
+    vehicle_state: { odometer: 41_235 / 1.609344 },
+  });
+
+  tesla.report();
+  await until(srv, one => one.car.body.odoKm === 41_235, 'the odometer, of the car itself');
+  const { drives, km } = (await srv.api('/api/car/history?days=1')).body;
+
+  assert.equal(km, 5);
+
+  assert.deepEqual(
+    drives.map(drive => [drive.seen, drive.km, drive.pctFrom, drive.pctTo]),
+    [[false, 5, 71, 70]],
+  );
+
+  // vented: only the car can say they were shut since, and it is let be for half an hour
+  await srv.post('/api/car/act', { do: 'windowsVent' });
+  await until(srv, one => copied(one) && one.car.body.windows, 'open, by the copy too');
+  const open = lives();
+  const since = Date.now();
+
+  tesla.set({ vehicle_state: { fd_window: 0, fp_window: 0, rd_window: 0, rp_window: 0 } });
+
+  await until(
+    srv,
+    one => {
+      tesla.report(); // up, and saying so
+      return one.car.body.windows === false;
+    },
+    'shut from the phone',
+  );
+
+  assert.ok(Date.now() - since > 20 * MIN, 'not at the first look');
+  assert.equal(lives(), open + 1);
+
+  // somebody in it: about to go
+  const asked = lives();
+
+  tesla.set({ vehicle_state: { is_user_present: true } });
+  tesla.report();
+  await waitFor(() => lives() > asked, { what: 'the car asked' });
+});
+
+test('a reading keeps what has a history of its own, and not twice what it was told once', async () => {
+  const { tesla, srv } = await board();
+
+  await listen(srv);
+
+  tesla.set({
+    charge_state: {
+      charging_state: 'Charging',
+      charger_power: 11,
+      charge_energy_added: 12.4,
+      charge_miles_added_rated: 55,
+    },
+  });
+
+  await withCar(srv, tesla, { poll: { open: 1, shut: 1 } });
+  tesla.set({ charge_state: { charging_state: 'Disconnected', charger_power: 0 } });
+  await srv.post('/api/car/read');
+  tesla.report();
+  await until(srv, car => car.src === 'copy' && !car.reading, 'the copy');
+  const { DatabaseSync } = await import('node:sqlite');
+  const db = new DatabaseSync(join(srv.dir, 'db', 'board.db'), { readOnly: true });
+  const rows = db.prepare('SELECT * FROM car_reads ORDER BY at').all();
+
+  db.close();
+  const { at, inside, outside, ...charging } = rows[0];
+
+  assert.ok(at && inside && outside);
+
+  assert.deepEqual(charging, {
+    pct: 71,
+    doing: 'charge',
+    added: 12.4,
+    odo: 41_230,
+    range_km: 381,
+    added_km: 88.5,
+    kw: 11,
+    tyre_fl: 2.9,
+    tyre_fr: 2.9,
+    tyre_rl: 2.9,
+    tyre_rr: 2.8,
+    version: '2026.38.5',
+  });
+
+  const { odo, kw, tyre_fl: tyre, version } = rows.at(-1);
+
+  assert.deepEqual([odo, kw, tyre, version], [null, null, null, '2026.38.5'], 'the copy’s own words alone');
+});
+
 test('the sign-in’s scopes hold: no place, no controls, and each says so', async () => {
   const { tesla, srv } = await board({ grant: ['openid', 'offline_access', 'vehicle_device_data'] });
   const car = await withCar(srv, tesla);
