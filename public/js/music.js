@@ -840,6 +840,7 @@ function musicPress(button) {
 $('#musicp').addEventListener('click', event => {
   const button = event.target.closest('button[data-m]');
 
+  if (event.detail > 1 && button?.matches('.mgo')) return; // a row double-clicked is pressed once: not started, then paused
   if (button && !button.disabled) musicPress(button);
 });
 

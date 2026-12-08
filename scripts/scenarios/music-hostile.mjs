@@ -138,7 +138,7 @@ export default async function (ctx) {
       `[...document.querySelectorAll('#mlist .mrow')].find(el => /Album/.test(el.textContent)).querySelector('.minto').click()`,
     );
 
-    await ctx.waitFor(`!!${find('#mlist .mplayall')}`, { what: 'an album' });
+    await ctx.waitFor(`!!${find('#mlist .mphd .mgo')}`, { what: 'an album' });
     await clean('an album', '#mlist');
 
     // the library; a playlist of yours with a file of one's own in it, and another's
@@ -152,7 +152,7 @@ export default async function (ctx) {
         `[...document.querySelectorAll('#mlist .mrow')].find(el => el.textContent.includes(${JSON.stringify(name)})).querySelector('.minto').click()`,
       );
 
-      await ctx.waitFor(`!!${find('#mlist .mplayall')}`, { what: name });
+      await ctx.waitFor(`!!${find('#mlist .mphd .mgo')}`, { what: name });
       await clean(`${name}, opened`, '#mlist');
       await click('#mlist .mback');
     }

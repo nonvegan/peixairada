@@ -137,7 +137,7 @@ export default async function (ctx) {
       offset: { uri: 'spotify:track:track2' },
     });
 
-    await ctx.waitFor(`!!${find('#mlist .mrow.on .num .meq')}`, { what: 'the bars in its number’s place' });
+    await ctx.waitFor(`!!${find('#mlist .mrow.on:has(.num) .meq')}`, { what: 'its bars' });
     out.shotAlbum = await shot('album');
     await click('#mlist .mback');
     await shows('Night Nets');
@@ -176,8 +176,8 @@ export default async function (ctx) {
 
     ctx.assert.deepEqual(out.top, [
       'Liked songs',
-      'Albums',
       'Played lately',
+      'Albums',
       'Friday deploys',
       'Deep work',
       'Lisbon at night',
@@ -199,13 +199,13 @@ export default async function (ctx) {
     await press('Friday deploys');
     await plays('Low Tide');
     ctx.assert.deepEqual(spotify.bodies['PUT /v1/me/player/play'], { context_uri: 'spotify:playlist:friday' });
-    await ctx.waitFor(`${row('Friday deploys')}.matches('.on:has(.meq)')`, { what: 'it is what plays' });
+    await ctx.waitFor(`${row('Friday deploys')}.matches('.on')`, { what: 'it is what plays' });
     ctx.assert.equal(await ctx.evaluate(`!!${find('#mlist .mback')}`), false, 'not opened');
     out.shotPlaying = await shot('playing');
     await press('Liked songs');
     await plays('Kelp Forest');
     ctx.assert.equal(spotify.bodies['PUT /v1/me/player/play'].uris.length, 4);
-    await ctx.waitFor(`${row('Liked songs')}.matches('.on:has(.meq)')`, { what: 'Liked songs, playing' });
+    await ctx.waitFor(`${row('Liked songs')}.matches('.on')`, { what: 'Liked songs, playing' });
     await press('Played lately');
     await plays('Cold Water');
     await press('Albums');

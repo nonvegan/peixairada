@@ -33,10 +33,11 @@ const MTABS = [
 
 const mglyph = paths => `<svg class="ic st" viewBox="0 0 16 16" aria-hidden="true">${paths}</svg>`;
 
+const HEART = 'M8 13.4C4.4 10.9 2.2 8.8 2.2 6.3A3.1 3.1 0 0 1 8 4.8a3.1 3.1 0 0 1 5.8 1.5c0 2.5-2.2 4.6-5.8 7.1Z';
+
 const ML = {
-  heart: mglyph(
-    '<path d="M8 13.4C4.4 10.9 2.2 8.8 2.2 6.3A3.1 3.1 0 0 1 8 4.8a3.1 3.1 0 0 1 5.8 1.5c0 2.5-2.2 4.6-5.8 7.1Z"/>',
-  ),
+  heart: mglyph(`<path d="${HEART}"/>`),
+  liked: mglyph(`<path fill="currentColor" d="${HEART}"/>`), // Liked songs' own: full, as the heart of one saved
   plus: mglyph('<path d="M8 3.25v9.5M3.25 8h9.5"/>'),
   tick: mglyph('<path d="m3.25 8.5 3 3 6.5-7"/>'),
   more: '<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><circle cx="3.5" cy="8" r="1.25"/><circle cx="8" cy="8" r="1.25"/><circle cx="12.5" cy="8" r="1.25"/></svg>',
@@ -169,8 +170,18 @@ const isPlaying = song => {
   return !!track?.uri && (song.uri === track.uri || (song.title === track.title && song.artist === track.artist));
 };
 
-/** A song's row: what starts it (the whole row), and at its end its length — ··· in its place under the pointer — and the
- *  +. `how` says how it starts: `{nth}` the queue skipped to it, `{set}` in its album or playlist, `{list, at, name}` the
+/** A press on what plays pauses it, or goes on with it; on anything else, starts it (2026-12-08). */
+const pressWord = (on, word = 'Play it') => (on ? (state.music.state === 'playing' ? 'Pause' : 'Play') : word);
+
+/** A row's picture, what a press does on it under the pointer (`.mpl`): the same in every list, an icon or a number in the
+ *  picture's place giving way to it. */
+const pressPic = (slot, on) =>
+  `<span class="mpic">${slot}<span class="mpl">${pressWord(on) === 'Pause' ? MI.pause : MI.play}</span></span>`;
+
+const MPLAYS = '<span class="vh">, playing</span>'; // what the accent on its name says; the bars are the song's alone
+
+/** A song's row: what starts it (the whole row), and at its end the bars if it is what plays — on songs alone, the same in
+ *  every list —, its length — ··· in its place under the pointer — and the +. `how` says how it starts: `{nth}` the queue skipped to it, `{set}` in its album or playlist, `{list, at, name}` the
  *  songs of the list from it on. `num` its place in an album, for its cover. */
 function mlibSong(song, how, num = null) {
   const key = mlib.rows.push({ song, ...how }) - 1;
@@ -179,15 +190,13 @@ function mlibSong(song, how, num = null) {
   const added = mlib.added.has(song.uri);
 
   const lead =
-    num === null
-      ? coverSlot(song.art)
-      : `<span class="mthumb num">${on ? musicEq(state.music) : `<span class="vh">Song </span>${num}`}</span>`;
+    num === null ? coverSlot(song.art) : `<span class="mthumb num"><span class="vh">Song </span>${num}</span>`;
 
   const add = queued
     ? ''
     : `<button type="button" class="madd${added ? ' ok' : ''}" data-m="add" data-k="${key}" title="${added ? 'Added to the queue' : 'Add to the queue'}" aria-label="${added ? `${esc(song.title)}, added to the queue` : `Add ${esc(song.title)} to the queue`}">${added ? ML.tick : ML.plus}</button>`;
 
-  return `<li class="mrow${on ? ' on' : ''}"><button type="button" class="mgo" data-m="song" data-k="${key}" title="${queued ? 'Skip to it' : 'Play it'}">${lead}<span class="mw"><span class="qt">${esc(song.title)}</span><span class="qa">${esc(song.artist)}</span></span>${on ? '<span class="vh">, playing</span>' : ''}<span class="qd">${mmss(song.durationMs)}</span></button><button type="button" class="mmore" data-m="more" data-k="${key}" title="More" aria-haspopup="menu" aria-label="More for ${esc(song.title)}">${ML.more}</button>${add}</li>`;
+  return `<li class="mrow${on ? ' on' : ''}"><button type="button" class="mgo" data-m="song" data-k="${key}" title="${queued ? 'Skip to it' : pressWord(on)}">${pressPic(lead, on)}<span class="mw"><span class="qt">${esc(song.title)}</span><span class="qa">${esc(song.artist)}</span></span>${on ? MPLAYS + musicEq(state.music) : ''}<span class="qd">${mmss(song.durationMs)}</span></button><button type="button" class="mmore" data-m="more" data-k="${key}" title="More" aria-haspopup="menu" aria-label="More for ${esc(song.title)}">${ML.more}</button>${add}</li>`;
 }
 
 const isSet = thing => /^spotify:/.test(thing.uri); // an artist, an album, a playlist: not a shelf of your library
@@ -207,7 +216,7 @@ function mlibThing(thing) {
   const key = mlib.rows.push({ thing }) - 1;
   const on = isFrom(thing);
 
-  return `<li class="mrow${on ? ' on' : ''}"><button type="button" class="mgo mthing" data-m="playset" data-k="${key}" title="Play it">${coverSlot(thing.art)}<span class="mw"><span class="qt">${esc(thing.title)}</span><span class="qa">${esc(thing.sub)}</span></span>${on ? `${musicEq(state.music)}<span class="vh">, playing</span>` : `<span class="mpl">${MI.play}</span>`}</button>${mlibInto(thing, key)}</li>`;
+  return `<li class="mrow${on ? ' on' : ''}"><button type="button" class="mgo mthing" data-m="playset" data-k="${key}" title="${pressWord(on)}">${pressPic(coverSlot(thing.art), on)}<span class="mw"><span class="qt">${esc(thing.title)}</span><span class="qa">${esc(thing.sub)}</span></span>${on ? MPLAYS : ''}</button>${mlibInto(thing, key)}</li>`;
 }
 
 /** A shelf of your library, a third of a line: pressed it plays, its arrow opens it; your albums are only opened. */
@@ -216,10 +225,12 @@ function mlibShelf(thing, icon, count = '') {
   const plays = shelfPlays(thing);
   const on = plays && isFrom(thing);
 
-  return `<li class="mtile${on ? ' on' : ''}"><button type="button" class="mgo mthing" data-m="${plays ? 'playset' : 'open'}" data-k="${key}" title="${plays ? 'Play it' : 'Open'}" aria-label="${plays ? 'Play' : 'Open'} ${esc(thing.title)}${thing.sub ? `, ${esc(thing.sub)}` : ''}${on ? ', playing' : ''}"><span class="mti">${on ? musicEq(state.music) : `${icon}${plays ? `<span class="mpl">${MI.play}</span>` : ''}`}<span class="qa">${esc(count)}</span></span><span class="qt">${esc(thing.title)}</span></button>${plays ? mlibInto(thing, key) : `<span class="minto" aria-hidden="true">${ML.into}</span>`}</li>`;
+  return `<li class="mtile${on ? ' on' : ''}"><button type="button" class="mgo mthing" data-m="${plays ? 'playset' : 'open'}" data-k="${key}" title="${plays ? pressWord(on) : 'Open'}" aria-label="${plays ? pressWord(on, 'Play') : 'Open'} ${esc(thing.title)}${thing.sub ? `, ${esc(thing.sub)}` : ''}${on ? ', playing' : ''}"><span class="mti">${plays ? pressPic(icon, on) : icon}<span class="qa">${esc(count)}</span></span><span class="qt">${esc(thing.title)}</span></button>${plays ? mlibInto(thing, key) : `<span class="minto" aria-hidden="true">${ML.into}</span>`}</li>`;
 }
 
 const shelfPlays = thing => thing.uri !== 'albums';
+
+const MLINES = '#mlist :is(li, .mphd)'; // what a press lights and ↑ ↓ walk: the rows, and the head of what is open
 
 const mlist = (rows, name = '') =>
   rows.length ? `<ol class="mrows"${name ? ` aria-label="${name}"` : ''}>${rows.join('')}</ol>` : '';
@@ -279,11 +290,11 @@ function libraryHtml() {
   const shelves = [
     mlibShelf(
       { uri: 'liked', title: 'Liked songs', sub: `${liked} ${liked === 1 ? 'song' : 'songs'}` },
-      ML.heart,
+      ML.liked,
       liked,
     ),
-    mlibShelf({ uri: 'albums', title: 'Albums', sub: `${albums} saved` }, ML.disc, albums),
     mlibShelf({ uri: 'recent', title: 'Played lately', sub: 'the newest first' }, ML.clock),
+    mlibShelf({ uri: 'albums', title: 'Albums', sub: `${albums} saved` }, ML.disc, albums), // last: it only opens
   ];
 
   const lists = library.playlists.map(list => ({ ...list, sub: list.mine ? `${list.sub} · yours` : list.sub }));
@@ -291,14 +302,23 @@ function libraryHtml() {
   return `<ul class="mtiles" aria-label="Yours">${shelves.join('')}</ul>${mlibThings(lists, 'Playlists')}`;
 }
 
-/** What is open in the tab: the way back, its cover, name and line, Play, and its songs or albums. */
+/** What is open in the tab, over its songs: its cover, name and line, a row that plays it as its own row in a list does —
+ *  `plays` false while it is being read, or with nothing of its own to play. `end`: an album's heart. */
+function pageHead({ art = null, icon, title, sub = '', plays = false, on = false, end = '' }) {
+  const slot = coverSlot(art, 'mthumb', icon);
+  const words = `<span class="mw"><b>${esc(title)}</b><span class="qa">${esc(sub)}</span></span>`;
+
+  return `<div class="mphd${on ? ' on' : ''}">${plays ? `<button type="button" class="mgo" data-m="playall" title="${pressWord(on)}">${pressPic(slot, on)}${words}${on ? MPLAYS : ''}</button>` : `<div class="mbare">${slot}${words}</div>`}${end}</div>`;
+}
+
+/** What is open in the tab: the way back, its head, and its songs or albums. */
 function pageHtml(step) {
   const before = mlib.trail.at(-2)?.title || MTABS.find(([tab]) => tab === mlib.tab)[1];
   const back = `<button type="button" class="mback" data-m="back" title="Back to ${esc(before)}">${ML.back}${esc(before)}</button>`;
   const page = step.page;
 
   if (!page) {
-    return `${back}<div class="mphd">${coverSlot(null, 'mpcov')}<div><b>${esc(step.title)}</b></div></div>${step.err ? `<p class="merr" role="status">${esc(step.err)}</p>` : msay('…')}`;
+    return `${back}${pageHead({ title: step.title })}${step.err ? `<p class="merr" role="status">${esc(step.err)}</p>` : msay('…')}`;
   }
 
   const set = /^spotify:/.test(step.what) ? step.what : null;
@@ -306,9 +326,6 @@ function pageHtml(step) {
   const listed = set && !set.startsWith('spotify:artist:'); // Spotify starts an artist where it likes: their songs go by name
   const songs = page.songs || [];
   const how = at => (listed ? { set } : { list: songs, at, name: page.title });
-
-  const play =
-    set || songs.length ? `<button type="button" class="btn mplayall" data-m="playall">${MI.play}Play</button>` : '';
 
   const save = album
     ? `<button type="button" class="mpbtn mheart" data-m="save" aria-pressed="${page.saved === true}" title="${page.saved ? 'Saved — take it out of your library' : 'Save the album'}" aria-label="Save the album">${ML.heart}</button>`
@@ -330,7 +347,17 @@ function pageHtml(step) {
       ? ''
       : `<button type="button" class="btn mnext" data-m="further">${step.more ? 'Reading…' : 'Show more'}</button>`;
 
-  return `${back}<div class="mphd">${coverSlot(page.art, 'mpcov', step.what === 'liked' ? ML.heart : undefined)}<div><b>${esc(page.title)}</b><span>${esc(page.sub)}</span><div class="mpact">${play}${save}</div></div></div>${body}${step.err ? `<p class="merr" role="status">${esc(step.err)}</p>` : ''}${more}`;
+  const plays = !!set || songs.length > 0;
+
+  const head = pageHead({
+    ...page,
+    icon: step.what === 'liked' ? ML.liked : undefined,
+    plays,
+    on: plays && isFrom({ uri: step.what, title: page.title }),
+    end: save,
+  });
+
+  return `${back}${head}${body}${step.err ? `<p class="merr" role="status">${esc(step.err)}</p>` : ''}${more}`;
 }
 
 /** The card's lower part, drawn where it changed. The search box is never redrawn: its text and caret are its own. */
@@ -614,6 +641,10 @@ async function songPlay(row) {
   await musicStart(row.set ? { set: row.set, uri: song.uri } : songsFrom(row.list, row.at, row.name));
 }
 
+/** What is open in the tab, from its first song. */
+const pagePlay = ({ what, page }) =>
+  musicStart(/^spotify:/.test(what) ? { set: what } : songsFrom(page.songs, 0, page.title));
+
 /** An artist, an album or a playlist started; a shelf of your library by its songs' names — none in it, it opens and says so. */
 async function thingPlay(thing) {
   if (isSet(thing)) return musicStart({ set: thing.uri });
@@ -737,19 +768,23 @@ function mlibPress(button) {
   else if (what === 'signin') musicSignAgain();
   else if (what === 'like') songLike(state.music.track.uri, state.music.liked !== true);
   else if (what === 'save') songLike(step.what, step.page.saved !== true);
-  else if (what === 'playall') {
-    musicStart(/^spotify:/.test(step.what) ? { set: step.what } : songsFrom(step.page.songs, 0, step.page.title));
-  } else if (what === 'add' && row) {
+  else if (what === 'add' && row) {
     if (!mlib.added.has(row.song.uri)) songAdd(row.song);
   } else if (what === 'more' && row) {
     const at = button.getBoundingClientRect();
 
     ctxShow(songMenu(row.song, row), at.left, at.bottom + 2, 'music');
-  } else if ((what === 'song' || what === 'playset') && row) {
-    const line = button.closest('li');
+  } else if (what === 'playall' || ((what === 'song' || what === 'playset') && row)) {
+    const line = button.closest(MLINES);
+
+    const start = () => {
+      if (line.classList.contains('on')) return musicDo('toggle');
+      if (what === 'playall') return pagePlay(step);
+      return row.song ? songPlay(row) : thingPlay(row.thing);
+    };
 
     line.classList.add('going'); // pressed: lit till Spotify has answered — several skips take a second
-    (row.song ? songPlay(row) : thingPlay(row.thing)).finally(() => line.classList.remove('going'));
+    start().finally(() => line.classList.remove('going'));
   } else return false;
 
   return true;
@@ -774,7 +809,7 @@ $('#musicp .mlow').addEventListener('keydown', event => {
   if (event.metaKey || event.altKey || event.ctrlKey || event.shiftKey) return;
   const at = event.target;
   const rows = [...$('#mlist').querySelectorAll('.mgo')];
-  const index = rows.indexOf(at.closest('#mlist li')?.querySelector('.mgo'));
+  const index = rows.indexOf(at.closest(MLINES)?.querySelector('.mgo'));
   let to = null;
 
   if (at.matches('[role="tab"]')) {
