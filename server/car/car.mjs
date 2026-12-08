@@ -479,10 +479,16 @@ export async function carOpened() {
   await carRead('open');
 }
 
-export async function carAsk() {
+/** The car asked for by a press, or a throw that says what is missing. */
+export function carPicked() {
   if (!isOn()) throw failure(409, 'off', 'the car is off on the board — Settings › Car');
   if (!signedIn()) throw failure(409, 'signin', 'not signed in to Tesla — Settings › Car');
   if (!vinNow()) throw failure(409, 'nocar', 'no car picked — Settings › Car');
+  return vinNow();
+}
+
+export async function carAsk() {
+  carPicked();
   held.pauseUntil = 0;
   await carRead('ask');
 }

@@ -47,20 +47,43 @@
   }
 }
 
-/* The card, and the dialog's left half: one body (`carBody`). */
-#carp {
-  position: fixed;
-  z-index: 40;
-  width: 360px; /* the usage panel's */
+/* its name, as long as it is */
+#sbar .seg.car .cnm {
+  max-width: 16ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#sbar .seg.car .czz:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* The card and ⌥⌘H's dialog (2026-12-08): the plan usage's panel, its parts in css/status-bar.css. Here is what the car has
+     and the usage has not. */
+#carp,
+#carDlg {
+  --utrack: color-mix(in srgb, var(--muted) 22%, transparent);
   box-sizing: border-box;
+  width: 360px; /* the usage panel's */
+  padding: 10px 12px 12px;
   overflow: auto;
   overscroll-behavior: contain;
-  border: 1px solid var(--line);
+  border: 0;
   border-radius: var(--r-4);
   background: var(--panel);
   box-shadow: 0 10px 34px rgba(0, 0, 0, 0.25);
   color: var(--muted);
   font-size: var(--fs-sm);
+}
+#carp,
+#carDays {
+  display: grid;
+  gap: 12px;
+}
+#carp {
+  position: fixed;
+  z-index: 40;
   opacity: 1;
   translate: 0 0;
   transition:
@@ -81,69 +104,25 @@
   outline: none;
 }
 #carDlg {
-  width: min(860px, 94vw);
+  width: min(440px, 94vw);
   max-height: 88vh;
-  box-sizing: border-box;
-  padding: 0;
-  overflow: auto;
-  overscroll-behavior: contain;
-  border: 1px solid var(--line);
-  border-radius: var(--r-5);
-  background: var(--panel);
-  color: var(--muted);
-  font-size: var(--fs-sm);
 }
-#carDlg[open] {
-  display: grid;
-  grid-template-columns: 360px minmax(0, 1fr);
-}
-#carNow {
-  border-right: 1px solid var(--line);
-}
-@media (max-width: 760px) {
-  #carDlg[open] {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  #carNow {
-    border-right: 0;
-    border-bottom: 1px solid var(--line);
-  }
-}
-:is(#carp, #carNow) .krhd {
-  display: flex;
+:is(#carp, #carDlg) .uhd {
   align-items: center;
-  gap: 4px;
-  padding: 9px 8px 0 14px;
 }
-.krhd .cname {
-  display: grid;
-  min-width: 0;
+:is(#carp, #carDlg) .uhd span:last-child {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
 }
-.krhd .cname :is(b, span) {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.krhd .cname b {
-  color: var(--ink);
-  font-size: var(--fs-md);
-  font-weight: 650;
-}
-.krhd .cname span {
-  font-size: var(--fs-2xs);
-}
-.krhd .krfrom {
-  margin-left: auto;
-  padding-right: 4px;
-  font-size: var(--fs-2xs);
-  white-space: nowrap;
-}
+/* the head's own buttons: they stand in its line, and add no height to it */
 .cib {
   display: grid;
   flex: none;
   place-items: center;
-  width: 24px;
-  height: 24px;
+  width: 22px;
+  height: 22px;
+  margin: -5px -5px -5px 0;
   padding: 0;
   border: 1px solid transparent;
   border-radius: var(--r-3);
@@ -152,7 +131,6 @@
   font: inherit;
   font-size: var(--fs-base);
   cursor: pointer;
-  transition: background var(--t-hover);
 }
 .cib:hover {
   background: var(--ctl);
@@ -163,108 +141,84 @@
   cursor: default;
 }
 .cib .ic {
-  width: 14px;
-  height: 14px;
+  width: 12px;
+  height: 12px;
   fill: none;
   stroke: currentColor;
   stroke-width: 1.5;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-.chero {
-  display: grid;
-  gap: 8px;
-  padding: 10px 14px 12px;
-  --batt: var(--idle);
-}
-.chero.chg {
-  --batt: var(--watch);
-}
-.chero.low {
-  --batt: var(--working);
-}
-.chero .cnum {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
+/* asleep: the line itself is what wakes it */
+#carp .uverd .czz {
+  justify-self: start;
+  padding: 0;
+  border: 0;
+  background: none;
   color: var(--ink);
-}
-.chero .cnum > b {
-  font-size: 28px; /* the one number the card is opened for */
-  line-height: 1;
+  font: inherit;
+  font-size: var(--fs-lg);
   font-weight: 700;
-  letter-spacing: -0.02em;
+  text-align: left;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--muted) 60%, transparent);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  cursor: pointer;
 }
-.chero .cnum > span {
-  font-size: var(--fs-md);
+#carp .uverd .czz:hover {
+  text-decoration-color: currentColor;
 }
-/* what it does now: a dot in its colour, the words in the ink */
-.chero .cnum .chead {
-  --dot: var(--muted);
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  align-self: center;
-  margin-left: auto;
-  padding: 3px 9px 3px 8px;
-  border-radius: 11px;
-  background: color-mix(in srgb, var(--dot) 16%, transparent);
+#carp .ugraph b {
   color: var(--ink);
-  font-size: var(--fs-xs);
   font-weight: 600;
 }
-.chero .chead::before {
-  content: '';
-  flex: none;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--dot);
+#carp :is(.ugt, .clinks) button,
+#carDlg .ugt button {
+  cursor: pointer;
 }
-.chero .chead.charge {
-  --dot: var(--watch);
+#carp .ugt button:disabled {
+  opacity: 0.45;
+  cursor: default;
 }
-.chero .chead:is(.drive, .clima) {
-  --dot: var(--spend);
+#carDlg .ugt .ugn button {
+  padding: 1px 8px;
 }
-.chero .chead.warn {
-  --dot: var(--working);
+#carp .cclim .ugt {
+  flex-wrap: nowrap;
+  gap: 6px;
+  margin: -2px 0;
 }
-.chero .cnum .chead.zz {
+#carp .cclim .ugt b {
+  min-width: 4ch;
+  text-align: center;
+}
+#carp .clinks button {
+  padding: 0;
+  border: 0;
+  background: none;
   color: var(--muted);
+  font: inherit;
 }
-.ctrack {
-  position: relative;
-  height: 10px;
-  margin: 3px 0 2px;
-  border-radius: 5px;
-  background: color-mix(in srgb, var(--muted) 22%, transparent);
+#carp .clinks button:hover {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
-.ctrack > i {
-  display: block;
-  height: 100%;
-  border-radius: 5px;
-  background: linear-gradient(90deg, color-mix(in srgb, var(--batt) 55%, transparent), var(--batt));
+.krnone {
+  margin: 0;
+  line-height: 1.45;
+  text-wrap: balance;
 }
-.ctrack u {
-  position: absolute;
-  top: -3px;
-  bottom: -3px;
-  width: 2px;
-  margin-left: -1px;
-  border-radius: 1px;
-  background: var(--ink);
-  box-shadow: 0 0 0 1px var(--panel);
-}
-/* the limit, where it is yours to set: a range over the battery's own scale, its thumb a mark in a box wide enough to
-     catch. The box is as wide as the thumb more than its stretch, so the mark stands at its percent. */
+/* the limit, where it is yours to set: a range over the battery's own scale, its thumb the usage's tick in a box wide enough
+     to catch. The box is as wide as the thumb more than its stretch, so the tick stands at its percent. */
 .climit {
   --grab: 18px;
   position: absolute;
-  top: -5px;
+  top: -7px;
   left: calc(var(--from) - var(--grab) / 2);
   width: calc(var(--span) + var(--grab));
-  height: 20px;
+  height: 19px;
   margin: 0;
   background: none;
   cursor: ew-resize;
@@ -272,7 +226,7 @@
   appearance: none;
 }
 .climit::-webkit-slider-runnable-track {
-  height: 20px;
+  height: 19px;
   background: none;
 }
 .climit::-webkit-slider-thumb {
@@ -280,20 +234,19 @@
   appearance: none;
   box-sizing: border-box;
   width: var(--grab);
-  height: 20px;
+  height: 19px;
   border: solid transparent;
-  border-width: 0 7px;
-  border-radius: 9px / 2px;
+  border-width: 3px 8px;
   background: var(--ink);
   background-clip: padding-box;
 }
 .climit::-moz-range-thumb {
   box-sizing: border-box;
   width: var(--grab);
-  height: 20px;
+  height: 19px;
   border: solid transparent;
-  border-width: 0 7px;
-  border-radius: 9px / 2px;
+  border-width: 3px 8px;
+  border-radius: 0;
   background: var(--ink);
   background-clip: padding-box;
 }
@@ -301,343 +254,11 @@
   opacity: 0.5;
   cursor: default;
 }
-.chero.zz {
-  --batt: var(--muted);
-}
-.chero.zz :is(.cnum, .cnum > b) {
-  color: var(--muted);
-}
-.clines {
-  display: flex;
-  justify-content: space-between;
-  gap: 10px;
-  font-size: var(--fs-xs);
-}
-.clines span:last-child {
-  white-space: nowrap;
-}
-/* four tiles, always in the same place: what each is, how it stands, and at its foot what can be pressed. The mark is in
-     the colour of how it stands (`--tone`), the words in the ink; one at work or wanting a look is tinted whole. */
-.ctiles {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-  padding: 0 14px 12px;
-}
-.ctile {
-  --tone: var(--muted);
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-  padding: 9px 10px 10px;
-  border-radius: var(--r-4);
-  background: color-mix(in srgb, var(--ink) 5%, transparent);
-}
-.ctile.fine {
-  --tone: var(--idle);
-}
-:is(.ctile, .cic).mild {
-  --tone: var(--watch);
-}
-:is(.ctile, .cic).cool {
-  --tone: var(--tk-doing);
-}
-:is(.ctile, .cic).heat {
-  --tone: var(--spend);
-}
-.ctile.place {
-  --tone: var(--pr-merged);
-}
-:is(.ctile, .cic).warn {
-  --tone: var(--working);
-}
-.ctile:is(.lit, .warn) {
-  background: color-mix(in srgb, var(--tone) 15%, transparent);
-}
-.ctile .k {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  min-height: 22px;
-  margin-bottom: 4px;
-  font-size: var(--fs-2xs);
-  font-weight: 700;
-  letter-spacing: 0.7px;
-}
-.cic {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 22px;
-  height: 22px;
-  border-radius: var(--r-3);
-  background: color-mix(in srgb, var(--tone) 20%, transparent);
-  color: var(--tone);
-}
-:is(.ctile.warn .cic, .cic.warn) {
-  color: var(--working-ink);
-}
-:is(.cic, .cgrp) .ic.st {
-  width: 14px;
-  height: 14px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.5;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-.ctile > b {
-  overflow: hidden;
-  color: var(--ink);
-  font-size: var(--fs-lg);
-  font-weight: 650;
-  line-height: 1.2;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.ctile small {
-  font-size: var(--fs-xs);
-  line-height: 1.35;
-}
-.chero.zz ~ .ctiles .ctile > b {
-  color: var(--muted);
-}
-/* the tyres where they are: the front two over the back two */
-.cty {
-  display: grid;
-  grid-template-columns: auto auto 1fr;
-  gap: 1px 10px;
-  align-items: baseline;
-}
-.cty b {
-  color: var(--ink);
-  font-size: var(--fs-lg);
-  font-weight: 650;
-  line-height: 1.2;
-}
-.cty b.low {
-  color: var(--working-ink);
-}
-/* on or off: the settings' switch, as a button of the tile's */
-.csw {
-  position: relative;
-  flex: none;
-  width: 34px;
-  height: 20px;
-  margin-left: auto;
-  padding: 0;
-  border: 1px solid transparent;
-  border-radius: 10px;
-  background: color-mix(in srgb, var(--muted) 38%, transparent);
-  cursor: pointer;
-  transition: background var(--t-hover);
-}
-.csw::after {
-  content: '';
-  position: absolute;
-  top: 2px;
-  left: 2px;
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  background: #fff;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
-}
-.csw[aria-checked='true'] {
-  background: var(--tone);
-}
-.csw[aria-checked='true']::after {
-  left: 16px;
-}
-.csw:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
-/* a tile's foot: its buttons share the row; one waiting for its second press has it whole */
-.cgrp {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
-}
-.ctile .cgrp {
-  margin-top: auto;
-  padding-top: 9px;
-}
-.cgrp .btn {
-  display: inline-flex;
-  flex: 1 1 auto;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-  min-width: 0;
-  height: 28px;
-  padding: 0 8px;
-  font-size: var(--fs-xs);
-  font-weight: 550;
-}
-.cgrp .btn:disabled {
-  opacity: 0.55;
-  cursor: default;
-}
-.cgrp .btn.go {
-  background: color-mix(in srgb, var(--go, var(--watch)) 22%, transparent);
-}
-.cgrp .btn.go:hover {
-  background: color-mix(in srgb, var(--go, var(--watch)) 32%, transparent);
-}
-.ctile .btn.go {
-  --go: var(--working);
-  flex-basis: 100%;
-}
-.cgrp .btn.armed {
-  background: color-mix(in srgb, var(--working) 34%, transparent);
-}
-.cgrp .btn.wait:disabled {
-  opacity: 1;
-  color: var(--muted);
-}
-.ctemp {
-  display: flex;
-  flex: 1;
-  align-items: center;
-  height: 28px;
-  border-radius: var(--r-3);
-  background: var(--ctl);
-}
-.ctemp b {
-  flex: 1;
-  color: var(--ink);
-  font-size: var(--fs-sm);
-  font-weight: 650;
-  text-align: center;
-}
-.ctemp .btn.cstep {
-  flex: none;
-  width: 34px;
-  padding: 0;
-  background: none;
-  font-size: var(--fs-base);
-}
-.ctemp .btn.cstep:hover:not(:disabled) {
-  background: var(--ctl-hi);
-}
-/* why a control is not there, and the way to it */
-.krwhy {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  width: calc(100% - 28px);
-  margin: 0 14px 12px;
-  padding: 8px 10px;
-  border: 1px solid transparent;
-  border-radius: var(--r-3);
-  background: color-mix(in srgb, var(--accent) 14%, transparent);
-  color: var(--ink);
-  font: inherit;
-  font-size: var(--fs-xs);
-  text-align: left;
-  cursor: pointer;
-}
-.krwhy:hover {
-  background: color-mix(in srgb, var(--accent) 22%, transparent);
-}
-.krwhy b {
-  flex: none;
-  font-weight: 650;
-}
-.cerr {
-  margin: 0 14px 12px;
-  padding: 7px 10px;
-  border-radius: var(--r-3);
-  background: color-mix(in srgb, var(--working) 18%, transparent);
-  color: var(--ink);
-  font-size: var(--fs-xs);
-  line-height: 1.4;
-}
-.cfoot {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 6px 10px;
-  margin: 0 14px;
-  padding: 9px 0 12px;
-  border-top: 1px solid var(--line);
-  font-size: var(--fs-2xs);
-}
-.cfoot b {
-  color: var(--ink);
-  font-weight: 600;
-}
-/* the month's bill, as the usage's bars: what is spent is orange */
-.cbill {
-  flex: 1 0 100%;
-  height: 4px;
-  border-radius: 2px;
-  background: color-mix(in srgb, var(--muted) 22%, transparent);
-}
-.cbill i {
-  display: block;
-  min-width: 2px;
-  height: 100%;
-  border-radius: 2px;
-  background: linear-gradient(90deg, color-mix(in srgb, var(--spend) 50%, transparent), var(--spend));
-}
-.krnone {
-  margin: 0;
-  padding: 18px 14px;
-  line-height: 1.45;
-  text-wrap: balance;
-}
 
 /* The battery over its last days: one line, its stretches by what the car did; the limit a dashed rule. */
-#carDays {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  padding: 10px 16px 14px;
-}
-#carDays .krnone {
-  padding: 18px 0;
-}
-.cdh {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 26px;
-  margin-bottom: 8px;
-}
-.cdh .krsay {
-  margin-left: auto;
-  font-size: var(--fs-xs);
-}
-.cdh .krsay b {
-  color: var(--ink);
-}
-.cseg2 {
-  display: inline-flex;
-  gap: 2px;
-  padding: 2px;
-  border-radius: var(--r-3);
-  background: var(--ctl);
-}
-.cseg2 button {
-  height: 20px;
-  padding: 0 9px;
-  border: 0;
-  border-radius: var(--r-2);
-  background: none;
-  color: var(--muted);
-  font: inherit;
-  font-size: var(--fs-xs);
-  cursor: pointer;
-}
-.cseg2 button[aria-pressed='true'] {
-  background: var(--panel);
-  color: var(--ink);
-  font-weight: 600;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.14);
+.cgraph {
+  display: grid;
+  gap: 6px;
 }
 .ccurve {
   display: block;
@@ -721,103 +342,23 @@
 .ckey i.gap {
   border-top: 2px dotted var(--ln);
 }
-.cstats {
-  display: flex;
-  gap: 28px;
-  margin: 14px 0 4px;
+.ckey .krsay {
+  margin-left: auto;
 }
-.cstats div {
-  display: grid;
-}
-.cstats b {
-  color: var(--ink);
-  font-size: var(--fs-lg);
-  font-weight: 650;
-}
-.cstats span {
-  font-size: var(--fs-xs);
-}
-.cchs {
-  width: 100%;
-  margin-top: 8px;
-  border-collapse: collapse;
-  font-size: var(--fs-xs);
-}
-.cchs td {
-  padding: 5px 0;
-  border-top: 1px solid var(--line);
-}
-.cchs td:not(:first-child) {
-  text-align: right;
-}
-.cchs td:nth-child(2) {
+.ckey .krsay b {
   color: var(--ink);
 }
-
-/* What was asked of it (2026-12-08): the last one on the card, all of them beside it. What came of one is a mark and a word;
-     the colour is its group's, amber where it was not done. */
-.clast {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  width: calc(100% - 28px);
-  margin: 0 14px 10px;
-  padding: 6px 10px 6px 7px;
-  border: 1px solid transparent;
-  border-radius: var(--r-4);
-  background: color-mix(in srgb, var(--ink) 5%, transparent);
-  color: var(--muted);
-  font: inherit;
-  font-size: var(--fs-xs);
-  text-align: left;
-  cursor: pointer;
-}
-.clast:hover {
-  background: var(--ctl-hi);
-}
-.clast > span:nth-child(2) {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.clast small {
-  margin-left: 4px;
-  font-size: inherit;
-}
-:is(.clast, .clog) b {
-  color: var(--ink);
-  font-weight: 600;
-}
-.clast .cgo {
-  color: var(--muted);
-  font-size: var(--fs-base);
-  line-height: 1;
-}
-.cam {
-  flex: none;
-  font-size: var(--fs-xs);
-  white-space: nowrap;
-}
-.cam:is(.refused, .unsure) {
-  color: var(--working-ink);
-  font-weight: 600;
-}
+/* what was asked of it: the usage's rows, a day's under its name */
 .clog {
-  flex: 1 1 0; /* as tall as the card beside it, and it scrolls in that */
-  min-height: 240px;
-  margin: 0 -8px;
-  padding: 0 8px;
+  max-height: min(420px, 60vh);
   overflow: auto;
   overscroll-behavior: contain;
-  border-radius: var(--r-3);
 }
-.clog h5 {
+.clog h4 {
   position: sticky;
   top: 0;
   margin: 0;
-  padding: 6px 0 4px;
+  padding: 2px 0 4px;
   background: var(--panel);
   color: var(--muted);
   font-size: var(--fs-2xs);
@@ -826,35 +367,22 @@
   text-transform: uppercase;
 }
 .clog ol {
-  margin: 0 0 6px;
+  margin: 0 0 8px;
   padding: 0;
   list-style: none;
 }
-.clog li {
-  display: grid;
-  grid-template-columns: 22px minmax(0, 1fr) auto 38px;
-  gap: 10px;
-  align-items: center;
-  padding: 6px 0;
+#carDlg .clog li {
+  gap: 2px;
+  padding: 5px 0;
 }
 .clog li + li {
   border-top: 1px solid var(--line);
 }
-.clog .caw {
-  display: grid;
-  gap: 1px;
-}
-.clog .caw small {
-  font-size: var(--fs-xs);
-  line-height: 1.4;
-}
 .clog time {
   font-size: var(--fs-xs);
-  text-align: right;
 }
-.clogf {
-  margin: 8px 0 0;
-  font-size: var(--fs-2xs);
+#carDlg .ugc {
+  margin: 0;
 }
 
 /* Settings › Car (2026-12-08): the way to a car in four steps, the one to do open, the rest a line each; all done, one row */
@@ -986,6 +514,14 @@
   padding: 0;
 }
 #settings.finding #carSetup :is(.cphh, .cphp, .cintro) {
+  display: none;
+}
+/* the row above it not there: no rule over the list's first */
+.pop #spCar .srow.set[hidden]:first-child + .srow.set::before {
+  content: none;
+}
+/* how often it is read: a row, the rest behind its press — a search finds them all the same */
+#settings:not(.finding) #carReads.shut > :not(#carReadRow) {
   display: none;
 }
 #spCar #carPartsRow .schecks {

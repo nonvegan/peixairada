@@ -58,10 +58,8 @@
     #stitle > .out,
     .pop .sfam,
     .cib,
-    .csw,
-    .clast,
-    .krwhy,
-    .cseg2,
+    #carp .ugt button,
+    #carDlg .ugt button,
     #tmaker :is(.tmtab, .tmseg button, .tmr, .tmp, .slink),
     #tpaint .tptabs button
   ) {

@@ -261,32 +261,32 @@ in, so a story reaches it through the Slack channel, as a colleague's screenshot
 Its battery on the status bar, its state on a card, and the controls you let it have — nothing of it shows until Settings
 › Car is set up.
 
-- **On the status bar**, left of the machine's meters, what you tick of it: the battery, its %, the range, the cabin's
+- **On the status bar**, left of the machine's meters, what you tick of it: its name, the battery, its %, the range, the cabin's
   temperature, the one outside, what it is doing (charging and to what, asleep, on the road, unlocked). Tick them in
   Settings › Car or from a right-click on it. The battery is green, teal while it charges, amber when low, grey asleep. A
   `!` is something to look at: left open, a tyre low, the battery low.
-- **A click on it is the card**: the charge, the climate, the locks, where it is (home, away and how far) and the tyres,
-  and whether that came from the car itself or from Tesla's copy of what it said last. ↻ asks the car.
-- **⌥⌘H** is the same card with the battery's last day or week beside it: the charges, their kWh, the km driven.
-- **Its controls are on what they are of**: the climate's switch and its temperature, start or stop the charge, its limit
-  (drag the mark on the battery), lock, the trunk, flash the lights. Each group is a switch in Settings. The trunk is
-  pressed twice. Unlocking stays on your phone.
-- **Every command is in a log**: the last one at the card's foot, and a click on it for all of them — what was asked and
-  when, done or refused and why, whether the car was woken for it. The same list is *Commands* in ⌥⌘H. It has what this
-  board sent, not what your phone did.
+- **A click on it is the card**, made like the plan usage's panel: what the car is doing and where, the battery with its
+  limit, the climate, and when that was true. What is wrong is said too: what was left open, a tyre low. ↻ asks again.
+- **Asleep, click *Asleep*** — on the card, or the word on the status bar — to wake it and have fresh numbers. It asks you
+  first, as a wake is 2¢ and takes up to a minute.
+- **Its controls** are the card's buttons: the climate, start or stop the charge, lock, the trunk, flash the lights. With the
+  climate on, − and + beside its temperature; the charge limit is the mark on the battery, dragged. Each group is a switch
+  in Settings. The trunk asks first. Unlocking stays on your phone.
+- **⌥⌘H, or *History* on the card**, is the battery's last day or week: the km driven, the charges and their kWh. Its
+  *Commands* is every command this board sent, and why one was not done. What your phone did is not there.
 - **It can tell you** when it is charged, when charging stopped early, when the battery is low (below a % of yours; off
   to begin with) and when it was left open or unlocked away from home (after minutes of yours).
 
-**It never keeps the car awake.** With the board open it reads Tesla's copy every 10 minutes, with it shut every 30, and
-the car itself only while it charges (5) or drives (2): all four are yours to change. A control pressed on a sleeping car
-asks before it wakes it.
+**It never keeps the car awake.** With the board open it asks Tesla what the car said last every 10 minutes, with it
+shut every 30, and the car itself only while it charges (5) or drives (2): all four are yours to change, under *Reading it*. A
+control pressed on a sleeping car asks before it wakes it.
 
 **What it costs**: Tesla charges your app for calls — 500 readings are a dollar, a wake is 2¢ — and takes $10 a month off
 the bill. The board counts them, shows the month in Settings › Car, and slows itself rather than pass what you set there.
 
-**Setting it up** takes an app of your own at Tesla, free to make. Settings › Car goes through it in four steps, each
-folding as it is done and the next one opening; once you are signed in they are one row, *Connected to Tesla*, with *Show
-the setup* to see them again.
+**Setting it up** takes an app of your own at Tesla, free to make. Settings › Car goes through it in four steps, and a
+fifth you can skip, each folding as it is done and the next one opening; all done they are one row, *Connected to Tesla*, with
+*Show the setup* to see them again.
 
 1. **A key, and a web address for it.** *Make it* makes a key pair. *Copy the public half* is what you publish at
    `https://<your address>/.well-known/appspecific/com.tesla.3p.public-key.pem` (below, if you have no site). *Look* says
@@ -307,8 +307,9 @@ the setup* to see them again.
 4. **Register it, and sign in**: *Register*, once; then *Sign in…*, on Tesla's own page, from a browser on the computer the
    board runs on.
 
-For the controls there is one thing more: open the link at the foot of Settings › Car on your phone and say yes. It adds
-the board's key to the car.
+5. **Its controls, if you want them here**: open the step's link on the phone with your Tesla app and say yes, which adds the
+   board's key to the car, then *Look again*. Skip it and the board only shows the car: the controls' switches stay off, with
+   *Add it…* above them for when you change your mind.
 
 **With no site of your own**, a Cloudflare Worker on its free plan is enough. Its address is
 `https://<its name>.<your account>.workers.dev`, so leave *tesla* out of the name. Its code is this: step 1's *this code*
@@ -369,7 +370,7 @@ sky every three levels and fireworks at a level-up, wherever the Mac has WebGL2.
 | ⌥⌘A · ⌥⌘D · ⌥⌘0 | the overview: every live chat at once · this chat's changes · home |
 | ⌥⌘X | Space, in the chat list's place: every chat as a node of its agents, filtered by state · ★ in a node's corner (or F) puts it first, with its own chip on top · ✓ in its other corner (or D) ticks it done · a pill on its edge counts its open PRs, pointed at their list, a click opens one beside the chat · ⌘F finds a chat by title, folder, agents or PRs · a node asking you has a pill: its question and answers open from it, a number or a click answers · right-click a node for the card's menu · its title, pointed at, its chat's card · a quiet one fades, its age beside its folder · tied chats joined by a line · State, Project or Last word on top lays the nodes out · in ⌘F, `is:ready`, `pr:changes`, `@security`, `#storefront` are filters · the arrows go by the grid · ⇧-click or ⇧-arrows choose several, a bar ticks, stars or mutes them · the pointer on an agent shows its card · Settings › Space: the sky, its falling stars, planets and comets, the card, the pods · a click opens the chat on the right, its × closes it · ⌘+ ⌘− zoom the nodes · the status bar's Space too, ⌥⌘B back to the list |
 | ⌥⌘M | lunch: today's menus, on a chalkboard |
-| ⌥⌘H | your Tesla: its battery now and over its last days |
+| ⌥⌘H | your Tesla: its battery's last days, the commands sent to it |
 | ⌥⌘Z | Zé's game |
 | ⌥⌘Y | the theme |
 | ⌥⌘R · ⌘R | reload the board · reload the page in the pane (VS Code Web keeps its own ⌘R) |

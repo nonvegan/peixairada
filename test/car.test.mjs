@@ -231,7 +231,9 @@ test('the sign-in’s scopes hold: no place, no controls, and each says so', asy
   assert.equal(car.car.where.at, null);
   assert.equal((await srv.post('/api/car/home')).body.why, 'scope');
   assert.equal((await srv.post('/api/car/act', { do: 'lock' })).body.why, 'scope');
+  assert.equal((await srv.post('/api/car/wake')).body.why, 'scope');
   assert.equal(tesla.calls['POST signed_command'], undefined);
+  assert.equal(tesla.calls['POST wake_up'], undefined);
 });
 
 test('the controls, signed and checked by the car: sealed or not, and what it says no to', async () => {
@@ -401,6 +403,50 @@ test('a sleeping car: woken only by a press that says so, once', async () => {
     acts.map(({ what, came, woke }) => [what, came, woke]),
     [['climateOn', 'done', true]],
   );
+});
+
+test('woken by a press for just that, its key not on the car: up, read, in the log', async () => {
+  const { tesla, srv } = await board();
+
+  await withCar(srv, tesla);
+  tesla.paired = false; // a car that is only shown: waking it wants no key
+  await srv.post('/api/car/pair');
+  tesla.asleep = true;
+  await srv.post('/api/car/read');
+  assert.equal((await carNow(srv)).awake, false);
+  tesla.naps = 2;
+  tesla.set({ charge_state: { battery_level: 58 } });
+  const heard = await listen(srv);
+  const { status, body } = await srv.post('/api/car/wake');
+
+  assert.equal(status, 200);
+  assert.equal(tesla.calls['POST wake_up'], 1, 'asked once');
+  assert.equal(body.awake, true);
+  assert.equal(body.src, 'car', 'and it is the car that says it');
+  assert.equal(body.car.charge.pct, 58);
+  assert.equal(body.doing, null);
+  assert.equal(body.month.wakes, 1);
+
+  await waitFor(() => heard.text.includes('"doing":{"what":"wake","step":"waking"}'), {
+    what: 'the page hearing that it is under way',
+  });
+
+  const { acts } = (await srv.api('/api/car/log')).body;
+
+  assert.deepEqual(
+    acts.map(({ what, came }) => [what, came]),
+    [['wake', 'done']],
+  );
+
+  // one that does not come up is said so, and is in the log as refused
+  tesla.asleep = true;
+  tesla.naps = 10_000;
+  const late = await srv.post('/api/car/wake');
+
+  assert.equal(late.status, 504);
+  assert.match(late.body.error, /did not wake/);
+  assert.equal((await srv.api('/api/car/log')).body.acts[0].came, 'refused');
+  assert.equal((await carNow(srv)).doing, null);
 });
 
 test('no answer: said as one that may have been done, never sent again', async () => {
