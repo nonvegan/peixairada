@@ -65,9 +65,9 @@ const COPYLESS_MIN = 30; // what only the car can say, awake and parked: never a
 
 // ---- the setup ------------------------------------------------------------------------------------------------------------
 export const POLL = { open: 10, shut: 30, charging: 5, driving: 2 }; // minutes
-export const ALERTS = { done: true, stopped: true, low: false, open: true, lowAt: 20, openFor: 10 };
+export const ALERTS = { done: true, stopped: true, low: true, open: true, lowAt: 20, openFor: 10 };
 // each button of the card's (2026-12-08): `hide`, `show` how things stand, `use` it too; doors: to lock them, `unlock` theirs as well
-export const CONTROLS = { climate: 'use', charging: 'use', windows: 'use', doors: 'use', unlock: false };
+export const CONTROLS = { climate: 'use', charging: 'use', windows: 'show', doors: 'use', unlock: false };
 const STOPS = ['hide', 'show', 'use'];
 
 export const BUDGET = 10; // dollars a month: what Tesla takes off the bill
