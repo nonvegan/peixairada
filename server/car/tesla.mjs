@@ -313,13 +313,13 @@ function refused(status, answer, headers) {
   }
 
   if (status === 412 && /regist/i.test(said)) {
-    return failure(409, 'register', 'the app is not registered in this region yet — Settings › Car');
+    return failure(409, 'register', 'the app is not registered in this region yet — Settings › Tesla');
   }
 
   if (status === 412 || status === 404) return failure(404, 'none', said || 'Tesla has nothing of that for this car');
 
   if (status === 421) {
-    return failure(409, 'region', 'your Tesla account is in the other region — Settings › Car');
+    return failure(409, 'region', 'your Tesla account is in the other region — Settings › Tesla');
   }
 
   if (status === 403 && /scope/i.test(said)) {
@@ -359,7 +359,7 @@ async function apiCall(base, method, path, access, body) {
 export async function teslaAsk(method, path, { body = null, kind = 'read', again = true } = {}) {
   const region = regionOf();
 
-  if (!region) throw failure(409, 'region', 'no region yet — Settings › Car');
+  if (!region) throw failure(409, 'region', 'no region yet — Settings › Tesla');
   const access = await accessToken();
   const { response, answer } = await apiCall(apiBase(region), method, path, access, body);
 
@@ -572,7 +572,7 @@ export function teslaReset() {
 export const consentUrl = () =>
   `${ACCOUNTS}/user/revoke/consent?revoke_client_id=${encodeURIComponent(setup.car?.clientId || '')}`;
 
-/** For Settings › Car: the sign-in's listener, and what the last one came to. */
+/** For Settings › Tesla: the sign-in's listener, and what the last one came to. */
 export const loginState = () => ({
   waiting: !!tesla.login,
   taken: tesla.portTaken,
