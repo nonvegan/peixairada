@@ -28,6 +28,7 @@ import {
   monthOf,
   movedSince,
   paceWait,
+  PRICES,
   readCar,
   spentOf,
   VIN_RE,
@@ -684,6 +685,7 @@ export function carSummary() {
     can: controlsNow(),
     month: {
       reads: meter.read || 0,
+      perRead: PRICES.read,
       commands: meter.command || 0,
       wakes: meter.wake || 0,
       spent: Math.round(spent * 1000) / 1000,
