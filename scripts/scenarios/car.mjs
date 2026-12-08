@@ -160,13 +160,20 @@ export default async function (ctx) {
   await ctx.settle();
   await ctx.shot('02-registered', await rect('#settings'));
   await ctx.evaluate(`window.open = url => { window.wentTo = url; }`);
+  assert.equal(await text('#carListen'), 'Callback server: off — it opens when you sign in');
   await click('#carSign');
   const url = await waitFor(() => ctx.evaluate(`window.wentTo || ''`), { what: 'Tesla’s page' });
 
   await waitFor(async () => /Waiting/.test(await text('#carSignWord')), { what: 'the wait said' });
+  const { host } = new URL(new URL(url).searchParams.get('redirect_uri'));
+
+  assert.equal(await text('#carListen'), `Callback server: listening on ${host}`);
+  await ctx.settle();
+  await ctx.shot('02-listening', await rect('#carSignRow'));
   out.landed = (await (await fetch(url)).text()).match(/<body[^>]*>([^<]*)/)?.[1];
   await waitFor(async () => (await steps()) === '✓, ✓, ✓, ✓, 5 open', { what: 'signed in' });
   await ctx.waitFor(`${find('#sbCar b')}`, { what: 'the car on the bar' });
+  assert.equal(await ctx.evaluate(`${find('#carListen')}.dataset.state`), 'off', 'the callback server is off again');
 
   // the key on the car is yours to skip: the car shows all the same, and its controls' switches stay off till it is there
   const controls = () =>
@@ -210,12 +217,48 @@ export default async function (ctx) {
   await click('#carSetupBtn');
   assert.equal(await shown(), 5);
   assert.equal(await steps(), '✓, ✓, ✓, ✓, ✓');
-  await click('#carSetup [data-phase="ids"] .cphh button');
-  assert.equal(await steps(), '✓, ✓, ✓ open, ✓, ✓');
+  await click('#carSetup [data-phase="pair"] .cphh button');
+  assert.equal(await steps(), '✓, ✓, ✓, ✓, ✓ open');
+  assert.equal(await ctx.evaluate(`${find('#carPairSkip')}.offsetHeight`), 0, 'done, there is nothing to skip');
+
+  assert.deepEqual(
+    await ctx.evaluate(
+      `[...document.querySelectorAll('#spCar [hidden]')].filter(el => el.offsetHeight).map(el => el.id || el.className)`,
+    ),
+    [],
+    'what is hidden is out of sight',
+  );
+
+  await ctx.settle();
+  await ctx.shot('03-keyed', await rect('#settings'));
+  // another pane, or Settings closed: the setup is one row again, by itself
+  await click('#settings .stabs [data-tab="usage"]');
+  await click('#stCar');
+  assert.equal(await shown(), 0, 'the pane left');
+  await click('#carLinkedRow .sl');
+  assert.equal(await shown(), 5, 'its row opens it as its chevron does');
+  await click('#settingsClose');
+  await ctx.waitFor(`!${find('#carSetup')}.classList.contains('open')`, { what: 'folded with Settings closed' });
+  await click('#sbCar');
+  await click('#carp [data-car="set"]');
+  await ctx.waitFor(`${find('#settings')}.open && !${find('#spCar')}.hidden`, { what: 'Settings › Car again' });
+
+  // signed in again, from its step: the callback server for as long, and the setup folds as it is done
+  await click('#carSetupBtn');
+  await click('#carSetup [data-phase="link"] .cphh button');
+  assert.equal(await steps(), '✓, ✓, ✓, ✓ open, ✓');
   await ctx.settle();
   await ctx.shot('03-again', await rect('#settings'));
+  await ctx.evaluate(`window.wentTo = ''`);
+  await click('#carSign');
+  const again = await waitFor(() => ctx.evaluate(`window.wentTo`), { what: 'Tesla’s page again' });
+
+  await ctx.waitFor(`${find('#carListen')}.dataset.state === 'on'`, { what: 'the callback server on' });
+  await (await fetch(again)).text();
+  await ctx.waitFor(`!${find('#carSetup')}.classList.contains('open')`, { what: 'the setup folded' });
+  assert.equal(await shown(), 0);
+
   // the search finds what is folded
-  await click('#carSetupBtn');
 
   await ctx.evaluate(
     `(el => { el.value = 'redirect'; el.dispatchEvent(new Event('input', { bubbles: true })); })(${find('#sq')})`,
@@ -280,6 +323,7 @@ export default async function (ctx) {
   await waitFor(async () => !(await config()).poll, { what: 'the default again' });
   await fill('#carLowAt', 2);
   await waitFor(async () => (await config()).alerts?.lowAt === 5, { what: 'held to the least' });
+  await ctx.sleep(200); // the server has it a moment before the page is answered
   await fill('#carLowAt', '');
   assert.equal(await ctx.evaluate(`${find('#carLowAt')}.value`), '5', 'emptied, what it was');
   await fill('#carLowAt', 20);

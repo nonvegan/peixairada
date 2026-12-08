@@ -585,8 +585,15 @@
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-#carSetup .cph:not(.shut) .cchev {
+#carSetup .cph:not(.shut) .cchev,
+#carSetup.open #carSetupBtn .cchev {
   rotate: 90deg;
+}
+#carLinkedRow {
+  cursor: pointer;
+}
+#carSetupBtn {
+  margin: 0 -5px 0 0;
 }
 #carSetup .cphb {
   padding: 0 12px 12px 48px;
@@ -610,6 +617,9 @@
   align-items: center;
   justify-content: space-between;
   gap: 10px;
+}
+#carSetup .cmade[hidden] {
+  display: none;
 }
 #carSetup .cscopes {
   display: grid;
@@ -768,6 +778,33 @@
 #spCar #carEst {
   color: var(--ink);
   font-weight: 600;
+}
+/* the sign-in's callback server: a dot, lit while one waits, amber when its port is taken; its words beside it */
+#carListen {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+#carListen[hidden] {
+  display: none;
+}
+#carListen i {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1.25px var(--muted);
+}
+#carListen[data-state='on'] i {
+  background: var(--idle);
+  box-shadow: none;
+}
+#carListen[data-state='taken'] i {
+  background: var(--working-ink);
+  box-shadow: none;
+}
+#carListen[data-state='taken'] span {
+  color: var(--working-ink);
 }
 #spCar .cmeter {
   position: relative;
