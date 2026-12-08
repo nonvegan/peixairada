@@ -768,6 +768,10 @@
   color: var(--ink);
   font-weight: 600;
 }
+#spCar #carEst {
+  color: var(--ink);
+  font-weight: 600;
+}
 #spCar .cmeter {
   position: relative;
   grid-column: 1 / -1;
