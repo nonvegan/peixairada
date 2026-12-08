@@ -211,11 +211,12 @@ const prefs = {
   sounds: false,
   barStats: ['cpu', 'mem'],
   goat: true, // Ronaldo's goals to go on the status bar (2026-12-16, goat.js)
+  musicSets: 2,
   musicPlace: 'right', // where what plays shows (2026-12-06): right · left (the status bar's), list (a strip at its foot), called
   musicParts: ['cover', 'bars', 'title', 'artist', 'progress', 'time', 'controls'], // …and what it shows on the bar (2026-12-06, midnight; the line 2026-12-08): of MUSIC_PARTS
   musicListParts: 'cover bars title artist album device progress time controls modes volume next'.split(' '), // …under the list: all of it, it has the room (2026-12-06, night)
   musicHeight: null, // the rows' part of the player's card, as dragged (2026-12-07); none, the card's own
-  carSeg: 'battery', // the car on the bar (2026-12-07): battery · range · cabin
+  carParts: ['battery', 'pct', 'doing'], // the car on the bar (2026-12-08): of CAR_PARTS
   carDays: 1, // and its dialog's curve: the last day, or 7
   peopleCompact: true,
   changesScope: 'turn',
@@ -275,6 +276,10 @@ try {
   const { musicParts, musicListParts } = prefs;
 
   Object.assign(prefs, kept);
+  if ('carSeg' in prefs) {
+    if (['range', 'cabin'].includes(prefs.carSeg)) prefs.carParts = ['battery', 'pct', prefs.carSeg, 'doing'];
+    delete prefs.carSeg;
+  }
 
   // music's parts as they come now, for the sets kept from before too (2026-12-06, midnight): once, what is ticked after stays
   if (!kept.musicSets) Object.assign(prefs, { musicParts, musicListParts });
