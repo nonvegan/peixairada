@@ -390,7 +390,7 @@ export default async function (ctx) {
   const barBox = async () => ({ ...(await rect('#sbar')), x: 700, width: 900 });
 
   // all of it to begin with: the logo, its name, then the rest
-  assert.equal(await barSays(), 'Sardinha 71% · 381 · 14° in · 9° out');
+  assert.equal(await barSays(), 'Sardinha 71% · 381 km · 14° in · 9° out');
 
   assert.equal(
     await ctx.evaluate(`${find('#sbCar .cglyph')}.nextElementSibling.className`),
@@ -401,9 +401,9 @@ export default async function (ctx) {
   await ctx.shot('04-bar-all', await barBox());
   await tick('logo');
   await tick('name');
-  assert.equal(await barSays(), '71% · 381 · 14° in · 9° out');
+  assert.equal(await barSays(), '71% · 381 km · 14° in · 9° out');
   await tick('outside');
-  assert.equal(await barSays(), '71% · 381 · 14°');
+  assert.equal(await barSays(), '71% · 381 km · 14°');
   await tick('battery');
   assert.deepEqual(await glyphs(), [false, false]);
   for (const part of ['pct', 'range', 'cabin', 'doing']) await tick(part);
@@ -988,6 +988,10 @@ export default async function (ctx) {
   });
 
   assert.match(states.imperial.rows[0], /\d mi/);
+  await menuRow('Range');
+  assert.match(await barSays(), /% · \d+ mi\b/, 'the range on the bar too');
+  await menuRow('Range');
+  if (await ctx.evaluate(`${find('#carp')}.hidden`)) await click('#sbCar');
   assert.ok(!states.imperial.rows.some(row => /km|°C/.test(row)), JSON.stringify(states.imperial.rows));
   assert.equal(states.imperial.rows[1], 'inside 61°F → − 70°F + climate on outside 48°F');
 
