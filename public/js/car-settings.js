@@ -454,7 +454,6 @@ function carBars({ app }, group) {
 
 // a day to reckon by (2026-12-08): the board does not count its hours, nor has it seen the car's yet
 const CAR_DAY = { open: 12, shut: 10, charging: 1, driving: 1 }; // hours
-const TESLA_GIVES = 10; // dollars a month off the bill
 
 /** A month of readings at the intervals in the boxes, as they are typed, in dollars. */
 function carEstimate({ month }) {
@@ -550,7 +549,7 @@ function carSetSync() {
     ['#carShutMinRow', 'The same, for the alerts'],
     ['#carChargeMinRow', 'The car itself'],
     ['#carDriveMinRow', 'The car itself'],
-    ['#carBudgetRow', 'Tesla takes $10 a month off your app’s bill; 500 reads are a dollar'],
+    ['#carBudgetRow', GIVES_SAYS],
     ['#carDoneRow', 'At its limit, once'],
     ['#carStoppedRow', 'Below its limit and still plugged in; not when you stop it from the board'],
     ['#carLowRow', 'Once, as it goes under'],
