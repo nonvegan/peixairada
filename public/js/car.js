@@ -84,8 +84,8 @@ const carDeg = (celsius, units, digits = 0) => {
   return `${Number(said.toFixed(units?.fahrenheit ? 0 : digits))}°${units?.fahrenheit ? 'F' : 'C'}`;
 };
 
-/** On the bar, the number alone: the tooltip and the card have its unit. */
-const carBare = said => said.replace(/ (km|mi)$|[CF]$/, '');
+/** A temperature on the bar is its degrees alone: the tooltip and the card have the scale. The range keeps its unit. */
+const carBare = said => said.replace(/[CF]$/, '');
 
 /** A step of what the climate is set to, in °C: half a degree, or one of Fahrenheit's — to the half the car takes, which is
  *  never another one of those. */
@@ -173,7 +173,7 @@ function carSeg() {
   const going = car.charging && charge.limit != null && carHas('doing') ? `→ ${charge.limit}%` : '';
 
   const words = [
-    carHas('range') && carBare(range),
+    carHas('range') && range,
     carHas('cabin') && cabin && `${carBare(cabin)}${carHas('outside') && outside ? ' in' : ''}`,
     carHas('outside') && outside && `${carBare(outside)} out`,
     carHas('doing') && (asleep && carWakes(said) ? `<span class="czz">${does}</span>` : does), // a press on it asks
