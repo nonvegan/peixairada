@@ -14,7 +14,7 @@ import {
   sayCar,
 } from '../car/car.mjs';
 import { carAct, lookAtPairing } from '../car/control.mjs';
-import { carHistory } from '../car/history.mjs';
+import { carHistory, carLog } from '../car/history.mjs';
 import { keepSecret, makeKey, teslaLogin } from '../car/tesla.mjs';
 import { json, jsonBody, NEXT } from '../http.mjs';
 
@@ -43,6 +43,7 @@ export async function carRoutes(req, res, url, path) {
     return json(res, 200, carHistory(url.searchParams.get('days')));
   }
 
+  if (req.method === 'GET' && path === '/api/car/log') return json(res, 200, carLog()); // the commands, and what came of each
   if (req.method !== 'POST' || !Object.hasOwn(POSTS, path)) return NEXT;
 
   try {

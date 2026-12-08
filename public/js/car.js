@@ -1,11 +1,12 @@
 // ---- the car (2026-12-07) ----------------------------------------------------------------------------------------------
-// Your Tesla as the server knows it (server/car/car.mjs; `state.car`, the `car` event): a segment on the status bar, in one
-// of three looks (`prefs.carSeg`), a click on it the card over the bar (`#carp`, not modal), and ⌥⌘H the same card in a
-// dialog of its own with the battery's last day or week beside it (`#carDlg`). The four tiles are always in the same
-// place; what changes is the headline, the battery's colour and the two lines under it. Asleep, everything greys and says
-// when it was true. What wants a look is the ink or amber and a `!`, never red: red on the bar means a chat is asking you.
-// The controls are there as Tesla and Settings › Car allow them: what opens the car, and what wakes it, wants a second
-// press (`carUi.armed`). Nothing shows until a car is set up. Its settings are js/car-settings.js.
+// Your Tesla as the server knows it (server/car/car.mjs; `state.car`, the `car` event): a segment on the status bar, its
+// parts yours to tick (`prefs.carParts`, 2026-12-08), a click on it the card over the bar (`#carp`, not modal), and ⌥⌘H the
+// same card in a dialog of its own with the battery's last day or week beside it (`#carDlg`). The four tiles are always in
+// the same place, each with its own controls (2026-12-08), and a colour that says how it stands; the battery has the charge
+// and its limit. Asleep, everything greys and says when it was true. What wants a look is amber and a `!`, never red: red
+// on the bar means a chat is asking you. The controls are there as Tesla and Settings › Car allow them: what opens the car,
+// and what wakes it, wants a second press (`carUi.armed`). Nothing shows until a car is set up. Its settings are
+// js/car-settings.js.
 const carUi = {
   open: false,
   opener: null,
@@ -14,12 +15,48 @@ const carUi = {
   armTimer: 0,
   temp: null, // the temperature being stepped, not sent yet
   tempTimer: 0,
+  limit: null, // the charge limit being dragged, the same
+  limitTimer: 0,
+  sliding: false, // the pointer has it: nothing is drawn over it
+  side: 'days', // the dialog's right half: its days, or the log
+  log: null, // the commands, as the server gave them last
   days: null, // the history as loaded: {days, points, charges, km…}
   daysBusy: false,
   daysFor: 0,
 };
 
-const CAR_SEGS = { battery: 'The battery and its %', range: 'The % and the range', cabin: 'The % and the cabin' };
+// what the segment can say, in its order: each ticked in Settings › Car, or from a right-click on it
+const CAR_PARTS = [
+  ['battery', 'Battery'],
+  ['pct', 'Percent'],
+  ['range', 'Range'],
+  ['cabin', 'Cabin temperature'],
+  ['outside', 'Outside temperature'],
+  ['doing', 'What it is doing'],
+];
+
+const carHas = part => Array.isArray(prefs.carParts) && prefs.carParts.includes(part);
+
+function setCarParts(on) {
+  prefs.carParts = CAR_PARTS.map(([part]) => part).filter(part => on.includes(part));
+  savePrefs();
+  renderBar();
+  carSetSync();
+}
+
+/** Its rows in a right-click's menu: a part each, ticked as it shows. */
+const carPartRows = () => [
+  ...CAR_PARTS.map(([part, label]) => ({
+    t: label,
+    on: carHas(part),
+    check: true,
+    fn: () =>
+      setCarParts(carHas(part) ? prefs.carParts.filter(one => one !== part) : [...(prefs.carParts || []), part]),
+  })),
+  { hr: true },
+  { t: 'Car settings…', fn: () => carSettings('#carPartsRow') },
+];
+
 const CAR_ARM_MS = 5000;
 
 const CAR_SVG =
@@ -97,11 +134,13 @@ function carSeg() {
   const { charge, climate, units } = car;
   const asleep = carAsleep(said);
   const range = charge.rangeKm == null ? '' : carKm(charge.rangeKm, units);
-  const cabin = climate?.inside == null ? '' : carDeg(climate.inside, units);
-  const look = Object.hasOwn(CAR_SEGS, prefs.carSeg) ? prefs.carSeg : 'battery';
+  // asleep, the cabin's last temperature is last night's
+  const deg = value => (value == null || asleep ? '' : carDeg(value, units));
+  const cabin = deg(climate?.inside);
+  const outside = deg(climate?.outside);
   const left = carLeft(car);
 
-  // what the car does first, what wants a look over it, then the look's own
+  // what the car does; over it, what wants a look
   const does = asleep
     ? 'asleep'
     : left
@@ -112,30 +151,40 @@ function carSeg() {
         ? car.drive.gear
         : '';
 
-  const own = look === 'range' ? range : look === 'cabin' ? cabin : '';
-  const going = car.charging && look === 'battery' && charge.limit != null ? `→ ${charge.limit}%` : '';
-  const tail = [own, does].filter(Boolean);
+  const going = car.charging && charge.limit != null && carHas('doing') ? `→ ${charge.limit}%` : '';
 
-  // under the pointer, what the look leaves out — in the bar's own room, nothing else moving
-  const more = look === 'battery' ? [range, cabin] : look === 'range' ? [cabin] : [range];
+  const words = [
+    carHas('range') && range,
+    carHas('cabin') && cabin && (carHas('outside') && outside ? `${cabin} in` : cabin),
+    carHas('outside') && outside && `${outside} out`,
+    carHas('doing') && does,
+  ].filter(Boolean);
+
   const wants = carWants(car);
+  const figures = carHas('battery') || carHas('pct');
 
   const tip = [
-    `${said.name || said.model}: ${charge.pct}%${range ? ` · ${range}` : ''}`,
+    `${said.name || said.model}: ${charge.pct}%${range ? ` · ${range}` : ''}${cabin ? ` · ${cabin} in the cabin` : ''}`,
     carHead(said),
     ...(wants.length ? [`wants a look: ${wants.join(', ')}`] : []),
     `${said.src === 'car' ? 'from the car' : 'Tesla’s copy'}, ${hhmm(charge.at)}`,
     ...(said.error ? [said.error.words] : []),
-    'Click for the card · ⌥⌘H, with its last days',
+    'Click for the card · right-click for what shows here · ⌥⌘H, with its last days',
   ].join('\n');
 
+  // a narrow window keeps the figures alone (.krt goes); with none ticked, the words are what there is
+  const inside = [
+    car.charging && figures ? BOLT_SVG : '',
+    carHas('battery') ? batterySvg(charge.pct) : '',
+    carHas('pct') ? `<b>${rn('car', charge.pct)}%</b>` : '',
+    going ? `<span${figures ? ' class="krt"' : ''}>${going}</span>` : '',
+    words.length
+      ? `<span${figures ? ' class="krt"' : ''}>${carHas('pct') || going ? '· ' : ''}${esc(words.join(' · '))}</span>`
+      : '',
+  ].join('');
+
   return [
-    `<button class="seg car${on}${asleep ? ' zz' : ''}${car.charging ? ' chg' : ''}" id="sbCar" aria-haspopup="dialog" aria-expanded="${carUi.open}" title="${esc(tip)}">${car.charging ? BOLT_SVG : ''}${batterySvg(charge.pct)}<b>${rn('car', charge.pct)}%</b>${going ? `<span class="krt">${going}</span>` : ''}${tail.length ? `<span class="krt">· ${esc(tail.join(' · '))}</span>` : ''}<span class="cmore" aria-hidden="true">${more
-      .filter(Boolean)
-      .map(word => `· ${esc(word)}`)
-      .join(
-        ' ',
-      )}</span>${wants.length ? '<b class="cbang">!</b>' : ''}${wants.length ? '<span class="vh"> wants a look</span>' : ''}</button>`,
+    `<button class="seg car${on}${asleep ? ' zz' : car.charging ? ' chg' : car.isLow ? ' low' : ''}" id="sbCar" aria-haspopup="dialog" aria-expanded="${carUi.open}" title="${esc(tip)}">${inside || CAR_SVG}${wants.length ? '<b class="cbang">!</b><span class="vh"> wants a look</span>' : ''}</button>`,
   ];
 }
 
@@ -160,7 +209,8 @@ function carHead(said) {
 function carLines(said) {
   const { car } = said;
   const { charge, drive } = car;
-  const limit = charge.limit == null ? '' : `limit ${charge.limit}%`;
+  const capped = carUi.limit ?? charge.limit;
+  const limit = capped == null ? '' : `limit ${capped}%`;
   const added = charge.addedKwh ? `+${charge.addedKwh} kWh` : '';
 
   if (carAsleep(said)) return ['Not woken: Tesla’s last copy', limit];
@@ -189,80 +239,158 @@ function carLines(said) {
   return [charge.state === 'unplugged' ? 'Not plugged in' : '', limit];
 }
 
-const carTile = (key, value, sub, { warn = false, at = 0 } = {}) =>
-  `<div class="ctile${warn ? ' warn' : ''}"><span class="k">${key}</span><b>${value}${warn ? ' !' : ''}</b><small>${at ? `as of <span data-at="${new Date(at).toISOString()}"></span> ago` : sub}</small></div>`;
+const CAR_ICON = {
+  climate:
+    '<path d="M6.2 9.3V3.6a1.8 1.8 0 0 1 3.6 0v5.7a3 3 0 1 1-3.6 0Z"/><path d="M8 6.2v5"/><circle cx="8" cy="11.7" r=".9"/>',
+  locks: '<rect x="3.5" y="7.2" width="9" height="6.3" rx="1.6"/><path d="M5.5 7.2V5a2.5 2.5 0 0 1 5 0v2.2"/>',
+  unlocked: '<rect x="3.5" y="7.2" width="9" height="6.3" rx="1.6"/><path d="M5.5 7.2V5a2.5 2.5 0 0 1 4.8-1"/>',
+  where: '<path d="M8 14s4.5-4 4.5-7.4a4.5 4.5 0 0 0-9 0C3.5 10 8 14 8 14Z"/><circle cx="8" cy="6.6" r="1.6"/>',
+  tyres:
+    '<circle cx="8" cy="8" r="5.7"/><circle cx="8" cy="8" r="2.2"/><path d="M8 2.3v3.5M8 10.2v3.5M2.3 8h3.5M10.2 8h3.5"/>',
+  trunk: '<path d="M2.5 8.5h11v4h-11zM2.5 8.5 4 3.8 12.6 2"/><path d="M6.5 10.5h3"/>',
+  flash: '<path d="M9 4c3 0 4.5 1.7 4.5 4S12 12 9 12Z"/><path d="M2.5 5.2h3.7M2 8h4.2M2.5 10.8h3.7"/>',
+  bolt: '<path d="M8.8 1.8 3.8 9h3.7l-.6 5.2L12 7H8.2z"/>',
+};
 
-function carTiles(said) {
-  const { car } = said;
-  const { climate, body, where, units, charge } = car;
+const carIcon = name => `<svg class="ic st" viewBox="0 0 16 16" aria-hidden="true">${CAR_ICON[name]}</svg>`;
+
+/** A tile: its mark in the colour of how it stands (`tone`), its name, what is so, and at its foot what can be pressed. */
+const carTile = (key, icon, tone, value, sub, { warn = false, lit = false, at = 0, side = '', foot = '' } = {}) =>
+  `<div class="ctile ${warn ? 'warn' : tone}${lit ? ' lit' : ''}"><span class="k"><i class="cic">${carIcon(icon)}</i><span>${key}</span>${side}</span><b>${value}${warn ? ' !' : ''}</b><small>${at ? `as of <span data-at="${new Date(at).toISOString()}"></span> ago` : sub}</small>${foot ? `<span class="cgrp">${foot}</span>` : ''}</div>`;
+
+function climateTile(said) {
+  const { climate, units } = said.car;
   const asleep = carAsleep(said);
-  const old = asleep ? body?.at || 0 : 0;
-  const tiles = [];
+  const can = said.can.climate === 'on' && climate;
+  const set = carUi.temp ?? climate?.set ?? null;
+  let side = '';
+  let foot = '';
 
-  if (!climate || climate.inside == null || asleep) {
-    tiles.push(carTile('CLIMATE', '—', asleep ? 'not measured asleep' : 'not said'));
-  } else {
-    const inside = carDeg(climate.inside, units);
-    const to = climate.on && climate.set != null && Math.abs(climate.set - climate.inside) >= 1;
+  if (can) {
+    const [least, most] = climate.range;
+    const to = set == null ? '' : ` to ${carDeg(set, units, 1)}`;
 
-    tiles.push(
-      carTile(
-        'CLIMATE',
-        to ? `${inside} → ${carDeg(climate.set, units, 1)}` : inside,
-        `in${climate.outside == null ? '' : ` · ${carDeg(climate.outside, units)} out`} · ${climate.on ? 'on' : 'off'}`,
-      ),
-    );
+    const word = climate.on
+      ? 'Turn the climate off'
+      : climate.inside == null || asleep || set == null || Math.abs(climate.inside - set) < 1
+        ? `Turn the climate on${to && `, set${to}`}`
+        : `${climate.inside < set ? 'Warm' : 'Cool'} it${to}`;
+
+    const step = (by, sign, says) =>
+      `<button type="button" class="btn cstep" data-step="${by}" aria-label="${says}" title="${says}"${said.doing || set == null || set + by < least || set + by > most ? ' disabled' : ''}>${sign}</button>`;
+
+    side = `<button type="button" class="csw" role="switch" aria-checked="${climate.on}" aria-label="Climate" title="${esc(word)}" data-keep="climate" data-do="${climate.on ? 'climateOff' : 'climateOn'}"${said.doing ? ' disabled' : ''}></button>`;
+
+    foot =
+      ctlWait('climateOn') ||
+      ctlWait('climateOff') ||
+      ctlWait('temperature') ||
+      `<span class="ctemp">${step(-0.5, '−', 'Half a degree less')}<b>${set == null ? '—' : carDeg(set, units, 1)}</b>${step(0.5, '+', 'Half a degree more')}</span>`;
   }
 
-  const open = body?.open || [];
+  if (!climate || climate.inside == null || asleep) {
+    return carTile('CLIMATE', 'climate', 'none', '—', asleep ? 'not measured asleep' : 'not said', { side, foot });
+  }
 
-  tiles.push(
-    !body || body.locked == null
-      ? carTile('LOCKS', '—', 'not said')
-      : carTile(
-          'LOCKS',
-          body.locked ? 'Locked' : 'Unlocked',
-          open.length
-            ? esc(`${open.slice(0, 2).join(', ')} open${open.length > 2 ? ` +${open.length - 2}` : ''}`)
-            : 'all shut',
-          { warn: !!carLeft(car), at: open.length ? 0 : old },
-        ),
+  const { inside, outside, on } = climate;
+  const to = on && climate.set != null && Math.abs(climate.set - inside) >= 1;
+  const goal = on && climate.set != null ? climate.set - inside : 0;
+  const tone = goal >= 1 ? 'heat' : goal <= -1 ? 'cool' : inside < 14 ? 'cool' : inside > 27 ? 'heat' : 'mild';
+
+  return carTile(
+    'CLIMATE',
+    'climate',
+    tone,
+    to ? `${carDeg(inside, units)} → ${carDeg(climate.set, units, 1)}` : carDeg(inside, units),
+    `in${outside == null ? '' : ` · ${carDeg(outside, units)} out`} · ${on ? 'on' : 'off'}`,
+    { lit: on, side, foot },
   );
+}
 
+function locksTile(said) {
+  const { car } = said;
+  const { body } = car;
+  const open = body?.open || [];
+  let foot = '';
+
+  if (said.can.doors === 'on') {
+    const trunk = open.includes('trunk');
+    const sure = trunk ? 'Close it? Press again' : 'Open it? Press again';
+
+    foot =
+      ctlWait('trunk', sure) ||
+      ctlWait('lock') ||
+      ctlWait('flash') ||
+      `${body?.locked === false ? ctlBtn('lock', 'Lock', { icon: 'locks', cls: ' go', tip: 'Lock the car' }) : ''}${car.driving ? '' : ctlBtn('trunk', 'Trunk', { icon: 'trunk', tip: `${trunk ? 'Close' : 'Open'} the trunk: pressed twice` })}${ctlBtn('flash', 'Flash', { icon: 'flash', tip: 'Flash the lights' })}`;
+  }
+
+  if (!body || body.locked == null) return carTile('LOCKS', 'locks', 'none', '—', 'not said', { foot });
+
+  return carTile(
+    'LOCKS',
+    body.locked ? 'locks' : 'unlocked',
+    body.locked ? 'fine' : 'mild',
+    body.locked ? 'Locked' : 'Unlocked',
+    open.length
+      ? esc(`${open.slice(0, 2).join(', ')} open${open.length > 2 ? ` +${open.length - 2}` : ''}`)
+      : 'all shut',
+    { warn: !!carLeft(car), at: open.length || !carAsleep(said) ? 0 : body.at || 0, foot },
+  );
+}
+
+function whereTile(said) {
+  const { where, units, charge, body } = said.car;
   const far = where.km == null ? '' : `${carKm(where.km, units, where.km < 10 ? 1 : 0)} from home`;
   const plugged = charge && charge.state && charge.state !== 'unplugged';
   const since = said.parkedAt ? `since ${whenPast(said.parkedAt)}` : '';
+  const old = carAsleep(said) ? body?.at || 0 : 0;
 
-  const [place, about] =
-    where.at === 'home'
-      ? ['At home', plugged ? 'plugged in' : since || 'where it sleeps']
-      : where.at === 'away'
-        ? ['Away', far]
-        : where.at === 'road'
-          ? ['On the road', far || 'in gear']
-          : [
-              '—',
-              !said.app.scopes.place
-                ? 'not shared with the board'
-                : where.known
-                  ? 'no home set yet'
-                  : 'not said since it moved',
-            ];
+  if (where.at === 'home') {
+    return carTile('WHERE', 'where', 'place', 'At home', plugged ? 'plugged in' : since || 'where it sleeps', {
+      at: old,
+    });
+  }
 
-  tiles.push(carTile('WHERE', place, about, { at: place === '—' ? 0 : old }));
-  const low = lowTyres(car);
+  if (where.at === 'away') return carTile('WHERE', 'where', 'place', 'Away', far, { at: old });
+  if (where.at === 'road') return carTile('WHERE', 'where', 'place', 'On the road', far || 'in gear');
 
-  tiles.push(
-    carTile(
-      `TYRES · ${units?.psi ? 'PSI' : 'BAR'}`,
-      body?.tyres ? body.tyres.map(bar => carBar(bar, units)).join(' ') : '—',
-      low.length ? `${low.join(', ')} low` : body?.tyres ? 'front · back' : 'not said',
-      { warn: !!low.length, at: low.length || !body?.tyres ? 0 : old },
-    ),
+  if (where.known) {
+    const foot = said.app.place
+      ? '<button type="button" class="btn cctl" data-car="home" title="Kept on this computer: the card then says home, away and how far">This is home</button>'
+      : '';
+
+    return carTile('WHERE', 'where', 'none', 'Parked', 'no home set yet', { foot });
+  }
+
+  return carTile(
+    'WHERE',
+    'where',
+    'none',
+    '—',
+    said.app.scopes.place ? 'not said since it moved' : 'not shared with the board',
   );
-
-  return `<div class="ctiles">${tiles.join('')}</div>`;
 }
+
+/** The tyres as they are on the car: the front two over the back two, a low one marked. */
+function tyresTile(said) {
+  const { body, units } = said.car;
+  const key = `TYRES · ${units?.psi ? 'PSI' : 'BAR'}`;
+  const low = lowTyres(said.car);
+
+  if (!body?.tyres) {
+    return carTile(key, 'tyres', 'none', '—', low.length ? `${low.join(', ')} low` : 'said once it has driven', {
+      warn: !!low.length,
+    });
+  }
+
+  const tyre = index =>
+    `<b${body.low?.[index] ? ' class="low"' : ''} title="${TYRE_NAMES[index]}${body.low?.[index] ? ': low' : ''}">${carBar(body.tyres[index], units)}${body.low?.[index] ? '!' : ''}</b>`;
+
+  return `<div class="ctile ${low.length ? 'warn' : 'fine'}"><span class="k"><i class="cic">${carIcon('tyres')}</i><span>${key}</span></span><span class="cty">${tyre(0)}${tyre(1)}<small>front</small>${tyre(2)}${tyre(3)}<small>back</small></span></div>`;
+}
+
+const carTiles = said =>
+  `<div class="ctiles">${climateTile(said)}${locksTile(said)}${whereTile(said)}${tyresTile(said)}</div>`;
 
 /** A time gone by: the minute today, the day before it else. */
 const whenPast = ts => (dayOf(ts) === 'Today' ? hhmm(ts) : `${dayOf(ts)} ${hhmm(ts)}`);
@@ -273,93 +401,135 @@ const CAN_SAYS = {
   pair: 'The car does not know the board’s key yet',
 };
 
-const ctlBtn = (what, label, sure = '') => {
-  const said = state.car;
-  const armed = carUi.armed?.what === what;
-  const doing = said.doing?.what === what;
+const ctlBtn = (what, label, { icon = '', cls = '', tip = '' } = {}) =>
+  `<button type="button" class="btn cctl${cls}" data-do="${what}"${tip ? ` title="${esc(tip)}"` : ''}${state.car.doing ? ' disabled' : ''}>${icon ? carIcon(icon) : ''}${esc(label)}</button>`;
 
-  const words = doing
-    ? said.doing.step === 'waking'
-      ? 'Waking it…'
-      : 'Asking…'
-    : armed
-      ? carUi.armed.wake
-        ? `${what === 'trunk' ? 'Wake it for the trunk' : 'Asleep: wake it'}? 2¢`
-        : sure
-      : label;
+/** A control waiting for its second press, or at it: one button in its tile's whole foot, saying which. */
+function ctlWait(what, sure = '') {
+  const { armed } = carUi;
+  const { doing } = state.car;
 
-  return `<button type="button" class="btn cctl${armed ? ' armed' : ''}" data-do="${what}"${said.doing ? ' disabled' : ''}>${esc(words)}</button>`;
+  if (doing?.what === what) return ctlBtn(what, doing.step === 'waking' ? 'Waking it…' : 'Asking…', { cls: ' wait' });
+  if (armed?.what !== what) return '';
+
+  return ctlBtn(what, armed.wake ? `${what === 'trunk' ? 'Wake it for the trunk' : 'Asleep: wake it'}? 2¢` : sure, {
+    cls: ' wait armed',
+  });
+}
+
+/** The charge, under the battery: start or stop while there is a plug in it. */
+function chargeCtl(said) {
+  const { car } = said;
+
+  if (said.can.charging !== 'on') return '';
+
+  const waits = ctlWait('chargeStart') || ctlWait('chargeStop') || ctlWait('chargeLimit');
+
+  if (waits) return `<span class="cgrp">${waits}</span>`;
+  if (car.charging) return `<span class="cgrp">${ctlBtn('chargeStop', 'Stop charging')}</span>`;
+
+  return ['stopped', 'nopower'].includes(car.charge.state)
+    ? `<span class="cgrp">${ctlBtn('chargeStart', 'Start charging', { icon: 'bolt', cls: ' go' })}</span>`
+    : '';
+}
+
+/** The battery, its limit a mark on it — and where the charge is yours to set, the mark is what you drag. */
+function carTrack(said) {
+  const { charge } = said.car;
+  const limit = carUi.limit ?? charge.limit;
+  const full = `<i style="width:${charge.pct}%"></i>`;
+
+  if (limit == null) return `<div class="ctrack" role="img" aria-label="${charge.pct}% full">${full}</div>`;
+
+  if (said.can.charging !== 'on') {
+    return `<div class="ctrack" role="img" aria-label="${charge.pct}% full, its limit ${limit}%">${full}<u style="left:${limit}%"></u></div>`;
+  }
+
+  const [least, most] = charge.limits;
+
+  return `<div class="ctrack">${full}<input type="range" class="climit" data-do="chargeLimit" min="${least}" max="${most}" step="${limit % 5 ? 1 : 5}" value="${limit}" style="--from:${least}%;--span:${most - least}%" aria-label="Charge limit" aria-valuetext="${limit}%" title="The charge limit: drag it"${said.doing ? ' disabled' : ''}></div>`;
+}
+
+// ---- what was asked of it -----------------------------------------------------------------------------------------------------
+// the log's rows (2026-12-08): a mark and a colour by its group, what it was, what came of it
+const ACT_SAYS = {
+  climateOn: ['climate', 'heat', () => 'Climate on'],
+  climateOff: ['climate', 'heat', () => 'Climate off'],
+  temperature: ['climate', 'heat', (value, units) => `Temperature to ${carDeg(value, units, 1)}`],
+  chargeStart: ['bolt', 'mild', () => 'Start charging'],
+  chargeStop: ['bolt', 'mild', () => 'Stop charging'],
+  chargeLimit: ['bolt', 'mild', value => `Charge limit to ${value}%`],
+  lock: ['locks', 'cool', () => 'Lock'],
+  trunk: ['trunk', 'cool', value => (value == null ? 'The trunk' : value ? 'Close the trunk' : 'Open the trunk')],
+  flash: ['flash', 'cool', () => 'Flash the lights'],
 };
 
-/** A temperature or a limit has no button of its own: one for its second press, while it waits for it. */
-const ctlWake = (what, label) =>
-  carUi.armed?.what === what || state.car.doing?.what === what ? ctlBtn(what, label) : '';
+const ACT_CAME = { done: '✓ done', refused: '! refused', unsure: '? no answer' };
 
-/** A group as it stands: its buttons, or why it has none. */
-function carCtls(said) {
-  const { car, can } = said;
-  const { charge, climate, body, units } = car;
-  const rows = [];
-  const why = [...new Set(Object.values(can).filter(word => CAN_SAYS[word]))];
+const actWords = (act, units) => ACT_SAYS[act.what]?.[2](act.value, units) || act.what;
 
-  if (can.climate === 'on' && climate) {
-    const set = carUi.temp ?? climate.set;
-    const [least, most] = climate.range;
-    const to = set == null ? '' : ` to ${carDeg(set, units, 1)}`;
+const actMark = act => {
+  const [icon, tone] = ACT_SAYS[act.what] || ['bolt', 'none'];
 
-    const word =
-      climate.inside == null || set == null || Math.abs(climate.inside - set) < 1
-        ? 'Climate on'
-        : `${climate.inside < set ? 'Warm' : 'Cool'}${to}`;
+  return `<i class="cic ${act.came === 'done' ? tone : 'warn'}">${carIcon(icon)}</i>`;
+};
 
-    const step = (by, sign, says) =>
-      `<button type="button" class="btn cstep" data-step="${by}" aria-label="${says}" title="${says}"${said.doing || set == null || set + by < least || set + by > most ? ' disabled' : ''}>${sign}</button>`;
+/** The last one, on the card: the way to the rest. */
+const carLastRow = ({ last, car }) =>
+  last
+    ? `<button type="button" class="clast" data-car="log" title="Every command this board sent it">${actMark(last)}<span><b>${esc(actWords(last, car.units))}</b> <small>${esc(whenPast(last.at))}</small></span><span class="cam ${last.came}">${ACT_CAME[last.came]}</span><b class="cgo" aria-hidden="true">›</b></button>`
+    : '';
 
-    rows.push(
-      `<span class="cgrp">${climate.on ? ctlBtn('climateOff', 'Climate off') : ctlBtn('climateOn', word)}<span class="ctemp">${step(-0.5, '−', 'Half a degree less')}<b>${set == null ? '—' : carDeg(set, units, 1)}</b>${step(0.5, '+', 'Half a degree more')}</span>${ctlWake('temperature', 'Set it')}</span>`,
-    );
+async function carLogLoad() {
+  const id = state.car?.last?.id ?? 0;
+
+  if (carUi.logFor === id) return;
+  carUi.logFor = id;
+
+  try {
+    carUi.log = await api('GET', '/api/car/log');
+  } catch {
+    carUi.logFor = null; // asked again with the next word of the car
   }
 
-  if (can.charging === 'on' && charge) {
-    const plugged = charge.state && charge.state !== 'unplugged';
-    const [least, most] = charge.limits;
-    const steps = [];
-    const shown = carUi.armed?.what === 'chargeLimit' ? carUi.armed.args.percent : charge.limit;
+  if ($('#carDlg').open) carDaysDraw();
+}
 
-    for (let pct = least; pct <= most; pct += 5) steps.push(pct);
-    if (charge.limit != null && !steps.includes(charge.limit)) steps.push(charge.limit);
-    steps.sort((left, right) => left - right);
+/** Every command this board sent, by day, the newest first; under one not done, why. */
+function carLogHtml() {
+  const { log } = carUi;
+  const units = state.car?.car?.units;
 
-    const press = !plugged
-      ? ''
-      : car.charging
-        ? ctlBtn('chargeStop', 'Stop charging')
-        : charge.state === 'complete'
-          ? ''
-          : ctlBtn('chargeStart', 'Start charging');
+  if (!log) return '<p class="krnone">Reading…</p>';
 
-    rows.push(
-      `<span class="cgrp">${press}<label class="climit">Limit <select data-do="chargeLimit" aria-label="Charge limit"${said.doing ? ' disabled' : ''}>${steps
-        .map(pct => `<option value="${pct}"${pct === shown ? ' selected' : ''}>${pct}%</option>`)
-        .join('')}</select></label>${ctlWake('chargeLimit', 'Set it')}</span>`,
-    );
+  if (!log.acts.length) {
+    return '<p class="krnone">Nothing yet. What you press on the card is listed here, with what the car made of it.</p>';
   }
 
-  if (can.doors === 'on') {
-    const trunk = body?.open.includes('trunk');
+  const days = new Map();
 
-    rows.push(
-      `<span class="cgrp">${body?.locked ? '' : ctlBtn('lock', 'Lock')}${car.driving ? '' : ctlBtn('trunk', trunk ? 'Close the trunk' : 'Open the trunk', trunk ? 'Close it? Press again' : 'Open it? Press again')}${ctlBtn('flash', 'Flash')}</span>`,
-    );
+  for (const act of log.acts) {
+    const day = dayOf(act.at);
+
+    if (!days.has(day)) days.set(day, []);
+    days.get(day).push(act);
   }
 
-  if (why.length) {
-    rows.push(
-      `<button type="button" class="krwhy" data-set="${why.includes('pair') ? '#carPairRow' : '#carSignRow'}">${esc(why.map(word => CAN_SAYS[word]).join(' · '))} — Settings › Car</button>`,
-    );
-  }
+  const row = act => {
+    const under = [
+      act.woke && 'The car was woken for it',
+      act.came === 'unsure' && 'It may have been done all the same',
+      act.words && carSays(act.words),
+    ].filter(Boolean);
 
-  return rows.length ? `<div class="cctls">${rows.join('')}</div>` : '';
+    return `<li>${actMark(act)}<span class="caw"><b>${esc(actWords(act, units))}</b>${under.length ? `<small>${esc(under.join('. '))}</small>` : ''}</span><span class="cam ${act.came}">${ACT_CAME[act.came]}</span><time>${hhmm(act.at)}</time></li>`;
+  };
+
+  return `<div class="clog" tabindex="0" role="region" aria-label="The commands this board sent">${[...days]
+    .map(([day, acts]) => `<h5>${esc(day)}</h5><ol>${acts.map(row).join('')}</ol>`)
+    .join(
+      '',
+    )}</div><p class="clogf">Sent from this board, not from your phone. Kept ${log.days} days on this computer.</p>`;
 }
 
 /** The card's inside, the dialog's too. */
@@ -387,21 +557,36 @@ function carBody(said) {
       ? `the month’s $${month.budget} is spent: ↻ asks`
       : `${month.reads.toLocaleString('en').replace(/,/g, ' ')} reads · <b>$${month.spent.toFixed(2)}</b> of $${month.budget}${month.held ? ' · slowed' : ''}`;
 
+  const wants = carWants(car).length && !asleep;
+
+  // the state's colour: the same one its stretch has in the curve, and its tile
   const tone = asleep
-    ? ' zz'
-    : car.charging || (car.climate?.on && !car.driving)
-      ? ' lit'
-      : carWants(car).length
-        ? ' warn'
-        : '';
+    ? 'zz'
+    : car.driving
+      ? 'drive'
+      : car.charging
+        ? 'charge'
+        : wants
+          ? 'warn'
+          : car.climate?.on
+            ? 'clima'
+            : '';
+
+  const why = [...new Set(Object.values(said.can).filter(word => CAN_SAYS[word]))];
 
   return (
-    `<div class="chero${asleep ? ' zz' : ''}${car.charging ? ' chg' : ''}"><div class="cnum"><b>${charge.pct}%</b>${charge.rangeKm == null ? '' : `<span>${carKm(charge.rangeKm, units)}</span>`}<span class="chead${tone}">${esc(carHead(said))}${carWants(car).length && !asleep ? ' !' : ''}</span></div>` +
-    `<div class="ctrack" role="img" aria-label="${charge.pct}% full${charge.limit == null ? '' : `, its limit ${charge.limit}%`}"><i style="width:${charge.pct}%"></i>${charge.limit == null ? '' : `<u style="left:${charge.limit}%"></u>`}</div>` +
-    `<div class="clines"><span>${esc(one)}</span><span>${esc(two)}</span></div></div>${carTiles(said)}${carCtls(
-      said,
-    )}${carUi.err ? `<p class="cerr" role="alert">${esc(carSays(carUi.err))}</p>` : said.error ? `<p class="cerr">Not read: ${esc(said.error.words)}</p>` : ''}` +
-    `<div class="cfoot"><span>${foot.join(' · ')}</span><span title="Tesla takes $10 a month off your app’s bill; the board keeps to what you set">${spent}</span></div>`
+    `<div class="chero${asleep ? ' zz' : car.charging ? ' chg' : car.isLow ? ' low' : ''}"><div class="cnum"><b>${charge.pct}%</b>${charge.rangeKm == null ? '' : `<span>${carKm(charge.rangeKm, units)}</span>`}<span class="chead ${tone}">${esc(carHead(said))}${wants ? ' !' : ''}</span></div>` +
+    `${carTrack(said)}<div class="clines"><span>${esc(one)}</span><span>${esc(two)}</span></div>${chargeCtl(said)}</div>${carTiles(said)}${
+      why.length
+        ? `<button type="button" class="krwhy" data-set="${why.includes('pair') ? '#carPairRow' : '#carSignRow'}"><span>${esc(why.map(word => CAN_SAYS[word]).join(' · '))}</span><b>Settings ›</b></button>`
+        : ''
+    }${
+      carUi.err
+        ? `<p class="cerr" role="alert">${esc(carSays(carUi.err))}</p>`
+        : said.error
+          ? `<p class="cerr">Not read: ${esc(said.error.words)}</p>`
+          : ''
+    }${carLastRow(said)}<div class="cfoot"><span>${foot.join(' · ')}</span><span title="Tesla takes $10 a month off your app’s bill; the board keeps to what you set">${spent}</span><i class="cbill" aria-hidden="true"><i style="width:${Math.min(100, (month.spent / month.budget) * 100).toFixed(1)}%"></i></i></div>`
   );
 }
 
@@ -438,7 +623,7 @@ function carPut(box, html) {
 
   const same =
     held &&
-    ['do', 'step', 'car', 'set', 'days']
+    ['keep', 'do', 'step', 'car', 'set', 'days', 'side']
       .filter(name => held.dataset[name])
       .map(name => `[data-${name}="${held.dataset[name]}"]`)[0];
 
@@ -455,7 +640,7 @@ function carPut(box, html) {
 function carDraw() {
   const said = state.car;
 
-  if (!said) return;
+  if (!said || carUi.sliding) return;
 
   if (carUi.open) {
     carPut($('#carp'), carHeadBar(said, false) + carBody(said));
@@ -472,6 +657,7 @@ function carDraw() {
 function carTake(said) {
   state.car = said;
   if (said?.car?.climate?.set === carUi.temp) carUi.temp = null; // done
+  if (said?.car?.charge?.limit === carUi.limit && !carUi.sliding) carUi.limit = null;
 
   if (!said || !['ok', 'unknown'].includes(said.state)) {
     carClose();
@@ -481,7 +667,9 @@ function carTake(said) {
   renderBar();
   carDraw();
   carSetSync();
-  if ($('#carDlg').open && said.readAt !== carUi.daysFor) carDaysLoad();
+  if (!$('#carDlg').open) return;
+  if (said.readAt !== carUi.daysFor) carDaysLoad();
+  carLogLoad();
 }
 
 /** Over the bar, beside its segment: read, then written. */
@@ -501,7 +689,7 @@ function carPlace() {
 function carReady() {
   if (['ok', 'unknown'].includes(state.car?.state)) return true;
   carClose();
-  settingsAt('car', carNextRow());
+  carSettings();
   return false;
 }
 
@@ -536,12 +724,13 @@ function carClose(back = false) {
 /** What is old is asked again as it is looked at; the server holds it to the car's sleep and the month's money. */
 const carAskOld = () => api('POST', '/api/car/open', {}).then(carTake, () => {});
 
-/** ⌥⌘H: the car with its last days; again closes it; not set up, where it is. */
-function carToggle() {
+/** ⌥⌘H: the car with its last days, or with the log (`side`); again closes it; not set up, where it is. */
+function carToggle(side = 'days') {
   const dlg = $('#carDlg');
 
   if (dlg.open) return dlg.close();
   if (!carReady()) return;
+  carUi.side = side;
   carClose();
   carUi.err = null;
   if (inApp) post({ type: 'focus' });
@@ -552,7 +741,13 @@ function carToggle() {
   dlg.focus();
   fillAges(dlg);
   carDaysLoad();
+  carLogLoad();
   carAskOld();
+}
+
+function carSide(side) {
+  carUi.side = side;
+  carDaysDraw();
 }
 
 $('#carDlg').addEventListener('close', carLetGo);
@@ -570,9 +765,12 @@ function carDisarm() {
 /** The card put away: what waited for a second press is not asked, nor is a step of a sleeping car's temperature. */
 function carLetGo() {
   carDisarm();
+  carUi.sliding = false;
   if (!state.car || !carAsleep(state.car)) return;
   clearTimeout(carUi.tempTimer);
+  clearTimeout(carUi.limitTimer);
   carUi.temp = null;
+  carUi.limit = null;
 }
 
 function carArm(what, wake, args = {}) {
@@ -582,6 +780,7 @@ function carArm(what, wake, args = {}) {
   carUi.armTimer = setTimeout(() => {
     carDisarm();
     carUi.temp = null; // never sent
+    carUi.limit = null;
     carDraw();
   }, CAR_ARM_MS);
 
@@ -611,6 +810,7 @@ async function carDo(what, args = {}) {
   } catch (error) {
     if (error.body?.why === 'wake' && carShown()) return carArm(what, true, args);
     if (what === 'temperature') carUi.temp = null;
+    if (what === 'chargeLimit') carUi.limit = null;
     if (carShown()) carUi.err = error.message;
     else note($('#sbCar'), carSays(error.message), true); // put away meanwhile: it does not come back over your keys
     carDraw();
@@ -644,6 +844,34 @@ function carStepped() {
   else carDo('temperature', { celsius });
 }
 
+/** The limit dragged, or stepped by the arrows: said as it goes, sent once you let go of it. */
+function carSlide(slider) {
+  carDisarm(); // another limit than the one waiting for its second press
+  carUi.limit = Number(slider.value);
+  slider.setAttribute('aria-valuetext', `${carUi.limit}%`);
+  const said = slider.closest('.chero').querySelector('.clines span:last-child');
+
+  if (/^limit/.test(said.textContent)) said.textContent = `limit ${carUi.limit}%`;
+  if (!carUi.sliding) carDraw(); // by its keys
+  clearTimeout(carUi.limitTimer);
+  carUi.limitTimer = setTimeout(carSlid, 700);
+}
+
+function carSlid() {
+  const percent = carUi.limit;
+
+  if (percent == null) return;
+
+  if (carUi.sliding || state.car?.doing) {
+    carUi.limitTimer = setTimeout(carSlid, 700);
+    return;
+  }
+
+  if (percent !== state.car?.car?.charge?.limit) return carDo('chargeLimit', { percent });
+  carUi.limit = null;
+  carDraw();
+}
+
 async function carAskNow() {
   carUi.err = null;
 
@@ -659,7 +887,7 @@ function carPress(event) {
   const button = event.target.closest('button');
 
   if (!button || button.disabled) return;
-  const { do: what, step, car, set, days } = button.dataset;
+  const { do: what, step, car, set, days, side } = button.dataset;
 
   if (what) carDo(what, carUi.armed?.what === what ? carUi.armed.args : {});
   else if (step) carStep(Number(step));
@@ -669,22 +897,37 @@ function carPress(event) {
     carDaysDraw();
     carDaysLoad();
   } else if (car === 'read') carAskNow();
-  else if (car === 'more') carToggle();
+  else if (car === 'home') carPost('home', {}, button);
+  else if (side) carSide(side);
+  else if (car === 'log') {
+    if ($('#carDlg').open) carSide('log');
+    else carToggle('log');
+  } else if (car === 'more') carToggle();
   else if (car === 'close') $('#carDlg').close();
   else if (car === 'set' || set) {
     carClose();
     if ($('#carDlg').open) $('#carDlg').close();
-    settingsAt('car', set || carNextRow());
+    carSettings(set);
   }
 }
 
 for (const sel of ['#carp', '#carDlg']) {
   $(sel).addEventListener('click', carPress);
 
-  $(sel).addEventListener('change', event => {
-    if (event.target.dataset.do !== 'chargeLimit') return;
-    carDisarm(); // another limit than the one waiting for its second press
-    carDo('chargeLimit', { percent: Number(event.target.value) });
+  $(sel).addEventListener('input', event => {
+    if (event.target.matches('.climit')) carSlide(event.target);
+  });
+
+  $(sel).addEventListener('pointerdown', event => {
+    if (event.target.matches('.climit:not(:disabled)')) carUi.sliding = true;
+  });
+}
+
+for (const gone of ['pointerup', 'pointercancel']) {
+  addEventListener(gone, () => {
+    if (!carUi.sliding) return;
+    carUi.sliding = false;
+    setTimeout(carDraw); // what came meanwhile — after the press's click, which the card has to hear
   });
 }
 
@@ -812,7 +1055,14 @@ function carDaysDraw() {
   const tab = (count, words) =>
     `<button type="button" data-days="${count}" aria-pressed="${days === count}">${words}</button>`;
 
-  const head = `<div class="cdh"><h4>Battery</h4><span class="cseg2">${tab(1, 'Day')}${tab(7, 'Week')}</span><span class="krsay"></span></div>`;
+  const sideTab = (side, words) =>
+    `<button type="button" data-side="${side}" aria-pressed="${carUi.side === side}">${words}</button>`;
+
+  const log = carUi.side === 'log';
+
+  const head = `<div class="cdh"><span class="cseg2">${sideTab('days', 'Battery')}${sideTab('log', 'Commands')}</span>${log ? '' : `<span class="krsay"></span><span class="cseg2">${tab(1, 'Day')}${tab(7, 'Week')}</span>`}</div>`;
+
+  if (log) return carPut(box, head + carLogHtml());
 
   if (!history) return carPut(box, `${head}<p class="krnone">${carUi.daysBusy ? 'Reading…' : ''}</p>`);
 
@@ -890,7 +1140,7 @@ function carRows() {
   const said = state.car;
 
   if (!said || ['unset', 'off'].includes(said.state)) {
-    return [{ name: 'Set up your Tesla', sub: ' — Settings › Car', fn: () => settingsAt('car', carNextRow()) }];
+    return [{ name: 'Set up your Tesla', sub: ' — Settings › Car', fn: () => carSettings() }];
   }
 
   const { car, can } = said;
@@ -901,9 +1151,17 @@ function carRows() {
       name: `${said.name || 'The car'} — its battery and its last days`,
       sub: car?.charge ? ` — ${car.charge.pct}% · ${carHead(said).toLowerCase()}` : '',
       hint: '⌥⌘H',
-      fn: carToggle,
+      fn: () => carToggle(),
     },
   ];
+
+  if (said.last) {
+    rows.push({
+      name: `${said.name || 'The car'} — the commands sent to it`,
+      sub: ` — ${actWords(said.last, car?.units).toLowerCase()}, ${whenPast(said.last.at)}`,
+      fn: () => ($('#carDlg').open ? carSide('log') : carToggle('log')),
+    });
+  }
 
   if (!car?.charge) return rows;
   const does = (words, what) => rows.push({ name: words, fn: () => carDo(what) });
