@@ -269,10 +269,10 @@ export const movedSince = car =>
   car?.placeOdoKm != null && car.body?.odoKm != null && car.body.odoKm - car.placeOdoKm > 0.3;
 
 // ---- what calls you ----------------------------------------------------------------------------------------------------
-const pctKm = (car, units = car.units) =>
-  car.charge.rangeKm == null
-    ? ''
-    : ` · ${Math.round(units?.miles ? car.charge.rangeKm / KM : car.charge.rangeKm)} ${units?.miles ? 'mi' : 'km'}`;
+const kmSays = (km, units) =>
+  `${Number((units?.miles ? km / KM : km).toFixed(km < 10 ? 1 : 0))} ${units?.miles ? 'mi' : 'km'}`;
+
+const pctKm = car => (car.charge.rangeKm == null ? '' : ` · ${kmSays(car.charge.rangeKm, car.units)}`);
 
 /** What is open or unlocked on a parked car with nobody in it, in words; null when nothing is, or it is not known. */
 export function leftOpen(car) {
@@ -354,7 +354,7 @@ export function carAlerts({ was, car, rules, marks, home, now, stoppedHere = 0, 
       said.push({
         what: 'open',
         heading: `${name} · ${car.body.locked === false ? 'unlocked' : 'left open'}`,
-        title: `For ${mins} min, ${where.km} km from home`,
+        title: `For ${mins} min, ${kmSays(where.km, car.units)} from home`,
         snippet: open.join(' · '),
       });
     }

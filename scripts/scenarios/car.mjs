@@ -378,15 +378,15 @@ export default async function (ctx) {
 
   assert.equal(await barSays(), '71%');
   for (const part of ['range', 'cabin', 'outside']) await tick(part);
-  assert.equal(await barSays(), '71% · 381 km · 14° in · 9° out');
+  assert.equal(await barSays(), '71% · 381 km · 14°C in · 9°C out');
   const barBox = async () => ({ ...(await rect('#sbar')), x: 700, width: 900 });
 
   await tick('name');
-  assert.equal(await barSays(), 'Sardinha 71% · 381 km · 14° in · 9° out');
+  assert.equal(await barSays(), 'Sardinha 71% · 381 km · 14°C in · 9°C out');
   await ctx.shot('04-bar-all', await barBox());
   await tick('name');
   await tick('outside');
-  assert.equal(await barSays(), '71% · 381 km · 14°');
+  assert.equal(await barSays(), '71% · 381 km · 14°C');
   await tick('battery');
   assert.deepEqual(await glyphs(), [false, false]);
   for (const part of ['pct', 'range', 'cabin', 'doing']) await tick(part);
@@ -495,7 +495,7 @@ export default async function (ctx) {
   await state('asleep');
   assert.equal(tesla.calls['POST wake_up'] || 0, wakes, 'a reading wakes nothing');
   await menuRow('Cabin temperature');
-  assert.equal(await barSays(), '64% · 14° · asleep', 'on the bar too, once ticked');
+  assert.equal(await barSays(), '64% · 14°C · asleep', 'on the bar too, once ticked');
   await menuRow('Cabin temperature');
   if (await ctx.evaluate(`${find('#carp')}.hidden`)) await click('#sbCar');
 
@@ -557,9 +557,9 @@ export default async function (ctx) {
   await state('climate', { climate_state: { is_climate_on: true, inside_temp: 16 } });
 
   // its temperature: shown as it is stepped, sent once
-  await click('#carp [data-step="0.5"]');
-  await click('#carp [data-step="0.5"]');
-  assert.equal(await text('#carp .cclim .ugt b'), '22°');
+  await click('#carp [data-step="1"]');
+  await click('#carp [data-step="1"]');
+  assert.equal(await text('#carp .cclim .ugt b'), '22°C');
 
   await waitFor(() => tesla.did.length === 2, { what: 'the temperature sent' });
   assert.equal(tesla.did.length, 2, 'two steps, one command');
@@ -628,7 +628,7 @@ export default async function (ctx) {
     '!Climate on Not done: the car said no: too_cold',
     'Charge limit to 90%',
     'Unlock',
-    'Temperature to 22°',
+    'Temperature to 22°C',
     'Climate on The car was woken for it',
     'Wake it',
   ]);
@@ -690,9 +690,9 @@ export default async function (ctx) {
   assert.ok(states.charging.buttons.includes('Charge On'));
   assert.equal(states.asleep.bar, '64% · asleep');
   assert.match(states.asleep.says, /^Asleep at home\. For \d+ min\. Locked\.$/);
-  assert.match(states.asleep.rows[1], /^inside 14° last read \d\d:\d\d outside 9°$/, 'asleep, the last temperatures');
-  assert.equal(states.climate.rows[1], 'inside 16° → − 21° + climate on outside 9°');
-  assert.equal(states.parked.rows[1], 'inside 14° climate off outside 9°');
+  assert.match(states.asleep.rows[1], /^inside 14°C last read \d\d:\d\d outside 9°C$/, 'asleep, the last temperatures');
+  assert.equal(states.climate.rows[1], 'inside 16°C → − 21°C + climate on outside 9°C');
+  assert.equal(states.parked.rows[1], 'inside 14°C climate off outside 9°C');
 
   assert.deepEqual(
     states.parked.temps,
@@ -838,6 +838,54 @@ export default async function (ctx) {
   await ctx.shot('09-dark-card', await cardBox());
   await click('#sbCar');
   await ctx.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'light' }] });
+
+  // ---- the units: the car's own, or the ones picked, everywhere
+  const pick = async (sel, value) => {
+    await ctx.evaluate(
+      `(el => { el.value = '${value}'; el.dispatchEvent(new Event('change', { bubbles: true })); })(${find(sel)})`,
+    );
+  };
+
+  const firstOf = sel => ctx.evaluate(`${find(sel)}.options[0].textContent`);
+
+  assert.deepEqual(
+    [await firstOf('#carDistance'), await firstOf('#carTemperature')],
+    ['As in the car (km)', 'As in the car (°C)'],
+  );
+
+  await pick('#carDistance', 'mi');
+  await pick('#carTemperature', 'F');
+
+  await waitFor(async () => JSON.stringify((await config()).units) === '{"distance":"mi","temperature":"F"}', {
+    what: 'the units kept',
+  });
+
+  await state('imperial', {
+    climate_state: { is_climate_on: true, inside_temp: 16, outside_temp: 9, driver_temp_setting: 21 },
+  });
+
+  assert.match(states.imperial.rows[0], /\d mi/);
+  assert.ok(!states.imperial.rows.some(row => /km|°C/.test(row)), JSON.stringify(states.imperial.rows));
+  assert.equal(states.imperial.rows[1], 'inside 61°F → − 70°F + climate on outside 48°F');
+
+  // a step is one degree of those, each a half the car takes
+  tesla.did = [];
+  await click('#carp [data-step="1"]');
+  assert.equal(await text('#carp .cclim .ugt b'), '71°F');
+  await click('#carp [data-step="1"]');
+  assert.equal(await text('#carp .cclim .ugt b'), '72°F');
+  await waitFor(() => tesla.did.length === 1, { what: 'the temperature sent, in °C' });
+  out.stepped = tesla.did;
+  await ctx.key('KeyH');
+  await ctx.waitFor(`${find('#carDlg')}.open && ${find('#carDays .ccurve')}`, { what: 'the history, in miles' });
+  await ctx.settle();
+  await ctx.shot('09-miles', await rect('#carDlg'));
+  assert.ok(!/ km|\/km/.test(await text('#carDays')), 'no km left in it');
+  await ctx.key('KeyH');
+  await pick('#carDistance', 'car');
+  await pick('#carTemperature', 'car');
+  await waitFor(async () => !(await config()).units, { what: 'the car’s own again, nothing written' });
+  await now({ climate_state: { is_climate_on: false, inside_temp: 14, driver_temp_setting: 21 } });
 
   // ---- charged: a notification, and a click on it the card
   await ctx.evaluate(

@@ -67,18 +67,25 @@ const BOLT_SVG =
 const batterySvg = pct =>
   `<svg class="cbat" viewBox="0 0 24 12" width="24" height="12" aria-hidden="true"><rect x=".75" y=".75" width="20" height="10.5" rx="2.5"/><path d="M22.5 4v4"/><rect class="f" x="2.5" y="2.5" width="${Math.max(1, (pct / 100) * 16.5).toFixed(1)}" height="7" rx="1"/></svg>`;
 
-// ---- its numbers, in the car's own units -------------------------------------------------------------------------------
+// ---- its numbers, in the car's own units or the settings' (`units`), each with its unit ----------------------------------
 const carKm = (km, units, digits = 0) => {
   const said = (units?.miles ? km / 1.609344 : km).toFixed(digits);
 
   return `${Number(said).toLocaleString('en', { maximumFractionDigits: digits }).replace(/,/g, ' ')} ${units?.miles ? 'mi' : 'km'}`;
 };
 
+const carSpeed = (kmh, units) => (units?.miles ? `${Math.round(kmh / 1.609344)} mph` : `${kmh} km/h`);
+
 const carDeg = (celsius, units, digits = 0) => {
   const said = units?.fahrenheit ? (celsius * 9) / 5 + 32 : celsius;
 
-  return `${Number(said.toFixed(units?.fahrenheit ? 0 : digits))}°`;
+  return `${Number(said.toFixed(units?.fahrenheit ? 0 : digits))}°${units?.fahrenheit ? 'F' : 'C'}`;
 };
+
+/** A step of what the climate is set to, in °C: half a degree, or one of Fahrenheit's — to the half the car takes, which is
+ *  never another one of those. */
+const degStep = (celsius, by, units) =>
+  units?.fahrenheit ? Math.round(((Math.round((celsius * 9) / 5 + 32) + by - 32) / 1.8) * 2) / 2 : celsius + by / 2;
 
 /** The server's words as a sentence of the card's. */
 const carSays = words => words[0].toUpperCase() + words.slice(1);
@@ -235,7 +242,7 @@ function carHead(said) {
   const at = carAt(car);
 
   if (carAsleep(said)) return `Asleep${at && ` ${at}`}`;
-  if (car.driving) return drive.kmh ? `Driving, ${carKm(drive.kmh, units)}/h` : 'On the road';
+  if (car.driving) return drive.kmh ? `Driving, ${carSpeed(drive.kmh, units)}` : 'On the road';
   if (charge.state === 'starting') return 'Starting to charge';
   if (car.charging) return charge.limit == null ? 'Charging' : `Charging to ${charge.limit}%`;
   if (carLeft(car)) return `Left ${car.body.locked === false ? 'unlocked' : 'open'}${at && `, ${at}`}`;
@@ -326,14 +333,18 @@ function climateRow(said) {
   const set = carUi.temp ?? climate.set;
   const [least, most] = climate.range;
 
-  const step = (by, sign, says) =>
-    `<button type="button" data-step="${by}" aria-label="${says}" title="${says}"${said.doing || set + by < least || set + by > most ? ' disabled' : ''}>${sign}</button>`;
+  const step = (by, sign, word) => {
+    const to = degStep(set, by, units);
+    const says = `${units?.fahrenheit ? 'A' : 'Half a'} degree ${word}`;
+
+    return `<button type="button" data-step="${by}" aria-label="${says}" title="${says}"${said.doing || to < least || to > most ? ' disabled' : ''}>${sign}</button>`;
+  };
 
   const aim =
     !on || set == null
       ? ''
       : said.can.climate === 'on'
-        ? `<span class="ugt">${step(-0.5, '−', 'Half a degree less')}<b>${carDeg(set, units, 1)}</b>${step(0.5, '+', 'Half a degree more')}</span>`
+        ? `<span class="ugt">${step(-1, '−', 'less')}<b>${carDeg(set, units, 1)}</b>${step(1, '+', 'more')}</span>`
         : carDeg(set, units, 1);
 
   const now = inside == null ? '' : carDeg(inside, units);
@@ -819,17 +830,19 @@ async function carSend(path, body) {
 
 /** A step of the temperature: shown at once, sent once you stop. */
 function carStep(by) {
-  const climate = state.car?.car?.climate;
+  const { climate, units } = state.car?.car || {};
 
   if (!climate) return;
-  carUi.temp = Math.min(climate.range[1], Math.max(climate.range[0], (carUi.temp ?? climate.set) + by));
+  const to = degStep(carUi.temp ?? climate.set, by, units);
+
+  carUi.temp = Math.min(climate.range[1], Math.max(climate.range[0], to));
   clearTimeout(carUi.tempTimer);
   carDraw();
 
   carUi.tempTimer = setTimeout(carStepped, 900);
 }
 
-/** Sent after what the car is at: *Warm to 22°* pressed right on the step is asked first. */
+/** Sent after what the car is at: *Warm to 22°C* pressed right on the step is asked first. */
 function carStepped() {
   const celsius = carUi.temp;
 
@@ -991,7 +1004,7 @@ function carCurve(history) {
   const grid = [0, 50, 100]
     .map(
       pct =>
-        `<line class="g${pct ? '' : ' ax'}" x1="${CV.x0}" x2="${CV.x1}" y1="${yAt(pct)}" y2="${yAt(pct)}"/><text x="${CV.w - 2}" y="${yAt(pct) + 3.5}" text-anchor="end">${pct}${pct === 100 ? '%' : ''}</text>`,
+        `<line class="g${pct ? '' : ' ax'}" x1="${CV.x0}" x2="${CV.x1}" y1="${yAt(pct)}" y2="${yAt(pct)}"/><text x="${CV.w - 2}" y="${yAt(pct) + 3.5}" text-anchor="end">${pct}%</text>`,
     )
     .join('');
 
@@ -1055,7 +1068,7 @@ function carCurve(history) {
   const lim =
     limit == null
       ? ''
-      : `<line class="lim" x1="${CV.x0}" x2="${CV.x1}" y1="${yAt(limit)}" y2="${yAt(limit)}"/>${[0, 50, 100].some(pct => Math.abs(pct - limit) < 9) ? '' : `<text class="liml" x="${CV.w - 2}" y="${yAt(limit) + 3.5}" text-anchor="end">${limit}</text>`}`;
+      : `<line class="lim" x1="${CV.x0}" x2="${CV.x1}" y1="${yAt(limit)}" y2="${yAt(limit)}"/>${[0, 50, 100].some(pct => Math.abs(pct - limit) < 9) ? '' : `<text class="liml" x="${CV.w - 2}" y="${yAt(limit) + 3.5}" text-anchor="end">${limit}%</text>`}`;
 
   const words = `The battery over the last ${CAR_SPANS[days]}: from ${points[0]?.pct}% to ${last?.pct}%, ${history.charges.length} charge${history.charges.length === 1 ? '' : 's'}`;
 
