@@ -354,6 +354,9 @@ export default async function (ctx) {
       ),
       buttons: await buttons(),
       credits: await text('#carp .ccred'),
+      temps: await ctx.evaluate(
+        `[${find('#carp .cclim .ubar i')}?.style.width, ${find('#carp .cclim .ubar b')}?.style.left]`,
+      ),
     };
 
     await ctx.shot(`05-${name}`, await cardBox());
@@ -408,11 +411,12 @@ export default async function (ctx) {
   assert.equal(await ctx.evaluate(`${find('#carp')}.hidden`), true);
   await click('#sbCar .czz');
   assert.deepEqual(await buttons(), ['Wake it', 'Not now'], 'the bar’s word asks as the card’s');
-  tesla.naps = 1;
+  tesla.naps = 1000; // it wakes once it was seen waking
   tesla.set({ charge_state: { battery_level: 63 } });
   await click('#carp [data-car="yes"]');
   await ctx.waitFor(`/^Waking it/.test(${find('#carp .ugraph')}?.innerText || '')`, { what: 'it waking' });
   await ctx.shot('06-waking', await cardBox());
+  Object.assign(tesla, { naps: 1, waking: 1 });
 
   await ctx.waitFor(`/^Parked/.test(${find('#carp .uverd')}.innerText) && !window.peix.state().car?.doing`, {
     what: 'the car up, and read',
@@ -543,7 +547,15 @@ export default async function (ctx) {
   assert.equal(states.asleep.bar, '64% · asleep');
   assert.equal(states.asleep.says, 'Asleep at home. Locked.');
   assert.equal(states.asleep.rows.length, 1, 'asleep, the cabin is not measured');
-  assert.equal(states.climate.rows[1], 'climate − 21° + 16° inside · 9° outside');
+  assert.equal(states.climate.rows[1], 'inside 16° → − 21° + climate on outside 9°');
+  assert.equal(states.parked.rows[1], 'inside 14° climate off outside 9°');
+
+  assert.deepEqual(
+    states.parked.temps,
+    ['48.4%', '38%'],
+    'filled to the one inside, the tick outside’s, on −10° to 40°',
+  );
+
   assert.equal(states.wants.bar, '14% · unlocked !');
 
   assert.equal(

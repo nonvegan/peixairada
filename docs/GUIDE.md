@@ -290,7 +290,7 @@ Its battery on the status bar, its state on a card, and the controls you let it 
   Settings › Car or from a right-click on it. The battery is green, teal while it charges, amber when low, grey asleep. A
   `!` is something to look at: left open, a tyre low, the battery low.
 - **A click on it is the card**, made like the plan usage's panel: what the car is doing and where, the battery with its
-  limit, the climate, and when that was true. What is wrong is said too: what was left open, a tyre low. ↻ asks again.
+  limit, the temperature inside with a tick for the one outside (blue is cold, green mild, orange hot), and when that was true. What is wrong is said too: what was left open, a tyre low. ↻ asks again.
 - **Asleep, click *Asleep*** — on the card, or the word on the status bar — to wake it and have fresh numbers. It asks you
   first, as a wake is 2¢ and takes up to a minute.
 - **Its controls** are the card's row of marks, each lit by how it stands, with its name and that under it: the climate, the
@@ -307,7 +307,7 @@ shut every 30, and the car itself only while it charges (5) or drives (2): all f
 control pressed on a sleeping car asks before it wakes it.
 
 **What it costs**: Tesla charges your app for calls — 500 readings are a dollar, a wake is 2¢ — and takes $10 a month off
-the bill. The board counts them, shows the month as a thin bar at the card's foot and in Settings › Car, and slows itself rather than pass what you set there.
+the bill. The board counts them, shows the month as a short bar at the card's foot and in Settings › Car, and slows itself rather than pass what you set there.
 
 **Setting it up** takes an app of your own at Tesla, free to make. Settings › Car goes through it in four steps, and a
 fifth you can skip, each folding as it is done and the next one opening; all done they are one row, *Connected to Tesla*, with
