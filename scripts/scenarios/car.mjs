@@ -256,6 +256,23 @@ export default async function (ctx) {
     await ctx.shot(`03-settings-${index}`, await rect('#settings'));
   }
 
+  // what the intervals come to: 12 h open by 10 min, 10 h shut by 30, 1 h charging by 5, 1 h driving by 2 — as it is typed
+  assert.equal(await text('#carEst'), '$8.00');
+  assert.match(await text('#carEstRow small'), /^Tesla’s \$10 a month covers it\./);
+
+  const typed = async (sel, value) =>
+    ctx.evaluate(
+      `(() => { const el = ${find(sel)}; el.value = ${value}; el.dispatchEvent(new Event('input', { bubbles: true })); })()`,
+    );
+
+  await typed('#carOpenMin', 5);
+  assert.equal(await text('#carEst'), '$12.40');
+  assert.match(await text('#carEstRow small'), /^Past your \$10, so the board would read it less often\./);
+  await typed('#carBudget', 20);
+  assert.match(await text('#carEstRow small'), /^\$2\.40 of it on your bill\./);
+  await typed('#carBudget', 10);
+  await typed('#carOpenMin', 10);
+
   // the numbers: yours, held to what the server takes, a default not written
   await fill('#carOpenMin', 7);
   await waitFor(async () => (await config()).poll?.open === 7, { what: 'the interval' });

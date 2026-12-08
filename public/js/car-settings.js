@@ -422,6 +422,46 @@ function carBars({ app }, group) {
   return app.fleet?.paired === false || !app.key ? CAR_KEYLESS : '';
 }
 
+// a day to reckon by (2026-12-08): the board does not count its hours, nor has it seen the car's yet
+const CAR_DAY = { open: 12, shut: 10, charging: 1, driving: 1 }; // hours
+const TESLA_GIVES = 10; // dollars a month off the bill
+
+/** A month of readings at the intervals in the boxes, as they are typed, in dollars. */
+function carEstimate({ month }) {
+  const reads = CAR_NUMBERS.filter(([, part]) => part === 'poll').reduce((sum, [sel, part, key]) => {
+    const typed = Number($(sel).value);
+
+    return sum + (CAR_DAY[key] * 60) / (typed >= 1 ? typed : carSet(part, key));
+  }, 0);
+
+  const cost = reads * 30 * month.perRead;
+
+  return cost < 1 ? cost : Math.round(cost * 10) / 10; // not known closer than that
+}
+
+function carEstSync() {
+  const said = state.car;
+
+  if (!said?.month.perRead) return; // a server from before it
+  const cost = carEstimate(said);
+  const budget = Number($('#carBudget').value) || said.month.budget;
+
+  const words =
+    cost > budget
+      ? `Past your $${budget}, so the board would read it less often`
+      : cost > TESLA_GIVES
+        ? `$${(cost - TESLA_GIVES).toFixed(2)} of it on your bill`
+        : `Tesla’s $${TESLA_GIVES} a month covers it`;
+
+  $('#carEst').textContent = `$${cost.toFixed(2)}`;
+
+  $('#carEstRow small').textContent =
+    `${words}. For a day with the board open ${CAR_DAY.open} h, ${CAR_DAY.driving} h of driving and ${CAR_DAY.charging} h of charging; what you press is extra`;
+
+  $('#carReadRow small').textContent =
+    `Every ${carSet('poll', 'open')} min, about $${cost.toFixed(2)} a month. $${said.month.spent.toFixed(2)} so far in this one`;
+}
+
 function carMonthSync({ month }) {
   const share = amount => `${Math.min(100, (amount / month.budget) * 100).toFixed(1)}%`;
   const ends = new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth() + 1, 0));
@@ -450,7 +490,7 @@ function carSetSync() {
   if (!said?.defaults) return; // a server from before it
   const cfg = carCfg() || {};
   const off = cfg.off ? 'The car is off — the switch above' : '';
-  const { app, can, month } = said;
+  const { app, can } = said;
   const begun = !!cfg.clientId || !!cfg.off;
 
   if (!carPutting) $('#carOn').checked = begun && !cfg.off;
@@ -517,9 +557,7 @@ function carSetSync() {
   $('#carReadBtn').textContent = carFold.read ? 'Done' : 'Change';
   $('#carReadBtn').setAttribute('aria-expanded', String(carFold.read));
 
-  $('#carReadRow small').textContent =
-    `Every ${carSet('poll', 'open')} min. This month, $${month.spent.toFixed(2)} of $${month.budget}`;
-
+  carEstSync();
   carMonthSync(said);
 }
 
@@ -585,6 +623,10 @@ for (const sel of ['#carId', '#carDomain', '#carSecret']) {
   $(sel).addEventListener('keydown', event => {
     if (event.key === 'Enter') event.target.blur();
   });
+}
+
+for (const [sel, part] of CAR_NUMBERS) {
+  if (part !== 'alerts') $(sel).addEventListener('input', carEstSync);
 }
 
 for (const [sel, part, key] of CAR_NUMBERS) {
