@@ -219,7 +219,13 @@ export default async function (ctx) {
   await ctx.shot('03-keyless', await rect('#settings'));
   await ctx.evaluate(`${find('#settings')}.close()`);
   await click('#sbCar');
-  assert.equal(await ctx.evaluate(`!!${find('#carp .cpress')} || !!${find('#carp .utrack')}`), false, 'only shown');
+
+  // only shown: its buttons say how things stand, each the way to its own row
+  const pressable = () => ctx.evaluate(`[...document.querySelectorAll('#carp .cpress [data-do]')].length`);
+
+  assert.equal(await ctx.evaluate(`!!${find('#carp .utrack')}`), false, 'nothing is missing');
+  assert.equal(await ctx.evaluate(`document.querySelectorAll('#carp .cpress > .no').length`), 4);
+  assert.equal(await pressable(), 0, 'only shown');
   await ctx.settle();
   await ctx.shot('03-only-shown', await rect('#carp'));
   await click('#carp [data-car="set"]');
@@ -424,7 +430,7 @@ export default async function (ctx) {
   // what is under the rule, locked doors too, which are no button
   const buttons = () =>
     ctx.evaluate(
-      `[...document.querySelectorAll('#carp .ugraph button, #carp .cpress > span')].map(el => el.innerText.replace(/\\s+/g, ' ').trim())`,
+      `[...document.querySelectorAll('#carp .ugraph button')].map(el => el.innerText.replace(/\\s+/g, ' ').trim())`,
     );
 
   const state = async (name, change, knobs) => {
@@ -442,6 +448,9 @@ export default async function (ctx) {
         `[...document.querySelectorAll('#carp .uws .uw')].map(el => el.innerText.replace(/\\s+/g, ' ').trim())`,
       ),
       buttons: await buttons(),
+      barred: await ctx.evaluate(
+        `[...document.querySelectorAll('#carp .cpress > .no')].map(el => el.querySelector('b').textContent).join(', ')`,
+      ),
       credits: await text('#carp .ccred'),
       // what wears the green of a charge: the bar's battery and figure, the card's, and what is last of the bar's figures
       green: await ctx.evaluate(
@@ -567,6 +576,29 @@ export default async function (ctx) {
 
   // unlocking: off to begin with, when locked is no button; on, asked first
   assert.equal(await ctx.evaluate(`!!${find('#carp [data-do="unlock"]')}`), false);
+  await click('#carp [data-set="#carCtlUnlockRow"]');
+
+  await ctx.waitFor(`${find('#settings')}.open && ${find('#carCtlUnlockRow')}.classList.contains('sflash')`, {
+    what: 'its row',
+  });
+
+  await ctx.settle();
+  await ctx.shot('06-buttons', await rect('#settings'));
+
+  // each its place on the card and its use, apart
+  await click('#carShowCharging');
+  await click('#carCtlWindows');
+  await waitFor(async () => (await config()).controls?.windows === false, { what: 'the windows not allowed' });
+  await ctx.evaluate(`${find('#settings')}.close()`);
+  await click('#sbCar');
+  await ctx.waitFor(`${find('#carp [data-set="#carCtlWindowsRow"]')}`, { what: 'the windows only shown' });
+  out.twoWays = await buttons();
+  assert.deepEqual(out.twoWays, ['Climate Off', 'Windows Closed', 'Doors Locked'], 'the charge off the card');
+  await ctx.settle();
+  await ctx.shot('06-three', await cardBox());
+  await click('#carShowCharging');
+  await click('#carCtlWindows');
+  await waitFor(async () => (await config()).controls?.windows === undefined, { what: 'the windows allowed again' });
   await click('#carCtlUnlock');
   await waitFor(async () => (await config()).controls?.unlock === true, { what: 'its switch' });
   if (await ctx.evaluate(`${find('#carp')}.hidden`)) await click('#sbCar'); // a click elsewhere put it away
@@ -675,10 +707,16 @@ export default async function (ctx) {
   assert.equal(states.parked.says, 'Parked at home. Locked.');
   assert.match(states.charging.says, /^Charging to 80%\. Done at \d\d:\d\d, 11 kW\. Locked\.$/);
   assert.equal(states.driving.says, 'Driving, 87 km/h. To Work in 18 min, with 44% left.');
-  assert.deepEqual(states.unsaid.buttons, ['Climate Off', 'Windows Not known', 'Doors Locked'], 'there all the same');
-  assert.deepEqual(states.parked.buttons, ['Climate Off', 'Windows Closed', 'Doors Locked']);
+
+  assert.deepEqual(
+    states.unsaid.buttons,
+    ['Climate Off', 'Charge Unplugged', 'Windows Not known', 'Doors Locked'],
+    'there all the same',
+  );
+
+  assert.deepEqual(states.parked.buttons, ['Climate Off', 'Charge Unplugged', 'Windows Closed', 'Doors Locked']);
   assert.deepEqual(states.charging.buttons, ['Climate Off', 'Charge On', 'Windows Closed', 'Doors Locked']);
-  assert.ok(!states.driving.buttons.some(says => says.startsWith('Windows')), 'the windows are not for the road');
+  assert.equal(states.driving.barred, 'Charge, Windows, Doors', 'there, and not for the road');
   assert.match(states.parked.credits, /^usage credits \$\d\.\d\d of \$10$/);
 
   assert.match(
