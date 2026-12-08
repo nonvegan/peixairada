@@ -1,7 +1,8 @@
 // ---- the car (2026-12-07) ----------------------------------------------------------------------------------------------
 // Your Tesla as the server knows it (server/car/car.mjs; `state.car`, the `car` event): a segment on the status bar, its
 // parts yours to tick (`prefs.carParts`, 2026-12-08), a click on it the card over the bar (`#carp`, not modal), and ⌥⌘H a
-// dialog with the battery's last day or week, or the commands sent (`#carDlg`): nothing to press on the car there. Both are
+// dialog with its last day, week or month — the battery, the drives, the charges —, or the commands sent (`#carDlg`): nothing
+// to press on the car there. Both are
 // made of the plan usage's panel (2026-12-08; its classes, css/status-bar.css): a head, a line that says what is so, a row
 // with a bar for the battery and one for the climate, and what can be pressed under a rule. What is as it should be is not
 // said. What wants a look has a `!`, never red: red on the bar means a chat is asking you. The controls are there as Tesla
@@ -19,7 +20,7 @@ const carUi = {
   sliding: false, // the pointer has it: nothing is drawn over it
   side: 'days', // what the dialog shows: its days, or the log
   log: null, // the commands, as the server gave them last
-  days: null, // the history as loaded: {days, points, charges, km…}
+  days: null, // the history as loaded: {days, points, drives, charges, km…}
   daysBusy: false,
   daysFor: 0,
 };
@@ -475,7 +476,7 @@ const ACT_SAYS = {
   windowsClose: () => 'Close the windows',
   lock: () => 'Lock',
   unlock: () => 'Unlock',
-  trunk: () => 'The trunk', // no longer sent (2026-12-08), nor the lights: what was is in the log for its 40 days
+  trunk: () => 'The trunk', // no longer sent (2026-12-08), nor the lights: what was is in the log for its year
   flash: () => 'Flash the lights',
 };
 
@@ -507,15 +508,6 @@ function carLogHtml() {
     return '<p class="krnone">Nothing yet. What you press on the card is listed here, with what came of it.</p>';
   }
 
-  const days = new Map();
-
-  for (const act of log.acts) {
-    const day = dayOf(act.at);
-
-    if (!days.has(day)) days.set(day, []);
-    days.get(day).push(act);
-  }
-
   const row = act => {
     const under = [
       act.came === 'refused' && `Not done: ${act.words || 'no reason given'}`,
@@ -523,13 +515,31 @@ function carLogHtml() {
       act.woke && 'The car was woken for it',
     ].filter(Boolean);
 
-    return `<li class="uw"><div class="l1"><span class="n">${carIcon(ACT_ICON[act.what])}${act.came === 'done' ? '' : '!'}${esc(actWords(act, units))}</span><time>${hhmm(act.at)}</time></div>${under.length ? `<div class="l3"><span>${esc(under.join('. '))}</span></div>` : ''}</li>`;
+    return `<li><time>${hhmm(act.at)}</time><span class="n">${carIcon(ACT_ICON[act.what])}${act.came === 'done' ? '' : '!'}${esc(actWords(act, units))}</span><span>${esc(under.join('. '))}</span></li>`;
   };
 
-  return `<div class="clog" tabindex="0" role="region" aria-label="The commands this board sent">${[...days]
-    .map(([day, acts]) => `<h4>${esc(day)}</h4><ol>${acts.map(row).join('')}</ol>`)
-    .join('')}</div><p class="ugc">Sent from this board, not from your phone. Kept ${log.days} days.</p>`;
+  return `${carByDay('acts', 'The commands this board sent', log.acts, act => act.at, row)}<p class="ugc">Sent from this board, not from your phone. Kept a year.</p>`;
 }
+
+/** A list by its days, the newest first, as it is given; it scrolls by itself. */
+function carByDay(name, says, list, atOf, rowOf) {
+  const days = new Map();
+
+  for (const one of list) {
+    const day = dayOf(atOf(one));
+
+    if (!days.has(day)) days.set(day, []);
+    days.get(day).push(one);
+  }
+
+  return `<div class="clog ${name}" data-list="${name}" tabindex="0" role="region" aria-label="${says}">${[...days]
+    .map(([day, ones]) => `<h4>${esc(day)}</h4><ol>${ones.map(rowOf).join('')}</ol>`)
+    .join('')}</div>`;
+}
+
+// what Tesla gives (2026-12-08): the card's tooltip and Settings say it alike
+const TESLA_GIVES = 10; // dollars a month off the bill
+const GIVES_SAYS = `Tesla gives your app $${TESLA_GIVES} a month for free; 500 reads are a dollar`;
 
 /** The card's last line: what the month's calls came to, of the dollars Tesla takes off the bill or as many as Settings says,
  *  then the days and the settings, a mark each. */
@@ -548,7 +558,7 @@ function footRow(month) {
   const mark = (what, icon, says, tip) =>
     `<button type="button" class="cib" data-car="${what}" aria-label="${says}" title="${tip}">${carIcon(icon)}</button>`;
 
-  return `<div class="cfoot"><span class="ccred" title="${esc(`This month at Tesla: ${calls || 'nothing asked yet'}. It starts over on the 1st`)}"><span>usage credits</span><span class="ubar"><i style="width:max(${percent}%, ${month.spent ? 2 : 0}px);--u:var(--spend)"></i></span><span>${hotMark(percent)}<b>$${month.spent.toFixed(2)}</b> of $${month.budget}</span></span>${mark('more', 'days', 'History', 'History: its battery’s last days, the commands sent · ⌥⌘H')}${mark('set', 'set', 'Settings', 'Settings › Car')}</div>`;
+  return `<div class="cfoot"><span class="ccred" title="${esc(`${GIVES_SAYS}. This month: ${calls || 'nothing asked yet'}. It starts over on the 1st`)}"><span>usage credits</span><span class="ubar"><i style="width:max(${percent}%, ${month.spent ? 2 : 0}px);--u:var(--spend)"></i></span><span>${hotMark(percent)}<b>$${month.spent.toFixed(2)}</b> of $${month.budget}</span></span>${mark('more', 'days', 'History', 'History: its battery’s last days, the commands sent · ⌥⌘H')}${mark('set', 'set', 'Settings', 'Settings › Car')}</div>`;
 }
 
 // ---- the card's inside: the plan usage's panel (2026-12-08), its head, its first line, its rows, its foot --------------------
@@ -574,10 +584,15 @@ function carCard(said) {
 
   const words = `${esc(carHead(said))}.`;
 
-  const first =
+  // *Asleep* alone is what is pressed, not where it is (2026-12-08)
+  const first = `<b>${
     carWakes(said) && !said.doing
-      ? `<button type="button" class="czz" data-car="wake" title="Wake it, and read it again">${words}</button>`
-      : `<b>${words}</b>`;
+      ? words.replace(
+          'Asleep',
+          '<button type="button" class="czz" data-car="wake" title="Wake it, and read it again" aria-label="Asleep: wake it, and read it again">Asleep</button>',
+        )
+      : words
+  }</b>`;
 
   // a car you chose only to show has nothing missing
   const why = [...new Set(Object.values(said.can))].filter(
@@ -602,8 +617,11 @@ function carPut(box, html) {
       .filter(name => held.dataset[name])
       .map(name => `[data-${name}="${held.dataset[name]}"]`)[0];
 
+  const tops = [...box.querySelectorAll('.clog')].map(list => [list.dataset.list, list.scrollTop]);
+
   if (!setHtml(box, html)) return;
   fillAges(box);
+  for (const [name, top] of tops) if (top) box.querySelector(`.clog[data-list="${name}"]`)?.scrollTo(0, top);
   if (!held) return;
 
   const next =
@@ -627,6 +645,7 @@ function carDraw() {
 
 /** The server's word on the car: the bar, the card, the dialog, the settings. */
 function carTake(said) {
+  if (said?.turn < state.car?.turn) return; // said before what is shown, and late
   state.car = said;
   if (said?.car?.climate?.set === carUi.temp) carUi.temp = null; // done
   if (said?.car?.charge?.limit === carUi.limit && !carUi.sliding) carUi.limit = null;
@@ -936,8 +955,11 @@ addEventListener(
 addEventListener('resize', () => carUi.open && carPlace());
 
 // ---- its last days --------------------------------------------------------------------------------------------------------------
+const CAR_SPANS = { 1: 'day', 7: 'week', 30: 'month' };
+const carSpan = () => (Object.hasOwn(CAR_SPANS, prefs.carDays) ? prefs.carDays : 1);
+
 async function carDaysLoad() {
-  const days = prefs.carDays === 7 ? 7 : 1;
+  const days = carSpan();
 
   if (carUi.daysBusy) return;
   carUi.daysBusy = true;
@@ -952,15 +974,14 @@ async function carDaysLoad() {
   }
 
   carDaysDraw();
-  if ((prefs.carDays === 7 ? 7 : 1) !== days) carDaysLoad(); // the other picked meanwhile
+  if (carSpan() !== days) carDaysLoad(); // the other picked meanwhile
 }
 
-const CV = { w: 440, h: 168, x0: 4, x1: 408, y0: 10, y1: 142 };
-const CAR_GAP_MS = 2 * 3600_000; // further apart, what was between is not known: the line is dashed
+const CV = { w: 736, h: 206, x0: 4, x1: 704, y0: 10, y1: 180 };
 
 /** The battery over the span: charging green, on the road in what is spent's orange, parked grey; the limit a line. */
 function carCurve(history) {
-  const { from, to, points } = history;
+  const { from, to, points, drives } = history;
   const xAt = at => CV.x0 + ((Math.max(from, Math.min(to, at)) - from) / (to - from)) * (CV.x1 - CV.x0);
   const yAt = pct => CV.y1 - (pct / 100) * (CV.y1 - CV.y0);
   const limit = state.car?.car?.charge?.limit;
@@ -979,9 +1000,15 @@ function carCurve(history) {
     .map((point, index) => {
       const before = points[index];
 
-      const doing =
-        point.at - before.at > CAR_GAP_MS
-          ? 'gap'
+      // driven between the two, the first one parked again already on its charger at times
+      const unseen =
+        point.pct < before.pct && drives.some(drive => !drive.seen && drive.from < point.at && drive.to > before.at);
+
+      // what was between two readings far apart is not known
+      const doing = point.gap
+        ? 'gap'
+        : unseen
+          ? 'drive'
           : point.doing || (before.doing === 'charge' && point.pct > before.pct ? 'charge' : '');
 
       const [x1, y1, x2, y2] = [xAt(before.at), yAt(before.pct), xAt(point.at), yAt(point.pct)].map(value =>
@@ -996,20 +1023,31 @@ function carCurve(history) {
     ? `<path class="ln gap" d="M${xAt(last.at).toFixed(1)} ${yAt(last.pct).toFixed(1)}H${CV.x1}"/><circle class="end${last.doing === 'charge' ? ' charge' : ''}" cx="${xAt(last.at).toFixed(1)}" cy="${yAt(last.pct).toFixed(1)}" r="4"/>`
     : '';
 
-  const week = history.days === 7;
+  const { days } = history;
   const marks = [];
 
-  // the days' midnights, or every six hours — written where there is room
-  for (const at = new Date(from); at < to; week ? at.setDate(at.getDate() + 1) : at.setHours(at.getHours() + 6)) {
-    if (!marks.length) at.setHours(week ? 24 : Math.ceil((at.getHours() + 1) / 6) * 6, 0, 0, 0);
+  // every three hours, the days' midnights, or every fifth one's — written where there is room
+  for (
+    const at = new Date(from);
+    at < to;
+    days > 1 ? at.setDate(at.getDate() + (days > 7 ? 5 : 1)) : at.setHours(at.getHours() + 3)
+  ) {
+    if (!marks.length) at.setHours(days > 1 ? 24 : Math.ceil((at.getHours() + 1) / 3) * 3, 0, 0, 0);
     marks.push(+at);
   }
+
+  const markSays = at =>
+    days > 7
+      ? new Date(at).toLocaleDateString('en', { day: 'numeric', month: 'short' })
+      : days > 1
+        ? WD3[new Date(at).getDay()]
+        : hhmm(at);
 
   const ticks = marks
     .filter(at => at < to && xAt(at) < CV.x1 - 14 && xAt(at) > CV.x0 + 12)
     .map(
       at =>
-        `<line class="t" x1="${xAt(at).toFixed(1)}" x2="${xAt(at).toFixed(1)}" y1="${CV.y1}" y2="${CV.y1 + 4}"/><text x="${xAt(at).toFixed(1)}" y="${CV.y1 + 16}" text-anchor="middle">${week ? WD3[new Date(at).getDay()] : hhmm(at)}</text>`,
+        `<line class="t" x1="${xAt(at).toFixed(1)}" x2="${xAt(at).toFixed(1)}" y1="${CV.y1}" y2="${CV.y1 + 4}"/><text x="${xAt(at).toFixed(1)}" y="${CV.y1 + 16}" text-anchor="middle">${markSays(at)}</text>`,
     )
     .join('');
 
@@ -1018,14 +1056,39 @@ function carCurve(history) {
       ? ''
       : `<line class="lim" x1="${CV.x0}" x2="${CV.x1}" y1="${yAt(limit)}" y2="${yAt(limit)}"/>${[0, 50, 100].some(pct => Math.abs(pct - limit) < 9) ? '' : `<text class="liml" x="${CV.w - 2}" y="${yAt(limit) + 3.5}" text-anchor="end">${limit}</text>`}`;
 
-  const words = `The battery over the last ${week ? 'week' : 'day'}: from ${points[0]?.pct}% to ${last?.pct}%, ${history.charges.length} charge${history.charges.length === 1 ? '' : 's'}`;
+  const words = `The battery over the last ${CAR_SPANS[days]}: from ${points[0]?.pct}% to ${last?.pct}%, ${history.charges.length} charge${history.charges.length === 1 ? '' : 's'}`;
 
   return `<svg class="ccurve" viewBox="0 0 ${CV.w} ${CV.h}" role="img" aria-label="${esc(words)}">${grid}${lim}${line}${now}${ticks}<g class="chv"></g></svg>`;
 }
 
+/** What a km took, in the car's own units; nothing of a drive too short to say. */
+const carPerKm = (kwh, km, units) =>
+  kwh == null || km < 2
+    ? ''
+    : `${Math.round((kwh * 1000) / (units?.miles ? km / 1.609344 : km))} Wh/${units?.miles ? 'mi' : 'km'}`;
+
+/** A drive: when, how far, what it took of the battery. One not seen on the road is told by what it left (2026-12-08). */
+function driveRow(drive, units) {
+  const when = drive.on
+    ? `since ${hhmm(drive.from)}`
+    : drive.seen
+      ? `${hhmm(drive.from)}–${hhmm(drive.to)}`
+      : `by ${hhmm(drive.to)}`;
+
+  const tip = drive.seen
+    ? ''
+    : ` title="${esc(`The board did not see it on the road: some time between ${whenPast(drive.from)} and ${whenPast(drive.to)}, in one drive or more`)}"`;
+
+  return `<li${tip}><time>${when}</time><b>${carKm(drive.km, units, 1)}</b><span>${drive.pctFrom} → ${drive.pctTo}%</span><span>${carPerKm(drive.kwh, drive.km, units)}</span></li>`;
+}
+
+/** A charge: when, how much, from where to where, and the most it was seen to take. */
+const chargeRow = charge =>
+  `<li><time>${charge.kwh == null ? `by ${hhmm(charge.to)}` : `${hhmm(charge.from)}–${hhmm(charge.to)}`}</time><b>${charge.kwh == null ? '—' : `${charge.kwh.toFixed(1)} kWh`}</b><span>${charge.pctFrom} → ${charge.pctTo}%</span><span>${charge.kw ? `${charge.kw} kW` : ''}</span></li>`;
+
 function carDaysDraw() {
   const box = $('#carDays');
-  const days = prefs.carDays === 7 ? 7 : 1;
+  const days = carSpan();
   const history = carUi.days?.days === days ? carUi.days : null;
   const units = state.car?.car?.units;
 
@@ -1037,7 +1100,7 @@ function carDaysDraw() {
 
   const log = carUi.side === 'log';
 
-  const head = `<div class="uhd"><span id="carTitle">${esc(state.car?.name || state.car?.model || 'The car')}</span><span><button type="button" class="cib" data-car="close" title="Close · esc" aria-label="Close">×</button></span></div><div class="ugt">${sideTab('days', 'Battery')}${sideTab('log', 'Commands')}${log ? '' : `<span class="ugn">${tab(1, 'Day')}${tab(7, 'Week')}</span>`}</div>`;
+  const head = `<div class="uhd"><span id="carTitle">${esc(state.car?.name || state.car?.model || 'The car')}</span><span><button type="button" class="cib" data-car="close" title="Close · esc" aria-label="Close">×</button></span></div><div class="ugt">${sideTab('days', 'History')}${sideTab('log', 'Commands')}${log ? '' : `<span class="ugn">${tab(1, 'Day')}${tab(7, 'Week')}${tab(30, 'Month')}</span>`}</div>`;
 
   if (log) return carPut(box, head + carLogHtml());
 
@@ -1050,25 +1113,35 @@ function carDaysDraw() {
     );
   }
 
-  const kwh = history.charges.reduce((sum, charge) => sum + (charge.kwh || 0), 0);
-  const some = history.charges.some(charge => charge.kwh == null);
+  const { drives, charges } = history;
+  const kwh = charges.reduce((sum, charge) => sum + (charge.kwh || 0), 0);
+  const told = drives.filter(drive => drive.kwh != null);
+  const sum = (list, what) => list.reduce((total, one) => total + one[what], 0);
+  const perKm = told.length ? carPerKm(sum(told, 'kwh'), sum(told, 'km'), units) : '';
 
-  const row = (name, value, under) =>
-    `<div class="uw"><div class="l1"><span class="n">${name}</span><span class="p">${value}</span></div>${under}</div>`;
+  const side = (name, value, more, list) =>
+    `<section><div class="uw"><div class="l1"><span class="n">${name}</span><span class="p">${more ? `<small>${more}</small> ` : ''}${value}</span></div></div>${list}</section>`;
 
-  const charges = history.charges
-    .slice(-5)
-    .reverse()
-    .map(
-      charge =>
-        `<div class="l3"><span>${esc(whenPast(charge.from))}–${hhmm(charge.to)}</span><span>${charge.pctFrom} → ${charge.pctTo}%</span></div>`,
-    )
-    .join('');
+  const none = what => `<p class="krnone">No ${what} this ${CAR_SPANS[days]}.</p>`;
+
+  const driven = drives.length
+    ? carByDay(
+        `drives${days}`,
+        'The drives',
+        [...drives].reverse(),
+        drive => drive.to,
+        drive => driveRow(drive, units),
+      )
+    : none('drive');
+
+  const charged = charges.length
+    ? carByDay(`charges${days}`, 'The charges', [...charges].reverse(), charge => charge.to, chargeRow)
+    : none('charge');
 
   carPut(
     box,
     `${head}<div class="cgraph">${carCurve(history)}<div class="ckey" aria-hidden="true"><span><i class="charge"></i>charging</span><span><i class="drive"></i>driving</span><span><i></i>parked</span><span class="krsay"></span></div></div>` +
-      `<div class="uws">${row('driven', history.km == null ? '—' : carKm(history.km, units), '')}${row('charged', `${kwh.toFixed(1)} kWh${some ? ' +' : ''}`, charges)}</div>`,
+      `<div class="cruns">${side('driven', history.km == null ? '—' : carKm(history.km, units, history.km < 100 ? 1 : 0), perKm, driven)}${side('charged', `${kwh.toFixed(1)} kWh${charges.some(charge => charge.kwh == null) ? ' +' : ''}`, '', charged)}</div>`,
   );
 }
 
@@ -1102,7 +1175,7 @@ function carHover(event) {
   svg.querySelector('.chv').innerHTML =
     `<line x1="${cx.toFixed(1)}" x2="${cx.toFixed(1)}" y1="${CV.y0}" y2="${CV.y1}"/><circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="4"/>`;
 
-  say.innerHTML = `<b>${point.pct}%</b> ${esc(whenPast(point.at))}${point.doing ? ` · ${point.doing === 'charge' ? 'charging' : 'driving'}` : ''}`;
+  say.innerHTML = `<b>${point.pct}%</b> ${point.km == null ? '' : `${carKm(point.km, state.car?.car?.units)} · `}${esc(whenPast(point.at))}${point.doing ? ` · ${point.doing === 'charge' ? 'charging' : 'driving'}` : ''}`;
 }
 
 $('#carDays').addEventListener('pointermove', carHover);
