@@ -4,9 +4,9 @@
 // at Tesla, its form field by field; what Tesla gave you (the region, the ID, the secret — written, never read back); the
 // app registered and your account signed in. A fifth is yours to skip (`prefs.carNoKey`): the board's key on the car, which
 // its controls want and showing it does not — till it is there their switches are off and cannot be turned. All done, they
-// are one row, and a press away. Then what the bar shows, which buttons the card has and whether each may be used, what
-// calls you, home, the units, and behind a press how often it is read and what that costs. Everything but the bar's parts,
-// the card's buttons and the skip is the server's: `setup.car` for what is yours to set, its own files for what is secret.
+// are one row, and a press away. Then what the bar shows, which buttons the card has and which may be used, what
+// calls you, home, the units, and behind a press how often it is read and what that costs. Everything but the bar's parts
+// and the skip is the server's: `setup.car` for what is yours to set, its own files for what is secret.
 const carCfg = () => state.config?.car || null;
 
 const CAR_KEY_PATH = '/.well-known/appspecific/com.tesla.3p.public-key.pem';
@@ -440,10 +440,6 @@ const CAR_SWITCHES = [
   ['#carStopped', 'alerts', 'stopped'],
   ['#carLow', 'alerts', 'low'],
   ['#carLeftOpen', 'alerts', 'open'],
-  ['#carCtlClimate', 'controls', 'climate'],
-  ['#carCtlCharging', 'controls', 'charging'],
-  ['#carCtlWindows', 'controls', 'windows'],
-  ['#carCtlDoors', 'controls', 'doors'],
   ['#carCtlUnlock', 'controls', 'unlock'],
 ];
 
@@ -455,12 +451,23 @@ const carSet = (part, key) => {
 
 const CAR_KEYLESS = 'Once the car has the board’s key';
 
-const CAR_SHOWN = [
-  ['#carShowClimate', 'climate'],
-  ['#carShowCharging', 'charging'],
-  ['#carShowWindows', 'windows'],
-  ['#carShowDoors', 'doors'],
+// a button's switch has three stops (2026-12-08), a radio each: the stop itself is pressed, or the knob for the next one
+const CAR_STOPS = { hide: 'Hidden', show: 'Shown', use: 'Usable' };
+
+const CAR_TRI = [
+  ['#carCtlClimate', 'climate'],
+  ['#carCtlCharging', 'charging'],
+  ['#carCtlWindows', 'windows'],
+  ['#carCtlDoors', 'doors'],
 ];
+
+function carStop(sel, stop) {
+  const box = $(sel);
+
+  box.dataset.at = stop;
+  box.querySelector('.ctw').textContent = CAR_STOPS[stop];
+  box.querySelector(`[value="${stop}"]`).checked = true;
+}
 
 /** Why a group of controls cannot be turned on yet, or nothing. */
 function carBars({ app }, group) {
@@ -563,6 +570,12 @@ function carSetSync() {
   if (!carPutting) {
     for (const [sel, part, key] of CAR_NUMBERS) carBox(sel, String(carSet(part, key)));
     for (const [sel, part, key] of CAR_SWITCHES) $(sel).checked = carSet(part, key) && !carBars(said, key);
+
+    for (const [sel, group] of CAR_TRI) {
+      const stop = carSet('controls', group);
+
+      carStop(sel, stop === 'use' && carBars(said, group) ? 'show' : stop);
+    }
   }
 
   const left = carSet('alerts', 'open') ? '' : 'With the alert above on';
@@ -599,15 +612,18 @@ function carSetSync() {
     ['charging', 'Start, stop and the limit'],
     ['windows', 'Vent them, and close them. Never on the road'],
     ['doors', 'Lock them, when it was left unlocked'],
-    ['unlock', 'It asks you first, and never on the road'],
   ]) {
     const bars = carBars(said, group);
 
     carRow(CTL_ROW[group], off, bars || words);
-    $(CTL_ROW[group].replace(/Row$/, '')).disabled = !!(off || bars); // on the card it can be all the same
+    $(`${CTL_ROW[group]} [value="use"]`).disabled = !!(off || bars); // shown it can be all the same
   }
 
-  for (const [sel, button] of CAR_SHOWN) $(sel).checked = carShows(button);
+  carRow(
+    '#carCtlUnlockRow',
+    off || carBars(said, 'unlock') || (carSet('controls', 'doors') === 'use' ? '' : 'With the doors usable'),
+    'It asks you first, and never on the road',
+  );
 
   $('#carKeylessRow').hidden = !app.signedIn || !Object.keys(can).some(group => carBars(said, group) === CAR_KEYLESS);
 
@@ -710,8 +726,28 @@ for (const [sel, part, key] of CAR_SWITCHES) {
   $(sel).addEventListener('change', event => putCar({ [part]: { [key]: event.target.checked } }, event.target));
 }
 
-for (const [sel, button] of CAR_SHOWN) {
-  $(sel).addEventListener('change', event => setCarShown(button, event.target.checked));
+for (const [sel, group] of CAR_TRI) {
+  const box = $(sel);
+  let was = null;
+
+  const to = stop => {
+    carStop(sel, stop);
+    putCar({ controls: { [group]: stop } }, box);
+  };
+
+  box.addEventListener('change', event => to(event.target.value));
+
+  box.addEventListener('pointerdown', () => {
+    was = box.dataset.at;
+  });
+
+  // pressed where it stands: the next stop there is
+  box.addEventListener('click', event => {
+    if (!event.detail || (event.target.value ?? was) !== was) return;
+    const stops = [...box.querySelectorAll('input:enabled')].map(input => input.value);
+
+    if (stops.length) to(stops[(stops.indexOf(was) + 1) % stops.length]);
+  });
 }
 
 for (const [sel, key] of CAR_UNITS) {

@@ -399,19 +399,12 @@ const ACT_ICON = {
   unlock: 'unlocked',
 };
 
-// its buttons (2026-12-08): which the card has is the page's (`prefs.carButtons`), what may be done is the setup's (`can`)
+// its buttons (2026-12-08): each hidden, shown or usable by its switch in Settings (`can`)
 const CAR_BUTTONS = ['climate', 'charging', 'windows', 'doors'];
-const carShows = button => Array.isArray(prefs.carButtons) && prefs.carButtons.includes(button);
-
-function setCarShown(button, on) {
-  prefs.carButtons = CAR_BUTTONS.filter(one => (one === button ? on : carShows(one)));
-  savePrefs();
-  carDraw();
-}
 
 // why a button does nothing yet: its press is the way to its row in Settings
 const CAN_NOT = {
-  off: 'Not allowed yet',
+  off: 'Only shown',
   signin: 'Not signed in to Tesla',
   scope: 'Not ticked when you signed in to Tesla',
   pair: 'The car does not have the board’s key',
@@ -455,13 +448,13 @@ const BUTTON_OF = {
     what: body?.windows ? 'windowsClose' : 'windowsVent',
     not: driving && NOT_DRIVING,
   }),
-  doors: ({ body, driving }) => ({
+  doors: ({ body, driving }, can) => ({
     name: 'Doors',
     icon: body?.locked === false ? 'unlocked' : 'locked',
     lit: body?.locked === false,
     says: carStands(body?.locked, 'Locked', 'Unlocked'),
     what: body?.locked ? 'unlock' : 'lock',
-    by: body?.locked ? 'unlock' : 'doors',
+    by: body?.locked && can.doors === 'on' ? 'unlock' : 'doors',
     not: body?.locked && driving && NOT_DRIVING,
   }),
 };
@@ -476,8 +469,8 @@ const CTL_ROW = {
 
 /** The buttons the card has, always in the same places. One with nothing to press says how things stand, with no disc. */
 const carButtons = ({ car, can, doing }) =>
-  CAR_BUTTONS.filter(carShows).map(button => {
-    const { name, icon, lit, says, what, by = button, not } = BUTTON_OF[button](car);
+  CAR_BUTTONS.filter(button => can[button] !== 'hidden').map(button => {
+    const { name, icon, lit, says, what, by = button, not } = BUTTON_OF[button](car, can);
     const asking = doing?.what === what;
     const inside = `<i>${carIcon(icon)}</i><b>${name}</b><small>${asking ? 'Asking…' : says}</small>`;
     const look = lit ? ' lit' : '';

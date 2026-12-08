@@ -265,6 +265,7 @@
       box-shadow 0.12s;
   } /* the status bar's faces fold at once and come back fading, and none grows under the pointer */
   .pop input.sw::after,
+  #spCar .ctr :is(i, svg),
   #loops input.sw::after,
   #tline .tl-thumb {
     transition: none;
