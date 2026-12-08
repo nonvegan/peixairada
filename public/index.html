@@ -288,7 +288,7 @@
           <section class="sgrp" id="carLinked"><div class="slist" role="group" aria-label="Your Tesla account">
             <div class="srow set cstp" id="carLinkedRow" data-kw="tesla car account connected sign in out setup"><i class="cmark ok" role="img" aria-label="done">✓</i><span class="sl"><b>Connected to Tesla</b><small>…</small></span><span class="cbtns"><button type="button" class="btn" id="carOutBtn">Sign out</button><button type="button" class="btn" id="carSetupBtn" aria-expanded="false">Show the setup</button></span></div>
           </div><p class="sgf"><a href="#" data-consent>What you let the board do</a> is changed at Tesla.</p></section>
-          <p class="cintro"><b>Your Tesla on the board</b> Tesla lets a board read a car through an app its owner makes: yours, free, and made once. Four steps, one after the other.</p>
+          <p class="cintro"><b>Your Tesla on the board</b> Tesla lets a board read a car through an app its owner makes: yours, free, and made once. Four steps, and a fifth if you want its controls here.</p>
           <section class="sgrp cph" data-phase="key" data-kw="tesla car key address setup step"><h6 class="cphh"><button type="button" aria-expanded="false" aria-controls="cph-key"><i class="cmark" role="img">1</i><span class="cpht"><b>A key, and a web address for it</b><small></small></span><svg class="ic st cchev" viewBox="0 0 16 16" aria-hidden="true"><path d="m6 4 4 4-4 4"/></svg></button></h6><div class="cphb" id="cph-key">
             <p class="cphp">The board proves it is yours with a pair of keys. The private half stays on this computer. The public half has to be on a website of yours, where Tesla reads it.</p><div class="slist" role="group" aria-label="A key, and a web address for it">
               <div class="srow set" id="carKeyRow" data-kw="tesla car key pair public private sign command"><span class="sl"><b>The key</b><small>…</small></span><span class="cbtns"><button type="button" class="btn" id="carKeyMake">Make it</button><button type="button" class="btn" id="carKeyCopy">Copy the public half</button></span></div>
@@ -320,23 +320,22 @@
               <div class="srow set" id="carSignRow" data-kw="tesla car sign in account login out scopes permissions"><span class="sl"><b><span id="carSignWord">Sign in to Tesla</span></b><small>…</small></span><button type="button" class="btn" id="carSign">Sign in…</button></div>
             </div>
           </div></section>
+          <section class="sgrp cph" data-phase="pair" data-kw="tesla car key controls commands pair phone setup step"><h6 class="cphh"><button type="button" aria-expanded="false" aria-controls="cph-pair"><i class="cmark" role="img">5</i><span class="cpht"><b>Its controls, if you want them here</b><small></small></span><svg class="ic st cchev" viewBox="0 0 16 16" aria-hidden="true"><path d="m6 4 4 4-4 4"/></svg></button></h6><div class="cphb" id="cph-pair">
+            <p class="cphp">The board can already show your car. To heat it, charge it or lock it from here, the car has to know the board’s key. You add it once, in the Tesla app on your phone.</p><div class="slist" role="group" aria-label="Its controls, if you want them here">
+              <div class="srow set" id="carPairRow" data-kw="tesla car control command key pair phone virtual"><span class="sl"><b><span id="carPairWord">The board’s key, on the car</span></b><small>…</small></span><span class="cbtns"><button type="button" class="btn" id="carPairCopy">Copy the link</button><button type="button" class="btn" id="carPairLook">Look again</button></span></div>
+            </div><p class="sgf cmade"><span>Without it the board shows the car, and that is all.</span> <button type="button" class="btn" id="carPairSkip">Skip it</button></p>
+          </div></section>
         </div>
         <section class="sgrp"><h6 class="sgh" id="sgCar">On the board</h6><div class="slist" role="group" aria-labelledby="sgCar">
           <div class="srow set" id="carOnRow" data-kw="tesla car battery charge on off"><label class="sl" for="carOn"><b>Your Tesla on the board</b><small>…</small></label><input type="checkbox" class="sw" role="switch" id="carOn"></div>
           <div class="srow set wide" id="carPartsRow" data-kw="tesla car battery percent range cabin outside temperature asleep state segment parts status bar show"><span class="sl"><b>On the status bar</b><small>…</small></span><span class="schecks" id="carParts"></span></div>
         </div></section>
-        <section class="sgrp"><h6 class="sgh" id="sgCarCar">The car</h6><div class="slist" role="group" aria-labelledby="sgCarCar">
-          <div class="srow set" id="carPickRow" data-kw="tesla car pick vehicle model units"><label class="sl" for="carPick"><b>The car on the board</b><small>…</small></label><span class="ssel"><select id="carPick"></select></span></div>
-          <div class="srow set" id="carHomeRow" data-kw="tesla car home location where away"><span class="sl"><b>Home</b><small>…</small></span><span class="cbtns"><button type="button" class="btn" id="carHomeGone">Forget</button><button type="button" class="btn" id="carHome">Here, now</button></span></div>
-        </div></section>
-        <section class="sgrp"><h6 class="sgh" id="sgCarRead">How often it is read</h6><div class="slist" role="group" aria-labelledby="sgCarRead">
-          <div class="srow set" id="carOpenMinRow" data-kw="tesla car read poll interval minutes"><label class="sl" for="carOpenMin"><b>With the board open</b><small>…</small></label><span class="spct"><input type="number" id="carOpenMin" min="1" max="1440" step="1" inputmode="numeric" aria-label="With the board open, every so many minutes">min</span></div>
-          <div class="srow set" id="carShutMinRow" data-kw="tesla car read poll interval minutes"><label class="sl" for="carShutMin"><b>With the board shut</b><small>…</small></label><span class="spct"><input type="number" id="carShutMin" min="1" max="1440" step="1" inputmode="numeric" aria-label="With the board shut, every so many minutes">min</span></div>
-          <div class="srow set" id="carChargeMinRow" data-kw="tesla car read poll interval minutes charging"><label class="sl" for="carChargeMin"><b>While it charges</b><small>…</small></label><span class="spct"><input type="number" id="carChargeMin" min="1" max="1440" step="1" inputmode="numeric" aria-label="While it charges, every so many minutes">min</span></div>
-          <div class="srow set" id="carDriveMinRow" data-kw="tesla car read poll interval minutes driving"><label class="sl" for="carDriveMin"><b>While it drives</b><small>…</small></label><span class="spct"><input type="number" id="carDriveMin" min="1" max="1440" step="1" inputmode="numeric" aria-label="While it drives, every so many minutes">min</span></div>
-          <div class="srow set" id="carBudgetRow" data-kw="tesla car money dollars budget cost limit"><label class="sl" for="carBudget"><b>At most, a month</b><small>…</small></label><span class="spct">$<input type="number" id="carBudget" min="1" max="1000" step="1" inputmode="numeric" aria-label="At most, dollars a month"></span></div>
-          <div class="srow set cmonth" id="carMonth" data-kw="tesla car month money spent reads"></div>
-        </div><p class="sgf">A reading never wakes the car. Asleep, it is left to sleep, and the board says when what it shows was true.</p></section>
+        <section class="sgrp"><h6 class="sgh" id="sgCarCtl">Controls on the card</h6><div class="slist" role="group" aria-labelledby="sgCarCtl">
+          <div class="srow set" id="carKeylessRow" data-kw="tesla car control key"><span class="sl"><b>They want the board’s key on the car</b><small>A minute, with your phone</small></span><button type="button" class="btn" id="carKeyless">Add it…</button></div>
+          <div class="srow set" id="carCtlClimateRow" data-kw="tesla car control command climate heat cool temperature"><label class="sl" for="carCtlClimate"><b>Climate</b><small>…</small></label><input type="checkbox" class="sw" role="switch" id="carCtlClimate"></div>
+          <div class="srow set" id="carCtlChargingRow" data-kw="tesla car control command charge start stop limit"><label class="sl" for="carCtlCharging"><b>Charging</b><small>…</small></label><input type="checkbox" class="sw" role="switch" id="carCtlCharging"></div>
+          <div class="srow set" id="carCtlDoorsRow" data-kw="tesla car control command lock trunk flash"><label class="sl" for="carCtlDoors"><b>Lock, trunk and lights</b><small>…</small></label><input type="checkbox" class="sw" role="switch" id="carCtlDoors"></div>
+        </div><p class="sgf">Asleep, the car has to wake first, for 2¢: the card asks you.</p></section>
         <section class="sgrp"><h6 class="sgh" id="sgCarTell">Tell me when</h6><div class="slist" role="group" aria-labelledby="sgCarTell">
           <div class="srow set" id="carDoneRow" data-kw="tesla car alert notification charged done limit"><label class="sl" for="carDone"><b>It is charged</b><small>…</small></label><input type="checkbox" class="sw" role="switch" id="carDone"></div>
           <div class="srow set" id="carStoppedRow" data-kw="tesla car alert notification charging stopped interrupted"><label class="sl" for="carStopped"><b>Charging stopped early</b><small>…</small></label><input type="checkbox" class="sw" role="switch" id="carStopped"></div>
@@ -345,12 +344,19 @@
           <div class="srow set" id="carLeftRow" data-kw="tesla car alert notification unlocked open door window trunk away"><label class="sl" for="carLeftOpen"><b>It was left open or unlocked</b><small>…</small></label><input type="checkbox" class="sw" role="switch" id="carLeftOpen"></div>
           <div class="srow set sub" id="carOpenForRow" data-kw="tesla car alert unlocked open minutes"><label class="sl" for="carOpenFor"><b>After</b><small>…</small></label><span class="spct"><input type="number" id="carOpenFor" min="1" max="1440" step="1" inputmode="numeric" aria-label="Left open for this many minutes">min</span></div>
         </div></section>
-        <section class="sgrp"><h6 class="sgh" id="sgCarCtl">Controls on the card</h6><div class="slist" role="group" aria-labelledby="sgCarCtl">
-          <div class="srow set" id="carCtlClimateRow" data-kw="tesla car control command climate heat cool temperature"><label class="sl" for="carCtlClimate"><b>Climate</b><small>…</small></label><input type="checkbox" class="sw" role="switch" id="carCtlClimate"></div>
-          <div class="srow set" id="carCtlChargingRow" data-kw="tesla car control command charge start stop limit"><label class="sl" for="carCtlCharging"><b>Charging</b><small>…</small></label><input type="checkbox" class="sw" role="switch" id="carCtlCharging"></div>
-          <div class="srow set" id="carCtlDoorsRow" data-kw="tesla car control command lock trunk flash"><label class="sl" for="carCtlDoors"><b>Lock, trunk and lights</b><small>…</small></label><input type="checkbox" class="sw" role="switch" id="carCtlDoors"></div>
-          <div class="srow set" id="carPairRow" data-kw="tesla car control command key pair phone virtual"><span class="sl"><b><span id="carPairWord">The board’s key, added to the car</span></b><small>…</small></span><span class="cbtns"><button type="button" class="btn" id="carPairCopy">Copy the link</button><button type="button" class="btn" id="carPairLook">Look again</button></span></div>
-        </div><p class="sgf">A press on a sleeping car wakes it first, for 2¢, and asks you before it does.</p></section>
+        <section class="sgrp"><h6 class="sgh" id="sgCarCar">The car</h6><div class="slist" role="group" aria-labelledby="sgCarCar">
+          <div class="srow set" id="carPickRow" data-kw="tesla car pick vehicle model units"><label class="sl" for="carPick"><b>The car on the board</b><small>…</small></label><span class="ssel"><select id="carPick"></select></span></div>
+          <div class="srow set" id="carHomeRow" data-kw="tesla car home location where away"><span class="sl"><b>Home</b><small>…</small></span><span class="cbtns"><button type="button" class="btn" id="carHomeGone">Forget</button><button type="button" class="btn" id="carHome">Here, now</button></span></div>
+        </div></section>
+        <section class="sgrp"><h6 class="sgh" id="sgCarRead">Reading it</h6><div class="slist" id="carReads" role="group" aria-labelledby="sgCarRead">
+          <div class="srow set" id="carReadRow" data-kw="tesla car read poll often cost"><span class="sl"><b>How often, and what it costs</b><small>…</small></span><button type="button" class="btn" id="carReadBtn" aria-expanded="false" aria-controls="carReads">Change</button></div>
+          <div class="srow set" id="carOpenMinRow" data-kw="tesla car read poll interval minutes"><label class="sl" for="carOpenMin"><b>With the board open</b><small>…</small></label><span class="spct"><input type="number" id="carOpenMin" min="1" max="1440" step="1" inputmode="numeric" aria-label="With the board open, every so many minutes">min</span></div>
+          <div class="srow set" id="carShutMinRow" data-kw="tesla car read poll interval minutes"><label class="sl" for="carShutMin"><b>With the board shut</b><small>…</small></label><span class="spct"><input type="number" id="carShutMin" min="1" max="1440" step="1" inputmode="numeric" aria-label="With the board shut, every so many minutes">min</span></div>
+          <div class="srow set" id="carChargeMinRow" data-kw="tesla car read poll interval minutes charging"><label class="sl" for="carChargeMin"><b>While it charges</b><small>…</small></label><span class="spct"><input type="number" id="carChargeMin" min="1" max="1440" step="1" inputmode="numeric" aria-label="While it charges, every so many minutes">min</span></div>
+          <div class="srow set" id="carDriveMinRow" data-kw="tesla car read poll interval minutes driving"><label class="sl" for="carDriveMin"><b>While it drives</b><small>…</small></label><span class="spct"><input type="number" id="carDriveMin" min="1" max="1440" step="1" inputmode="numeric" aria-label="While it drives, every so many minutes">min</span></div>
+          <div class="srow set" id="carBudgetRow" data-kw="tesla car money dollars budget cost limit"><label class="sl" for="carBudget"><b>At most, a month</b><small>…</small></label><span class="spct">$<input type="number" id="carBudget" min="1" max="1000" step="1" inputmode="numeric" aria-label="At most, dollars a month"></span></div>
+          <div class="srow set cmonth" id="carMonth" data-kw="tesla car month money spent reads"></div>
+        </div><p class="sgf">A reading never wakes the car.</p></section>
       </div>
       <div class="spane" data-tab="usage" hidden role="tabpanel" id="spUsage" aria-labelledby="stUsage">
         <h5 class="sph">Usage</h5>
@@ -463,7 +469,6 @@
   <div class="lfoot" id="lunchFoot"></div>
 </dialog>
 <dialog id="carDlg" aria-labelledby="carTitle" tabindex="-1">
-  <div id="carNow"></div>
   <div id="carDays"></div>
 </dialog>
 <dialog id="zeGame" aria-label="Zé, the Bruce Lee of Barcelos — a game" tabindex="-1">

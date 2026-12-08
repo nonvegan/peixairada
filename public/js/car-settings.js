@@ -2,9 +2,11 @@
 // The way to a car on the board in four steps (2026-12-08; `carPhases`), each opening as the one before is done and
 // folding to what it came to: the key pair the board makes and an address of yours for its public half; the app you make
 // at Tesla, its form field by field; what Tesla gave you (the region, the ID, the secret — written, never read back); the
-// app registered and your account signed in. All done, the four are one row, and a press away. Then what the bar shows,
-// the car itself, how often it is read and what that costs, what calls you, and which controls the card has. Everything
-// but the bar's parts is the server's: `setup.car` for what is yours to set, its own files for what is secret.
+// app registered and your account signed in. A fifth is yours to skip (`prefs.carNoKey`): the board's key on the car, which
+// its controls want and showing it does not — till it is there their switches are off and cannot be turned. All done, they
+// are one row, and a press away. Then what the bar shows, which controls the card has, what calls you, home, and behind a
+// press how often it is read and what that costs. Everything but the bar's parts and the skip is the server's: `setup.car`
+// for what is yours to set, its own files for what is secret.
 const carCfg = () => state.config?.car || null;
 
 const CAR_KEY_PATH = '/.well-known/appspecific/com.tesla.3p.public-key.pem';
@@ -39,7 +41,11 @@ const carOut = url => (inApp ? post({ type: 'external', url }) : window.open(url
 
 const CAR_REGIONS = { eu: 'Europe', na: 'North America' };
 
-/** The four steps: their rows as `[row, done, what it is]`, and in a line what came of one that is done. */
+/** Whether the car takes the board's commands: it knows the key, or is of those that want none. */
+const carKeyed = app => !!app?.fleet?.paired || app?.fleet?.signed === false;
+
+/** The steps: their rows as `[row, done, what it is]`, and in a line what came of one that is done. The last is `extra`:
+ *  skipped, or with no control ticked at Tesla, it is not waited for. */
 function carPhases() {
   const cfg = carCfg() || {};
   const { app } = state.car || {};
@@ -75,11 +81,18 @@ function carPhases() {
       ],
       did: 'Registered, and signed in',
     },
+    {
+      id: 'pair',
+      extra: true,
+      skipped: !carKeyed(app) && (!!prefs.carNoKey || (!!app?.signedIn && !app.scopes.cmds && !app.scopes.charging)),
+      rows: [['#carPairRow', !!app?.signedIn && carKeyed(app), 'the key on the car']],
+      did: app?.fleet?.signed === false ? 'This car wants no key' : 'The car knows the board’s key',
+    },
   ].map(phase => ({ ...phase, done: phase.rows.every(([, done]) => done) }));
 }
 
 // as you left them: the setup once it is done, and each step opened or folded by hand — till it is done (`was`: which were)
-const carFold = { setup: false, phase: {}, was: null };
+const carFold = { setup: false, phase: {}, was: null, ready: false, read: false };
 
 /** Where a click that wants the car goes: its switch while off, else the first thing not done. */
 function carNextRow() {
@@ -87,6 +100,7 @@ function carNextRow() {
 
   return (
     carPhases()
+      .filter(({ extra }) => !extra)
       .flatMap(phase => phase.rows)
       .find(([, done]) => !done)?.[0] || (state.car?.state === 'nocar' ? '#carPickRow' : '#carOnRow')
   );
@@ -97,6 +111,7 @@ function carSettings(sel = carNextRow()) {
   const phase = carPhases().find(({ rows }) => rows.some(([row]) => row === sel));
 
   if (phase) Object.assign(carFold, { setup: true, phase: { ...carFold.phase, [phase.id]: true } });
+  if ($(sel)?.closest('#carReads')) carFold.read = true;
   carSetSync();
   settingsAt('car', sel);
 }
@@ -121,25 +136,29 @@ const CAR_SCOPES = [
   ['charging', 'its charging'],
 ];
 
-/** The steps as they stand: the first not done is open, the rest folded to a line; all done, one row for the four. */
+/** The steps as they stand: the first not done is open, the rest folded to a line; all done, one row for them. */
 function carPhasesSync(cfg, said) {
   const phases = carPhases();
-  const ready = phases.every(({ done }) => done);
-  const next = phases.find(({ done }) => !done);
+  const ready = phases.every(({ done, skipped }) => done || skipped);
+  const next = phases.find(({ done, skipped }) => !done && !skipped);
   const box = $('#carSetup');
   const keys = box.contains(document.activeElement) ? document.activeElement : null;
   const { was } = carFold;
 
-  // a step just done folds, whoever had opened it; the last of them folds the four
+  const more = !!was && phases.some(({ id, done }) => done && !was.has(id));
+  const folds = !!was && ready && (more || !carFold.ready);
+
+  // a step just done folds, whoever had opened it; the last of them folds them all
   for (const { id, done } of phases) if (was && done && !was.has(id)) delete carFold.phase[id];
-  if (was && ready && was.size < phases.length) Object.assign(carFold, { setup: false, phase: {} });
+  if (folds) Object.assign(carFold, { setup: false, phase: {} });
+  carFold.ready = ready;
   carFold.was = new Set(phases.filter(({ done }) => done).map(({ id }) => id));
   box.classList.toggle('done', ready);
   box.classList.toggle('open', carFold.setup);
   $('#carSetupBtn').textContent = carFold.setup ? 'Hide the setup' : 'Show the setup';
   $('#carSetupBtn').setAttribute('aria-expanded', String(carFold.setup));
 
-  for (const [index, { id, rows, done, did }] of phases.entries()) {
+  for (const [index, { id, rows, done, did, extra, skipped }] of phases.entries()) {
     const el = box.querySelector(`[data-phase="${id}"]`);
     const open = carFold.phase[id] ?? id === next?.id;
     const mark = el.querySelector('.cmark');
@@ -151,14 +170,19 @@ function carPhasesSync(cfg, said) {
     mark.classList.toggle('ok', done);
     mark.textContent = done ? '✓' : String(index + 1);
     mark.setAttribute('aria-label', done ? `step ${index + 1}, done` : `step ${index + 1}`);
-    el.querySelector('.cpht small').textContent = done ? did : `To do: ${left.join(', ')}`;
+
+    el.querySelector('.cpht small').textContent = done
+      ? did
+      : skipped
+        ? 'Skipped: the board only shows the car'
+        : `${extra ? 'Yours to skip' : 'To do'}: ${left.join(', ')}`;
   }
 
   // a step folded with the keys in it: they go on to the next one
   if (keys && !keys.getClientRects().length) box.querySelector('.cph.now .cphh button')?.focus({ preventScroll: true });
 
   // what folded was above what is read: the next step is in sight, or the one row there is now
-  if (was && was.size < carFold.was.size) {
+  if (folds || more) {
     (ready ? box : box.querySelector('.cph.now'))?.scrollIntoView({ block: 'nearest' });
   }
 
@@ -168,7 +192,9 @@ function carPhasesSync(cfg, said) {
 
   $('#carLinkedRow small').textContent = without.length
     ? `The board may not use ${without.join(', ')}: sign in again, in step 4, to change it`
-    : 'The board may read the car, see where it is and work its controls';
+    : carKeyed(app)
+      ? 'The board shows the car and works its controls'
+      : 'The board shows the car. Its controls are off: step 5';
 
   $('#carOutBtn').disabled = !!cfg.off;
 }
@@ -296,11 +322,13 @@ function carCarSync(cfg, said) {
 
   const units = car?.units;
 
+  $('#carPickRow').hidden = cars.length === 1 && !!app.picked; // nothing to pick
+
   carRow(
     '#carPickRow',
     off,
     units
-      ? `In its own units: ${units.miles ? 'mi' : 'km'}, ${units.fahrenheit ? '°F' : '°C'}, ${units.psi ? 'psi' : 'bar'}`
+      ? `In its own units: ${units.miles ? 'mi' : 'km'}, ${units.fahrenheit ? '°F' : '°C'}`
       : 'Its units are the car’s own',
   );
 
@@ -312,19 +340,26 @@ function carCarSync(cfg, said) {
       ? 'This car takes its commands unsigned'
       : fleet?.paired
         ? 'The car knows the board’s key'
-        : 'The board’s key, added to the car';
+        : 'The board’s key, on the car';
+
+  const noCmds = app.signedIn && !app.scopes.cmds && !app.scopes.charging;
 
   carRow(
     '#carPairRow',
-    off || (app.picked ? '' : 'Pick the car first') || (link ? '' : 'The key’s address first'),
+    off ||
+      (app.signedIn ? '' : 'Once you are signed in') ||
+      (app.picked ? '' : 'Pick the car first') ||
+      (link ? '' : 'The key’s address first') ||
+      (noCmds ? 'None of its controls was ticked when you signed in to Tesla' : ''),
     fleet?.signed === false
       ? 'Nothing to do here'
       : fleet?.paired
         ? 'Its controls work from the card'
-        : `For the controls alone: open ${link.replace('https://', '')} on your phone, with the Tesla app on it, and say yes there`,
+        : `Open ${link.replace('https://', '')} on the phone with your Tesla app, say yes there, then look again`,
   );
 
-  for (const sel of ['#carPairCopy', '#carPairLook']) $(sel).hidden = !!fleet?.paired || fleet?.signed === false;
+  for (const sel of ['#carPairCopy', '#carPairLook']) $(sel).hidden = carKeyed(app);
+  $('#carPairSkip').closest('.sgf').hidden = carKeyed(app) || !!prefs.carNoKey;
 
   const noPlace = !app.scopes.place
     ? 'You did not tick where the car is when you signed in'
@@ -371,6 +406,21 @@ const carSet = (part, key) => {
   return part ? (carCfg()?.[part]?.[key] ?? defaults[part][key]) : (carCfg()?.[key] ?? defaults[key]);
 };
 
+const CAR_KEYLESS = 'Once the car has the board’s key';
+
+/** Why a group of controls cannot be turned on yet, or nothing. */
+function carBars({ app }, group) {
+  if (!['climate', 'charging', 'doors'].includes(group)) return '';
+  if (!app.signedIn) return 'Once you are signed in to Tesla';
+
+  if (!app.scopes.cmds && !(group === 'charging' && app.scopes.charging)) {
+    return 'Not ticked when you signed in to Tesla';
+  }
+
+  if (app.fleet?.signed === false) return '';
+  return app.fleet?.paired === false || !app.key ? CAR_KEYLESS : '';
+}
+
 function carMonthSync({ month }) {
   const share = amount => `${Math.min(100, (amount / month.budget) * 100).toFixed(1)}%`;
   const ends = new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth() + 1, 0));
@@ -399,7 +449,7 @@ function carSetSync() {
   if (!said?.defaults) return; // a server from before it
   const cfg = carCfg() || {};
   const off = cfg.off ? 'The car is off — the switch above' : '';
-
+  const { app, can, month } = said;
   const begun = !!cfg.clientId || !!cfg.off;
 
   if (!carPutting) $('#carOn').checked = begun && !cfg.off;
@@ -419,15 +469,15 @@ function carSetSync() {
 
   if (!carPutting) {
     for (const [sel, part, key] of CAR_NUMBERS) carBox(sel, String(carSet(part, key)));
-    for (const [sel, part, key] of CAR_SWITCHES) $(sel).checked = carSet(part, key);
+    for (const [sel, part, key] of CAR_SWITCHES) $(sel).checked = carSet(part, key) && !carBars(said, key);
   }
 
   const left = carSet('alerts', 'open') ? '' : 'With the alert above on';
 
   for (const [sel, words] of [
-    ['#carOpenMinRow', 'Tesla’s copy of what the car said last: it costs the car nothing'],
-    ['#carShutMinRow', 'The same copy, for the alerts'],
-    ['#carChargeMinRow', 'The car itself: it is awake anyway'],
+    ['#carOpenMinRow', 'What the car last told Tesla. The car itself is asked while it charges or drives'],
+    ['#carShutMinRow', 'The same, for the alerts'],
+    ['#carChargeMinRow', 'The car itself'],
     ['#carDriveMinRow', 'The car itself'],
     ['#carBudgetRow', 'Tesla takes $10 a month off your app’s bill; 500 reads are a dollar'],
     ['#carDoneRow', 'At its limit, once'],
@@ -451,15 +501,22 @@ function carSetSync() {
     'Then once, till it is shut',
   );
 
-  const why = { scope: 'Not ticked when you signed in to Tesla', pair: 'The car does not know the board’s key yet' };
-
   for (const [sel, group, words] of [
     ['#carCtlClimateRow', 'climate', 'On, off and its temperature'],
     ['#carCtlChargingRow', 'charging', 'Start, stop and the limit'],
-    ['#carCtlDoorsRow', 'doors', 'Lock, the trunk (pressed twice) and a flash; unlocking stays on your phone'],
+    ['#carCtlDoorsRow', 'doors', 'Lock, open the trunk, flash the lights. Unlocking stays on your phone'],
   ]) {
-    carRow(sel, off, why[said.can[group]] ? `${words}. ${why[said.can[group]]}` : words);
+    carRow(sel, off || carBars(said, group), words);
   }
+
+  $('#carKeylessRow').hidden = !app.signedIn || !Object.keys(can).some(group => carBars(said, group) === CAR_KEYLESS);
+
+  $('#carReads').classList.toggle('shut', !carFold.read);
+  $('#carReadBtn').textContent = carFold.read ? 'Done' : 'Change';
+  $('#carReadBtn').setAttribute('aria-expanded', String(carFold.read));
+
+  $('#carReadRow small').textContent =
+    `Every ${carSet('poll', 'open')} min. This month, $${month.spent.toFixed(2)} of $${month.budget}`;
 
   carMonthSync(said);
 }
@@ -612,6 +669,15 @@ $('#spCar').addEventListener('click', async event => {
     const said = await carPost('pair', {}, button);
 
     if (said && !said.app.fleet?.paired) note(button, 'Not yet: the car does not have it');
+  } else if (button.id === 'carPairSkip') {
+    prefs.carNoKey = true;
+    savePrefs();
+    carSetSync();
+    carDraw();
+  } else if (button.id === 'carKeyless') carSettings('#carPairRow');
+  else if (button.id === 'carReadBtn') {
+    carFold.read = !carFold.read;
+    carSetSync();
   } else if (button.id === 'carHome') carPost('home', {}, button);
   else if (button.id === 'carHomeGone') carPost('home', { gone: true }, button);
 });

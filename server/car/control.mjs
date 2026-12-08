@@ -3,11 +3,12 @@
 // key added to the car on your phone. There is no unlock and no way to ask for one: that stays on the phone.
 // A car that wants its commands signed (most: `held.fleet.signed`) gets them signed here (server/car/signed.mjs), a
 // handshake first for each of its two subsystems; an older one Tesla's plain command. A sleeping car is woken only when
-// the press says so (`wake`), as that is the dearest call there is. What was asked is shown at once as expected, and the
-// car read a few seconds on says what came of it. One at a time; a command that went out and had no answer is never sent
-// again, and is said as one that may have been done. Each that went out is in the log (`noteAct`, 2026-12-08).
+// the press says so (`wake`), or is for just that (`carWake`): it is the dearest call there is. What was asked is shown at
+// once as expected, and the car read a few seconds on says what came of it. One at a time; a command that went out and had
+// no answer is never sent again, and is said as one that may have been done. Each that went out is in the log (`noteAct`,
+// 2026-12-08).
 import { randomBytes } from 'node:crypto';
-import { controlsNow, held, lookAtFleet, MIN_MS, sayCar, vehiclePath, vinNow } from './car.mjs';
+import { carPicked, carRead, controlsNow, held, lookAtFleet, MIN_MS, sayCar, vehiclePath, vinNow } from './car.mjs';
 import { noteAct } from './history.mjs';
 import { carText, isDriving } from './said.mjs';
 import {
@@ -22,7 +23,7 @@ import {
   readSession,
   signCommand,
 } from './signed.mjs';
-import { failure, privateKey, publicKey, teslaAsk } from './tesla.mjs';
+import { allowed, failure, privateKey, publicKey, teslaAsk } from './tesla.mjs';
 
 const ofSeconds = count => (count * MIN_MS) / 60; // read when asked: no module reads another’s binding at load
 const WAKE_S = 60; // how long a sleeping car is waited for; most are up in half of it
@@ -296,6 +297,45 @@ export async function carAct(body) {
     if (!error.maybe) throw error;
     held.soonAt = Date.now() + ofSeconds(AFTER_S); // the car itself says which
     throw failure(error.status, 'maybe', 'no answer came back: it may have been done all the same');
+  } finally {
+    held.doing = null;
+    sayCar();
+  }
+}
+
+/** Woken for what it says of itself now (2026-12-08): the car up, then read. It wants no key on the car, only Tesla's tick
+ *  for the commands. In the log, as what it costs is. */
+export async function carWake() {
+  const vin = carPicked();
+
+  if (!allowed('cmds')) throw failure(409, ...WHY.scope);
+  if (held.doing) throw failure(409, 'busy', 'the car is at something else — a moment');
+  const at = Date.now();
+  const log = (came, words) => vin === vinNow() && noteAct({ at, what: 'wake', came, words, woke: false });
+  let up = false;
+
+  held.doing = { what: 'wake', step: 'waking' };
+  sayCar();
+
+  try {
+    await held.reading;
+    await wake(vin);
+    up = true;
+    log('done');
+    step('reading');
+    held.pauseUntil = 0;
+
+    // up a moment before it answers: a few looks, and what Tesla last had meanwhile
+    for (let tries = 1; tries <= TRIES && vin === vinNow(); tries++) {
+      await carRead('ask');
+      if (held.error || held.awake) return;
+      await wait(AFTER_S);
+    }
+
+    throw failure(504, 'asleep', 'the car woke, but has not answered yet — ↻ in a moment');
+  } catch (error) {
+    if (!up) log('refused', error.message);
+    throw error;
   } finally {
     held.doing = null;
     sayCar();
