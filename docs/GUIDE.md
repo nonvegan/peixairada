@@ -275,8 +275,8 @@ Its battery on the status bar, its state on a card, and the controls you let it 
 - **Its controls** are the card's buttons, each with how it stands: the climate, the charge, the windows, the doors. A click
   changes it: shut windows are vented, as from Tesla's app, open ones closed, never on the road. One whose mark has no disc has nothing to
   press: the charge unplugged, say. With the climate on, − and + set its temperature; the charge limit is the mark on the battery,
-  dragged. In Settings › Tesla each has a switch with three stops: *Hidden*, *Shown* — it only says how things stand, and a click on it
-  goes to its switch — and *Usable*. **Unlocking is off until you turn it on** there; then a click on the locked doors asks first, and
+  dragged. In Settings › Tesla each has a switch with three stops: *Hidden*, *Shown* — it only says how things stand —
+  and *Usable*. **Unlocking is off until you turn it on** there; then a click on the locked doors asks first, and
   never works on the road.
 - **⌥⌘H, or the line mark at the card's foot**, is its last day, week or month: the battery, every drive — how far, what it
   took of the battery, its Wh/km — and every charge. A drive the board did not see on the road is told by what it left: *by 13:24*

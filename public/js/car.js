@@ -405,7 +405,7 @@ const ACT_ICON = {
 // its buttons (2026-12-08): each hidden, shown or usable by its switch in Settings (`can`)
 const CAR_BUTTONS = ['climate', 'charging', 'windows', 'doors'];
 
-// why a button does nothing yet: its press is the way to its row in Settings
+// why a button does nothing yet
 const CAN_NOT = {
   off: 'Only shown',
   signin: 'Not signed in to Tesla',
@@ -462,14 +462,6 @@ const BUTTON_OF = {
   }),
 };
 
-const CTL_ROW = {
-  climate: '#carCtlClimateRow',
-  charging: '#carCtlChargingRow',
-  windows: '#carCtlWindowsRow',
-  doors: '#carCtlDoorsRow',
-  unlock: '#carCtlUnlockRow',
-};
-
 /** The buttons the card has, always in the same places. One with nothing to press says how things stand, with no disc. */
 const carButtons = ({ car, can, doing }) =>
   CAR_BUTTONS.filter(button => can[button] !== 'hidden').map(button => {
@@ -477,15 +469,10 @@ const carButtons = ({ car, can, doing }) =>
     const asking = doing?.what === what;
     const inside = `<i>${carIcon(icon)}</i><b>${name}</b><small>${asking ? 'Asking…' : says}</small>`;
     const look = lit ? ' lit' : '';
+    const why = can[by] === 'on' ? not : `${CAN_NOT[can[by]] || CAN_NOT.off}: Settings › Tesla`;
 
-    if (can[by] !== 'on') {
-      const why = `${CAN_NOT[can[by]] || CAN_NOT.off}: Settings › Tesla`;
-
-      return `<button type="button" class="no${look}" data-set="${CTL_ROW[by]}" title="${why}">${inside}</button>`;
-    }
-
-    return not
-      ? `<button type="button" class="no${look}" disabled title="${not}">${inside}</button>`
+    return why
+      ? `<button type="button" class="no${look}" disabled title="${why}">${inside}</button>`
       : `<button type="button" class="${asking ? 'asking' : ''}${look}" data-do="${what}" title="${carSays(ASK_SAYS[what]({}))}"${doing ? ' disabled' : ''}>${inside}</button>`;
   });
 

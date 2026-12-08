@@ -455,10 +455,10 @@ const CAR_KEYLESS = 'Once the car has the board’s key';
 const CAR_STOPS = { hide: 'Hidden', show: 'Shown', use: 'Usable' };
 
 const CAR_TRI = [
-  ['#carCtlClimate', 'climate'],
-  ['#carCtlCharging', 'charging'],
-  ['#carCtlWindows', 'windows'],
-  ['#carCtlDoors', 'doors'],
+  ['#carCtlClimate', 'climate', 'On, off and its temperature'],
+  ['#carCtlCharging', 'charging', 'Start, stop and the limit'],
+  ['#carCtlWindows', 'windows', 'Vent them, and close them. Never on the road'],
+  ['#carCtlDoors', 'doors', 'Lock them, when it was left unlocked'],
 ];
 
 function carStop(sel, stop) {
@@ -607,16 +607,11 @@ function carSetSync() {
     'Then once, till it is shut',
   );
 
-  for (const [group, words] of [
-    ['climate', 'On, off and its temperature'],
-    ['charging', 'Start, stop and the limit'],
-    ['windows', 'Vent them, and close them. Never on the road'],
-    ['doors', 'Lock them, when it was left unlocked'],
-  ]) {
+  for (const [sel, group, words] of CAR_TRI) {
     const bars = carBars(said, group);
 
-    carRow(CTL_ROW[group], off, bars || words);
-    $(`${CTL_ROW[group]} [value="use"]`).disabled = !!(off || bars); // shown it can be all the same
+    carRow(`${sel}Row`, off, bars || words);
+    $(`${sel} [value="use"]`).disabled = !!(off || bars); // shown it can be all the same
   }
 
   carRow(
