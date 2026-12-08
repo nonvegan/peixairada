@@ -399,54 +399,99 @@ const ACT_ICON = {
   unlock: 'unlocked',
 };
 
-/** What can be pressed, always in the same order: a mark, lit while on, open or unlocked, its name, and how it
- *  stands. Locked is no button while unlocking is off in Settings, as it is to begin with. */
-function carButtons(said) {
-  const { car, can, doing } = said;
-  const { body, charge, climate } = car;
+// its buttons (2026-12-08): which the card has is the page's (`prefs.carButtons`), what may be done is the setup's (`can`)
+const CAR_BUTTONS = ['climate', 'charging', 'windows', 'doors'];
+const carShows = button => Array.isArray(prefs.carButtons) && prefs.carButtons.includes(button);
 
-  const slot = (what, icon, name, stands, lit) => {
-    const inside = `<i${lit ? ' class="lit"' : ''}>${carIcon(icon)}</i><b>${name}</b><small>${doing && doing.what === what ? 'Asking…' : stands}</small>`;
-
-    return what
-      ? `<button type="button" data-do="${what}" title="${esc(carSays(ASK_SAYS[what]({})))}"${doing ? ' disabled' : ''}>${inside}</button>`
-      : `<span title="Its switch is off in Settings › Car">${inside}</span>`;
-  };
-
-  return [
-    can.climate === 'on' && climate
-      ? slot(climate.on ? 'climateOff' : 'climateOn', 'fan', 'Climate', climate.on ? 'On' : 'Off', climate.on)
-      : '',
-    can.charging === 'on' && (car.charging || ['stopped', 'nopower'].includes(charge.state))
-      ? slot(
-          car.charging ? 'chargeStop' : 'chargeStart',
-          'bolt',
-          'Charge',
-          car.charging ? 'On' : 'Stopped',
-          car.charging,
-        )
-      : '',
-    // there while it is not known how they are too (2026-12-08): a car asleep since the board first read it has not said
-    can.windows === 'on' && body && !car.driving
-      ? slot(
-          body.windows ? 'windowsClose' : 'windowsVent',
-          body.windows ? 'windowOpen' : 'window',
-          'Windows',
-          body.windows == null ? 'Not known' : body.windows ? 'Open' : 'Closed',
-          body.windows,
-        )
-      : '',
-    body?.locked != null && (can.doors === 'on' || can.unlock === 'on')
-      ? slot(
-          body.locked ? can.unlock === 'on' && !car.driving && 'unlock' : can.doors === 'on' && 'lock',
-          body.locked ? 'locked' : 'unlocked',
-          'Doors',
-          body.locked ? 'Locked' : 'Unlocked',
-          !body.locked,
-        )
-      : '',
-  ].filter(Boolean);
+function setCarShown(button, on) {
+  prefs.carButtons = CAR_BUTTONS.filter(one => (one === button ? on : carShows(one)));
+  savePrefs();
+  carDraw();
 }
+
+// why a button does nothing yet: its press is the way to its row in Settings
+const CAN_NOT = {
+  off: 'Not allowed yet',
+  signin: 'Not signed in to Tesla',
+  scope: 'Not ticked when you signed in to Tesla',
+  pair: 'The car does not have the board’s key',
+};
+
+const CHARGE_STANDS = {
+  charging: 'On',
+  starting: 'Starting',
+  stopped: 'Stopped',
+  nopower: 'No power',
+  complete: 'At its limit',
+  unplugged: 'Unplugged',
+};
+
+const NOT_DRIVING = 'Not while it drives';
+const carStands = (is, yes, no) => (is == null ? 'Not known' : is ? yes : no);
+
+/** Each as the car has it now: its mark, lit while on, open or unlocked; how it stands; what a press does, whose switch
+ *  lets it (`by`), and why there is nothing to press just now (`not`). */
+const BUTTON_OF = {
+  climate: ({ climate }) => ({
+    name: 'Climate',
+    icon: 'fan',
+    lit: climate?.on,
+    says: carStands(climate?.on, 'On', 'Off'),
+    what: climate?.on ? 'climateOff' : 'climateOn',
+  }),
+  charging: ({ charge, charging }) => ({
+    name: 'Charge',
+    icon: 'bolt',
+    lit: charging,
+    says: CHARGE_STANDS[charge.state] || 'Not known',
+    what: charging ? 'chargeStop' : 'chargeStart',
+    not: { complete: 'Raise its limit to charge on', unplugged: 'Plug it in first' }[charge.state],
+  }),
+  windows: ({ body, driving }) => ({
+    name: 'Windows',
+    icon: body?.windows ? 'windowOpen' : 'window',
+    lit: body?.windows,
+    says: carStands(body?.windows, 'Open', 'Closed'),
+    what: body?.windows ? 'windowsClose' : 'windowsVent',
+    not: driving && NOT_DRIVING,
+  }),
+  doors: ({ body, driving }) => ({
+    name: 'Doors',
+    icon: body?.locked === false ? 'unlocked' : 'locked',
+    lit: body?.locked === false,
+    says: carStands(body?.locked, 'Locked', 'Unlocked'),
+    what: body?.locked ? 'unlock' : 'lock',
+    by: body?.locked ? 'unlock' : 'doors',
+    not: body?.locked && driving && NOT_DRIVING,
+  }),
+};
+
+const CTL_ROW = {
+  climate: '#carCtlClimateRow',
+  charging: '#carCtlChargingRow',
+  windows: '#carCtlWindowsRow',
+  doors: '#carCtlDoorsRow',
+  unlock: '#carCtlUnlockRow',
+};
+
+/** The buttons the card has, always in the same places. One with nothing to press says how things stand, with no ground. */
+const carButtons = ({ car, can, doing }) =>
+  CAR_BUTTONS.filter(carShows).map(button => {
+    const { name, icon, lit, says, what, by = button, not } = BUTTON_OF[button](car);
+    const asking = doing?.what === what;
+    const inside = `${carIcon(icon)}<b>${name}</b><small>${asking ? 'Asking…' : says}</small>`;
+    const look = lit ? ' lit' : '';
+
+    if (can[by] !== 'on') {
+      const why = `${CAN_NOT[can[by]] || CAN_NOT.off}: Settings › Car`;
+
+      return `<button type="button" class="no${look}" data-set="${CTL_ROW[by]}" title="${why}">${inside}</button>`;
+    }
+
+    return not
+      ? `<button type="button" class="no${look}" disabled title="${not}">${inside}</button>`
+      : `<button type="button" class="${asking ? 'asking' : ''}${look}" data-do="${what}" title="${carSays(ASK_SAYS[what]({}))}"${doing ? ' disabled' : ''}>${inside}</button>`;
+  });
 
 /** The card's foot: what can be pressed — in its place, what is being asked of you, or how far the car is with waking. */
 function carPressable(said) {
@@ -470,7 +515,7 @@ function carPressable(said) {
   const buttons = carButtons(said);
 
   return buttons.length
-    ? `<div class="ugraph"><div class="cpress${buttons.length > 3 ? ' two' : ''}">${buttons.join('')}</div></div>`
+    ? `<div class="ugraph"><div class="cpress" style="--n:${buttons.length === 4 ? 2 : buttons.length}">${buttons.join('')}</div></div>`
     : '';
 }
 
