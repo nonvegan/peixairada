@@ -1040,7 +1040,7 @@ const groupRect = half => {
 // music player (2026-12-06).
 function postPane(session, place = placeOf(session)) {
   if (!inApp) return;
-  const shut = !!document.querySelector('dialog[open], #sbPanel > *, #props.over, #musicp:not([hidden])') || skillsOn() || loopsOn(); // Skills or Loops has the chat's column (2026-12-12): no page over it
+  const shut = !!document.querySelector('dialog[open], #sbPanel > *, #props.over, #musicp:not([hidden]), #carp:not([hidden])') || skillsOn() || loopsOn(); // Skills or Loops has the chat's column (2026-12-12): no page over it
 
   const panes = shut
     ? []
