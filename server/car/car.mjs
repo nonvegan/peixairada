@@ -14,7 +14,7 @@ import { nativeNotify } from '../notify.mjs';
 import { setup } from '../setup.mjs';
 import { broadcast, sseClients } from '../sse.mjs';
 import { carKept, notificationsOn, saveState, setCarKept } from '../state.mjs';
-import { forgetReads, noteRead } from './history.mjs';
+import { forgetReads, lastAct, noteRead } from './history.mjs';
 import {
   CAR_PARTS,
   carAlerts,
@@ -659,6 +659,7 @@ export function carSummary() {
     parkedAt: held.parkedAt,
     reading: !!held.reading,
     doing: held.doing,
+    last: shown ? lastAct() : null, // the command before, and what came of it
     error: shown ? held.error : null,
     can: controlsNow(),
     month: {

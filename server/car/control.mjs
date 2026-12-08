@@ -5,9 +5,10 @@
 // handshake first for each of its two subsystems; an older one Tesla's plain command. A sleeping car is woken only when
 // the press says so (`wake`), as that is the dearest call there is. What was asked is shown at once as expected, and the
 // car read a few seconds on says what came of it. One at a time; a command that went out and had no answer is never sent
-// again, and is said as one that may have been done.
+// again, and is said as one that may have been done. Each that went out is in the log (`noteAct`, 2026-12-08).
 import { randomBytes } from 'node:crypto';
 import { controlsNow, held, lookAtFleet, MIN_MS, sayCar, vehiclePath, vinNow } from './car.mjs';
+import { noteAct } from './history.mjs';
 import { carText, isDriving } from './said.mjs';
 import {
   COMMANDS,
@@ -82,7 +83,12 @@ const ACTS = {
     comes: ({ percent }) => part('charge', { limit: percent }),
   },
   lock: { group: 'doors', plain: 'door_lock', comes: () => part('body', { locked: true }) },
-  trunk: { group: 'doors', plain: 'actuate_trunk', body: () => ({ which_trunk: 'rear' }) },
+  trunk: {
+    group: 'doors',
+    plain: 'actuate_trunk',
+    body: () => ({ which_trunk: 'rear' }),
+    was: () => (held.now?.body?.open ? Number(held.now.body.open.includes('trunk')) : null), // one command opens and shuts it
+  },
   flash: { group: 'doors', plain: 'flash_lights' },
 };
 
@@ -251,12 +257,24 @@ export async function carAct(body) {
   const asleep = () => failure(409, 'wake', 'the car is asleep');
 
   if (held.awake === false && body.wake !== true) throw asleep();
+  const at = Date.now();
+  const value = args.celsius ?? args.percent ?? act.was?.() ?? null;
+  let woke = false;
+
+  /** In the log, under the car it was asked of: another picked meanwhile has its own. */
+  const log = (came, words) => vin === vinNow() && noteAct({ at, what, value, came, words, woke });
+
+  const up = () => {
+    woke = true;
+    return wake(vin);
+  };
+
   held.doing = { what, step: 'sending' };
   sayCar();
 
   try {
     await held.reading;
-    if (held.awake === false) await wake(vin);
+    if (held.awake === false) await up();
     step('sending');
 
     try {
@@ -265,14 +283,16 @@ export async function carAct(body) {
       if (error.why !== 'asleep') throw error;
       held.awake = false; // asleep since it was last read
       if (body.wake !== true) throw asleep();
-      await wake(vin);
+      await up();
       step('sending');
       await send(vin, what, args);
     }
 
     if (vin === vinNow() && held.now) act.comes?.(args)?.(held.now);
     held.soonAt = Date.now() + ofSeconds(AFTER_S);
+    log('done');
   } catch (error) {
+    if (error.why !== 'wake') log(error.maybe ? 'unsure' : 'refused', error.maybe ? undefined : error.message); // asleep is a question
     if (!error.maybe) throw error;
     held.soonAt = Date.now() + ofSeconds(AFTER_S); // the car itself says which
     throw failure(error.status, 'maybe', 'no answer came back: it may have been done all the same');
