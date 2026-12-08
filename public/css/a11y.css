@@ -59,6 +59,7 @@
     .pop .sfam,
     .cib,
     #carp .ugt button,
+    #carp .cpress > button,
     #carDlg .ugt button,
     #tmaker :is(.tmtab, .tmseg button, .tmr, .tmp, .slink),
     #tpaint .tptabs button,

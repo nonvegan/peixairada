@@ -283,7 +283,7 @@ Spotify gives an app of one's own the songs of your own playlists only: one of s
 ## Your Tesla
 
 Its battery on the status bar, its state on a card, and the controls you let it have — nothing of it shows until Settings
-› Car is set up.
+› Car is set up, and the switch at its top takes all of it away again.
 
 - **On the status bar**, left of the machine's meters, what you tick of it: its name, the battery, its %, the range, the cabin's
   temperature, the one outside, what it is doing (charging and to what, asleep, on the road, unlocked). Tick them in
@@ -293,7 +293,8 @@ Its battery on the status bar, its state on a card, and the controls you let it 
   limit, the climate, and when that was true. What is wrong is said too: what was left open, a tyre low. ↻ asks again.
 - **Asleep, click *Asleep*** — on the card, or the word on the status bar — to wake it and have fresh numbers. It asks you
   first, as a wake is 2¢ and takes up to a minute.
-- **Its controls** are the card's buttons: the climate, start or stop the charge, lock, the trunk, flash the lights. With the
+- **Its controls** are the card's row of marks, each lit by how it stands, with its name and that under it: the climate, the
+  charge while it is plugged in, the doors, the trunk, the lights. A click changes it. With the
   climate on, − and + beside its temperature; the charge limit is the mark on the battery, dragged. Each group is a switch
   in Settings. The trunk asks first. Unlocking stays on your phone.
 - **⌥⌘H, or *History* on the card**, is the battery's last day or week: the km driven, the charges and their kWh. Its
