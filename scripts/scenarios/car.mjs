@@ -84,7 +84,9 @@ export default async function (ctx) {
   assert.equal(await ctx.evaluate(`!!${find('#sbCar')}`), false, 'no car, nothing on the bar');
   await ctx.key('KeyH');
   await ctx.waitFor(`${find('#settings')}.open && !${find('#spCar')}.hidden`, { what: 'Settings › Car' });
-  assert.ok(await ctx.evaluate(`${find('#carRegionRow')}.classList.contains('sflash')`), 'on its first step');
+  assert.ok(await ctx.evaluate(`${find('#carGrantRow')}.classList.contains('sflash')`), 'on what Tesla’s form wants');
+  assert.equal(await text('#carOrigin'), 'A site of yours');
+  assert.equal(await ctx.evaluate(`${find('#carOriginCopy')}.hidden`), true, 'none to copy yet');
   await ctx.settle();
   assert.equal(await marks(), '1234567');
   await ctx.shot('01-unset', await rect('#settings'));
@@ -112,6 +114,8 @@ export default async function (ctx) {
   await waitFor(async () => (await marks())[4] === '✓', { what: 'the key found at its address' });
   await click('#carReg');
   await waitFor(async () => (await marks())[5] === '✓', { what: 'registered' });
+  assert.equal(await text('#carOrigin'), `https://${DOMAIN}`, 'the form’s origin is the key’s address');
+  assert.match(await text('#carKeyRow small'), /^On this computer, fingerprint [0-9a-f]{12}\. /);
   await ctx.settle();
   await ctx.shot('02-registered', await rect('#settings'));
   await ctx.evaluate(`window.open = url => { window.wentTo = url; }`);
@@ -122,6 +126,12 @@ export default async function (ctx) {
   out.landed = (await (await fetch(url)).text()).match(/<h1>([^<]*)/)?.[1];
   await waitFor(async () => (await marks()) === '✓✓✓✓✓✓✓', { what: 'signed in' });
   await ctx.waitFor(`${find('#sbCar b')}`, { what: 'the car on the bar' });
+  // what Tesla's form wants is out of the way once signed in, and a press away
+  assert.equal(await ctx.evaluate(`${find('#carForm')}.hidden`), true, 'the form is done with');
+  await click('#carFormBtn');
+  assert.equal(await ctx.evaluate(`${find('#carForm')}.hidden`), false, 'and here again');
+  await click('#carFormBtn');
+  assert.equal(await ctx.evaluate(`${find('#carForm')}.hidden`), true);
   assert.deepEqual(await config(), { region: 'eu', clientId: tesla.clientId, domain: DOMAIN });
 
   // the car: the only one is the one; home from where it stands
