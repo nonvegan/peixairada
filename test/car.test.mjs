@@ -281,7 +281,7 @@ test('what the copy of a real car does not say is what it was, and a drive has t
   const { tesla, srv } = await board();
 
   await listen(srv);
-  const first = await withCar(srv, tesla, { poll: { open: 1, shut: 1 } });
+  const first = await withCar(srv, tesla, { poll: { open: 1, shut: 1 }, controls: { windows: 'use' } });
   const lives = () => tesla.calls['GET vehicle_data'] || 0;
   const copied = car => car.src === 'copy' && !car.reading;
   const before = lives();
@@ -395,7 +395,7 @@ test('the sign-in’s scopes hold: no place, no controls, and each says so', asy
   const car = await withCar(srv, tesla);
 
   assert.deepEqual(car.app.scopes, { data: true, place: false, cmds: false, charging: false });
-  assert.deepEqual(car.can, { climate: 'scope', charging: 'scope', windows: 'scope', doors: 'scope', unlock: 'off' });
+  assert.deepEqual(car.can, { climate: 'scope', charging: 'scope', windows: 'off', doors: 'scope', unlock: 'off' });
   assert.equal(car.car.where.at, null);
   assert.equal((await srv.post('/api/car/home')).body.why, 'scope');
   assert.equal((await srv.post('/api/car/act', { do: 'lock' })).body.why, 'scope');
@@ -407,7 +407,7 @@ test('the sign-in’s scopes hold: no place, no controls, and each says so', asy
 test('the controls, signed and checked by the car: sealed or not, and what it says no to', async () => {
   const { tesla, srv } = await board();
 
-  await withCar(srv, tesla, { controls: { unlock: true } });
+  await withCar(srv, tesla, { controls: { windows: 'use', unlock: true } });
   const act = body => srv.post('/api/car/act', body);
 
   tesla.set({ vehicle_state: { locked: false }, charge_state: { charging_state: 'Stopped' } });
@@ -540,7 +540,7 @@ test('an older car’s plain commands, and a car whose way was not known', async
   const { tesla, srv } = await board();
 
   tesla.signed = false;
-  const car = await withCar(srv, tesla);
+  const car = await withCar(srv, tesla, { controls: { windows: 'use' } });
 
   assert.equal(car.app.fleet.signed, false);
   assert.equal((await srv.post('/api/car/act', { do: 'climateOn' })).status, 200);
