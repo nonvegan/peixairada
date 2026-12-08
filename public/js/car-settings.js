@@ -397,6 +397,7 @@ const CAR_SWITCHES = [
   ['#carLeftOpen', 'alerts', 'open'],
   ['#carCtlClimate', 'controls', 'climate'],
   ['#carCtlCharging', 'controls', 'charging'],
+  ['#carCtlWindows', 'controls', 'windows'],
   ['#carCtlDoors', 'controls', 'doors'],
   ['#carCtlUnlock', 'controls', 'unlock'],
 ];
@@ -411,7 +412,7 @@ const CAR_KEYLESS = 'Once the car has the board’s key';
 
 /** Why a group of controls cannot be turned on yet, or nothing. */
 function carBars({ app }, group) {
-  if (!['climate', 'charging', 'doors', 'unlock'].includes(group)) return '';
+  if (!['climate', 'charging', 'windows', 'doors', 'unlock'].includes(group)) return '';
   if (!app.signedIn) return 'Once you are signed in to Tesla';
 
   if (!app.scopes.cmds && !(group === 'charging' && app.scopes.charging)) {
@@ -545,6 +546,7 @@ function carSetSync() {
   for (const [sel, group, words] of [
     ['#carCtlClimateRow', 'climate', 'On, off and its temperature'],
     ['#carCtlChargingRow', 'charging', 'Start, stop and the limit'],
+    ['#carCtlWindowsRow', 'windows', 'Vent them, and close them. Never on the road'],
     ['#carCtlDoorsRow', 'doors', 'When it was left unlocked'],
     ['#carCtlUnlockRow', 'unlock', 'From the card too. It asks you first, and never on the road'],
   ]) {

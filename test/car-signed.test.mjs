@@ -280,6 +280,8 @@ test('every command is in its domain, byte for byte', () => {
   assert.equal(COMMANDS.chargeLimit({ percent: 80 }).bytes.toString('hex'), '12042a020850');
   assert.equal(COMMANDS.chargeStart().bytes.toString('hex'), '120432021200');
   assert.equal(COMMANDS.chargeStop().bytes.toString('hex'), '120432022a00');
+  assert.equal(COMMANDS.windowsVent().bytes.toString('hex'), '12059202021a00');
+  assert.equal(COMMANDS.windowsClose().bytes.toString('hex'), '12059202022200');
   assert.equal(COMMANDS.lock().bytes.toString('hex'), '1001');
   assert.equal(COMMANDS.unlock().bytes.toString('hex'), '1000'); // RKE_ACTION_UNLOCK is 0, and is there all the same
 

@@ -231,7 +231,7 @@ test('the sign-in’s scopes hold: no place, no controls, and each says so', asy
   const car = await withCar(srv, tesla);
 
   assert.deepEqual(car.app.scopes, { data: true, place: false, cmds: false, charging: false });
-  assert.deepEqual(car.can, { climate: 'scope', charging: 'scope', doors: 'scope', unlock: 'off' });
+  assert.deepEqual(car.can, { climate: 'scope', charging: 'scope', windows: 'scope', doors: 'scope', unlock: 'off' });
   assert.equal(car.car.where.at, null);
   assert.equal((await srv.post('/api/car/home')).body.why, 'scope');
   assert.equal((await srv.post('/api/car/act', { do: 'lock' })).body.why, 'scope');
@@ -260,6 +260,8 @@ test('the controls, signed and checked by the car: sealed or not, and what it sa
       { do: 'chargeLimit', percent: 90 },
       { do: 'chargeStart' },
       { do: 'chargeStop' },
+      { do: 'windowsVent' },
+      { do: 'windowsClose' },
       { do: 'lock' },
       { do: 'unlock' },
     ]) {
@@ -275,6 +277,8 @@ test('the controls, signed and checked by the car: sealed or not, and what it sa
       'chargeLimit 90',
       'chargeStart',
       'chargeStop',
+      'windowsVent',
+      'windowsClose',
       'lock',
       'unlock',
     ]);
@@ -284,6 +288,9 @@ test('the controls, signed and checked by the car: sealed or not, and what it sa
   const on = (await act({ do: 'climateOn' })).body;
 
   assert.equal(on.car.climate.on, true);
+  const aired = (await act({ do: 'windowsVent' })).body.car.body;
+
+  assert.deepEqual([aired.windows, aired.open], [true, ['all four windows']]);
   await until(srv, car => car.car.climate.on && !car.car.climate.guess, 'the car’s own word');
 
   tesla.refuse.climateOn = 'too_cold';
@@ -295,6 +302,7 @@ test('the controls, signed and checked by the car: sealed or not, and what it sa
   tesla.set({ drive_state: { shift_state: 'D', speed: 20 } });
   await srv.post('/api/car/read');
   assert.equal((await act({ do: 'unlock' })).body.why, 'driving', 'never unlocked on the road');
+  assert.equal((await act({ do: 'windowsClose' })).body.why, 'driving', 'nor its windows moved');
   tesla.set({ drive_state: { shift_state: null, speed: null } });
   await srv.post('/api/car/read');
   tesla.refuse = { lock: 'open' };
@@ -317,7 +325,7 @@ test('the controls, signed and checked by the car: sealed or not, and what it sa
   const { acts } = (await srv.api('/api/car/log')).body;
 
   assert.deepEqual(
-    acts.slice(0, 8).map(({ what, value, came, words }) => [what, value, came, words]),
+    acts.slice(0, 9).map(({ what, value, came, words }) => [what, value, came, words]),
     [
       ['lock', null, 'refused', 'the car does not know the board’s key yet — Settings › Car'],
       ['lock', null, 'refused', acts[1].words],
@@ -325,6 +333,7 @@ test('the controls, signed and checked by the car: sealed or not, and what it sa
       ['lock', null, 'done', null],
       ['lock', null, 'refused', 'the car said no: something is open'],
       ['climateOn', null, 'refused', 'the car said no: too_cold'],
+      ['windowsVent', null, 'done', null],
       ['climateOn', null, 'done', null],
       ['unlock', null, 'done', null],
     ],
@@ -371,6 +380,9 @@ test('an older car’s plain commands, and a car whose way was not known', async
 
   assert.equal(car.app.fleet.signed, false);
   assert.equal((await srv.post('/api/car/act', { do: 'climateOn' })).status, 200);
+  assert.equal((await srv.post('/api/car/act', { do: 'windowsVent' })).status, 200);
+  assert.equal((await srv.post('/api/car/act', { do: 'windowsClose' })).status, 200);
+  assert.deepEqual(tesla.did.splice(1), ['windowsVent', 'windowsClose']);
   assert.deepEqual(tesla.did, ['climateOn']);
   assert.equal(tesla.calls['POST signed_command'], undefined);
 

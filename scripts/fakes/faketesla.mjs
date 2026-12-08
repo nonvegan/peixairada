@@ -169,6 +169,10 @@ export async function startFakeTesla({ asleep = false, deny = false, grant = nul
       Object.assign(charge, { charging_state: 'Stopped', charger_power: 0, minutes_to_full_charge: 0 });
     }
 
+    if (what === 'windowsVent' || what === 'windowsClose') {
+      for (const name of ['fd', 'fp', 'rd', 'rp']) body[`${name}_window`] = what === 'windowsVent' ? 1 : 0;
+    }
+
     if (what === 'lock') body.locked = true;
     if (what === 'unlock') body.locked = false;
     fake.did.push(value === undefined ? what : `${what} ${value}`);
@@ -194,6 +198,7 @@ export async function startFakeTesla({ asleep = false, deny = false, grant = nul
     if (field === 14) return ['temperature', floatOf(said.get(6))];
     if (field === 6) return [said.has(2) ? 'chargeStart' : 'chargeStop'];
     if (field === 5) return ['chargeLimit', said.get(1)];
+    if (field === 34) return [said.has(3) ? 'windowsVent' : said.has(4) ? 'windowsClose' : 'unknown'];
     return ['unknown'];
   };
 
@@ -349,6 +354,7 @@ export async function startFakeTesla({ asleep = false, deny = false, grant = nul
     charge_start: () => ['chargeStart'],
     charge_stop: () => ['chargeStop'],
     set_charge_limit: body => ['chargeLimit', body.percent],
+    window_control: body => [{ vent: 'windowsVent', close: 'windowsClose' }[body.command] || 'unknown'],
     door_lock: () => ['lock'],
     door_unlock: () => ['unlock'],
   };

@@ -113,6 +113,15 @@ function openIn(block) {
   return [...open.filter(one => !windows.includes(one)).map(([, words]) => words), 'all four windows'];
 }
 
+const WINDOWS = OPENINGS.map(([name]) => name).filter(name => name.endsWith('_window'));
+
+/** The body with its windows vented or shut, as they should be once they were told to. */
+export const windowsTo = (body, windows) => ({
+  ...body,
+  windows,
+  open: [...body.open.filter(words => !words.includes('window')), ...(windows ? ['all four windows'] : [])],
+});
+
 const TYRES = ['fl', 'fr', 'rl', 'rr']; // front left, front right, back left, back right
 
 function bodyOf(block, now) {
@@ -123,6 +132,7 @@ function bodyOf(block, now) {
   const body = {
     locked: flag(block.locked),
     open: openIn(block),
+    windows: WINDOWS.some(name => num(block[name]) != null) ? WINDOWS.some(name => num(block[name]) > 0) : null, // any open
     known: OPENINGS.some(([name]) => num(block[name]) != null), // nothing open, or nothing said
     odoKm: times(num(block.odometer, 0, 5e6), KM, 1),
     tyres: tyres.some(bar => bar != null) ? tyres : null,
