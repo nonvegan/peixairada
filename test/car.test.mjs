@@ -7,6 +7,7 @@ import './env.mjs';
 import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { connect, createServer } from 'node:net';
 import { join } from 'node:path';
 import { carNow, setUpApp, signIn, withCar } from '../lib/testcar.mjs';
 import { sleep, startTestServer, waitFor } from '../lib/testserver.mjs';
@@ -170,6 +171,56 @@ test('a landing that is no sign-in’s, one you said no to, and a secret that is
   assert.match(await signIn(srv), /refused/);
   car = await carNow(srv);
   assert.match(car.app.login.error, /client secret is not this app/);
+});
+
+/** What a knock on a port of this computer's finds: `open`, or why not. */
+const knock = port =>
+  new Promise(resolve => {
+    const socket = connect(port, '127.0.0.1');
+
+    socket.on('connect', () => {
+      socket.destroy();
+      resolve('open');
+    });
+
+    socket.on('error', error => resolve(error.code));
+  });
+
+test('the sign-in’s listener is there while one waits, and at no other time', async () => {
+  const other = createServer();
+
+  await new Promise(resolve => other.listen(0, '127.0.0.1', resolve));
+  const { port } = other.address();
+  const { tesla, srv } = await board({}, { TESLA_REDIRECT_PORT: String(port) });
+
+  await setUpApp(srv, tesla);
+  const login = async () => (await carNow(srv)).app.login;
+
+  // something else on its port: said, and no sign-in begun
+  assert.equal((await srv.post('/api/car/login')).body.why, 'port');
+  assert.deepEqual([(await login()).waiting, (await login()).taken], [false, true]);
+  await new Promise(resolve => other.close(resolve));
+  assert.equal(await knock(port), 'ECONNREFUSED');
+
+  const { url } = (await srv.post('/api/car/login')).body;
+
+  assert.equal(await knock(port), 'open');
+
+  assert.deepEqual(await login(), {
+    waiting: true,
+    taken: false,
+    error: null,
+    redirect: `http://localhost:${port}/callback`,
+  });
+
+  await (await fetch(url)).text();
+  assert.equal(await knock(port), 'ECONNREFUSED', 'signed in');
+  assert.equal((await login()).waiting, false);
+
+  await srv.post('/api/car/login');
+  assert.equal(await knock(port), 'open');
+  await srv.post('/api/car/logout');
+  assert.equal(await knock(port), 'ECONNREFUSED', 'let go of half way');
 });
 
 test('the page gets no VIN, no place, no token', async () => {

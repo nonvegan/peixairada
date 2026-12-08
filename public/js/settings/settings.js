@@ -96,6 +96,7 @@ function settingsTab(tab) {
   if (sset.tab === 'chat') loadChatSet();
   if (sset.tab === 'lunch') loadLunchSet();
   if (sset.tab === 'car') loadCarSet();
+  else carSetupFold();
   if (sset.tab === 'usage') loadTracking(); // how much is kept, as it is now
 
   if (sset.tab === 'term') {

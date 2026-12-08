@@ -316,8 +316,8 @@ rather than pass what you set there. Under the intervals is what they come to a 
 the board open 12 hours, an hour of driving and one of charging. What you press comes on top.
 
 **Setting it up** takes an app of your own at Tesla, free to make. Settings › Car goes through it in four steps, and a
-fifth you can skip, each folding as it is done and the next one opening; all done they are one row, *Connected to Tesla*, with
-*Show the setup* to see them again.
+fifth you can skip, each folding as it is done and the next one opening; all done they are one row, *Connected to Tesla*. A
+click on it, or its chevron, shows them again; they fold by themselves as you leave the pane.
 
 1. **A key, and a web address for it.** *Make it* makes a key pair. *Copy the public half* is what you publish at
    `https://<your address>/.well-known/appspecific/com.tesla.3p.public-key.pem` (below, if you have no site). *Look* says

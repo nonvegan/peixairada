@@ -92,7 +92,16 @@ function carPhases() {
 }
 
 // as you left them: the setup once it is done, and each step opened or folded by hand — till it is done (`was`: which were)
-const carFold = { setup: false, phase: {}, was: null, ready: false, read: false };
+const carFold = { setup: false, phase: {}, was: null, ready: false, read: false, waiting: false };
+
+/** Done and looked at: it is one row again, by itself (2026-12-08) — the pane left, or Settings closed. */
+function carSetupFold() {
+  if (!carFold.ready || !carFold.setup) return;
+  Object.assign(carFold, { setup: false, phase: {} });
+  carSetSync();
+}
+
+$('#settings').addEventListener('close', () => $('#settings').open || carSetupFold());
 
 /** Where a click that wants the car goes: its switch while off, else the first thing not done. */
 function carNextRow() {
@@ -146,16 +155,18 @@ function carPhasesSync(cfg, said) {
   const { was } = carFold;
 
   const more = !!was && phases.some(({ id, done }) => done && !was.has(id));
-  const folds = !!was && ready && (more || !carFold.ready);
+  const { waiting, error } = said.app.login;
+  const back = carFold.waiting && !waiting && !error; // signed in again
+  const folds = !!was && ready && (more || back || !carFold.ready);
 
   // a step just done folds, whoever had opened it; the last of them folds them all
   for (const { id, done } of phases) if (was && done && !was.has(id)) delete carFold.phase[id];
   if (folds) Object.assign(carFold, { setup: false, phase: {} });
-  carFold.ready = ready;
+  Object.assign(carFold, { ready, waiting });
   carFold.was = new Set(phases.filter(({ done }) => done).map(({ id }) => id));
   box.classList.toggle('done', ready);
   box.classList.toggle('open', carFold.setup);
-  $('#carSetupBtn').textContent = carFold.setup ? 'Hide the setup' : 'Show the setup';
+  $('#carSetupBtn').title = carFold.setup ? 'Hide the setup' : 'Show the setup';
   $('#carSetupBtn').setAttribute('aria-expanded', String(carFold.setup));
 
   for (const [index, { id, rows, done, did, extra, skipped }] of phases.entries()) {
@@ -242,6 +253,7 @@ function carAppSync(cfg, said) {
   $('#carOrigin').textContent = cfg.domain ? `https://${cfg.domain}` : 'Your address, from step 1';
   $('#carOrigin').classList.toggle('none', !cfg.domain);
   $('[data-copy="#carOrigin"]').hidden = !cfg.domain;
+  $('#carMade').closest('.sgf').hidden = !!cfg.clientId;
 
   // 3: what it gave you
   carRow('#carRegionRow', off, 'Where your Tesla account is');
@@ -287,7 +299,24 @@ function carAppSync(cfg, said) {
 
   $('#carSignRow small').classList.toggle('serr', !off && !app.signedIn && !login.waiting && !!login.error);
   $('#carSign').textContent = app.signedIn || login.waiting ? 'Sign in again…' : 'Sign in…';
+  carListenSync(login, off);
   carPhasesSync(cfg, said);
+}
+
+/** The callback server's mark (2026-12-08), as Settings › Music has it: on while a sign-in waits for Tesla's page to send you
+ *  back, off else, or its port taken by something else — the dot's colour said in its words too. */
+function carListenSync({ waiting, taken, redirect }, off) {
+  const mark = $('#carListen');
+  const where = redirect ? new URL(redirect).host : 'its port';
+
+  mark.hidden = !!off;
+  mark.dataset.state = waiting ? 'on' : taken ? 'taken' : 'off';
+
+  mark.querySelector('span').textContent = waiting
+    ? `Callback server: listening on ${where}`
+    : taken
+      ? `Callback server: ${where} is taken by something else`
+      : 'Callback server: off — it opens when you sign in';
 }
 
 /** A Cloudflare Worker that serves the public half and nothing else, whole: pasted as it is. */
@@ -669,7 +698,8 @@ const copySay = async (button, text, words) => {
 };
 
 $('#spCar').addEventListener('click', async event => {
-  const button = event.target.closest('button, a');
+  // the row with the setup under it is the chevron's, but for its own buttons
+  const button = event.target.closest('button, a') || (event.target.closest('#carLinkedRow') && $('#carSetupBtn'));
 
   if (!button || button.disabled) return;
 

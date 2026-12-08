@@ -577,5 +577,5 @@ export const loginState = () => ({
   waiting: !!tesla.login,
   taken: tesla.portTaken,
   error: tesla.loginError,
-  redirect: REDIRECT,
+  redirect: tesla.login?.redirect || REDIRECT,
 });
