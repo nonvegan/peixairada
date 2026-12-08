@@ -410,13 +410,17 @@ export default async function (ctx) {
     },
   });
 
-  // asleep: Tesla's copy as it was, nothing measured, nothing woken
+  // asleep: Tesla's copy as it was, its last temperatures too, nothing woken
   await state('asleep', { ...unplugged, drive_state: { shift_state: null, speed: null } });
   tesla.asleep = true;
   const wakes = tesla.calls['POST wake_up'] || 0;
 
   await state('asleep');
   assert.equal(tesla.calls['POST wake_up'] || 0, wakes, 'a reading wakes nothing');
+  await menuRow('Cabin temperature');
+  assert.equal(await barSays(), '64% · 14° · asleep', 'on the bar too, once ticked');
+  await menuRow('Cabin temperature');
+  if (await ctx.evaluate(`${find('#carp')}.hidden`)) await click('#sbCar');
 
   // *Asleep* pressed: asked once, put away by *Not now*, and from the word on the bar too
   await click('#carp .uverd [data-car="wake"]');
@@ -567,7 +571,7 @@ export default async function (ctx) {
   assert.ok(states.charging.buttons.includes('Charge On'));
   assert.equal(states.asleep.bar, '64% · asleep');
   assert.match(states.asleep.says, /^Asleep at home\. For \d+ min\. Locked\.$/);
-  assert.equal(states.asleep.rows.length, 1, 'asleep, the cabin is not measured');
+  assert.match(states.asleep.rows[1], /^inside 14° last read \d\d:\d\d outside 9°$/, 'asleep, the last temperatures');
   assert.equal(states.climate.rows[1], 'inside 16° → − 21° + climate on outside 9°');
   assert.equal(states.parked.rows[1], 'inside 14° climate off outside 9°');
 

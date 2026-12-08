@@ -38,7 +38,8 @@ export const doingOf = car => (isDriving(car) ? 'drive' : isCharging(car) ? 'cha
 /** A reading kept, under its battery's own time: Tesla's copy read again is the same one. */
 export function noteRead(car, now = Date.now()) {
   if (!dbOpen() || !car.charge) return;
-  const { charge, climate, body } = car;
+  const { charge, body } = car;
+  const climate = car.climate?.tempAt == null ? car.climate : null; // not a temperature from before
 
   stmt(
     'INSERT INTO car_reads (at, pct, doing, added, odo, inside, outside) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT (at) DO NOTHING',
