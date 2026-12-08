@@ -66,7 +66,10 @@ const COPYLESS_MIN = 30; // what only the car can say, awake and parked: never a
 // ---- the setup ------------------------------------------------------------------------------------------------------------
 export const POLL = { open: 10, shut: 30, charging: 5, driving: 2 }; // minutes
 export const ALERTS = { done: true, stopped: true, low: false, open: true, lowAt: 20, openFor: 10 };
-export const CONTROLS = { climate: true, charging: true, windows: true, doors: true, unlock: false }; // doors: to lock them
+// each button of the card's (2026-12-08): `hide`, `show` how things stand, `use` it too; doors: to lock them, `unlock` theirs as well
+export const CONTROLS = { climate: 'use', charging: 'use', windows: 'use', doors: 'use', unlock: false };
+const STOPS = ['hide', 'show', 'use'];
+
 export const BUDGET = 10; // dollars a month: what Tesla takes off the bill
 export const UNITS = { distance: 'car', temperature: 'car' }; // what the numbers are said in: as the car's own screen has them
 const UNIT_OF = { distance: ['car', 'km', 'mi'], temperature: ['car', 'C', 'F'] };
@@ -152,7 +155,10 @@ export function cleanCar(input, strict = true) {
     return typeof value === 'boolean' ? value : bad(`${key} is on or off`);
   });
 
-  part('controls', CONTROLS, (key, value) => (typeof value === 'boolean' ? value : bad(`${key} is on or off`)));
+  part('controls', CONTROLS, (key, value) => {
+    if (key === 'unlock') return typeof value === 'boolean' ? value : bad(`${key} is on or off`);
+    return STOPS.includes(value) ? value : bad(`${key} is one of ${STOPS.join(', ')}`);
+  });
 
   part('units', UNITS, (key, value) =>
     UNIT_OF[key].includes(value) ? value : bad(`${key} is in one of ${UNIT_OF[key].join(', ')}`),
@@ -650,7 +656,8 @@ export function homeGone() {
 }
 
 // ---- what the page gets ---------------------------------------------------------------------------------------------------
-/** What each group of controls wants, and why it is not there: `off` your switch, `scope` Tesla's tick, `pair` the key. */
+/** What each group of controls wants, and why it is not there: `hidden` and `off` your switch, `scope` Tesla's tick, `pair`
+ *  the key. Unlocking is the doors' own: not without them. */
 export function controlsNow() {
   const on = controlsOf();
 
@@ -667,7 +674,17 @@ export function controlsNow() {
   return Object.fromEntries(
     Object.keys(CONTROLS).map(group => [
       group,
-      !on[group] ? 'off' : !signedIn() ? 'signin' : !scope[group] ? 'scope' : unpaired ? 'pair' : 'on',
+      on[group] === 'hide'
+        ? 'hidden'
+        : on[group] === 'show' || !on[group] || (group === 'unlock' && on.doors !== 'use')
+          ? 'off'
+          : !signedIn()
+            ? 'signin'
+            : !scope[group]
+              ? 'scope'
+              : unpaired
+                ? 'pair'
+                : 'on',
     ]),
   );
 }

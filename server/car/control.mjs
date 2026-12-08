@@ -113,6 +113,7 @@ const ACTS = {
 };
 
 const WHY = {
+  hidden: ['off', 'off in Settings › Car'],
   off: ['off', 'off in Settings › Car'],
   signin: ['signin', 'not signed in to Tesla — Settings › Car'],
   scope: ['scope', 'your sign-in does not let the board do that — sign in again, with it ticked'],
