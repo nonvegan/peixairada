@@ -83,7 +83,7 @@
 /* closer than the usage's panel, and narrower: that one has a graph to give room to */
 #carp {
   gap: 9px;
-  width: 320px;
+  width: 300px;
   padding: 9px 12px 10px;
 }
 #carp .uws {
@@ -95,7 +95,7 @@
 #carp .uverd {
   gap: 0;
 }
-#carp :is(.ugraph, .utrack, .ucred, .ccred) {
+#carp :is(.ugraph, .utrack, .cfoot) {
   padding-top: 8px;
 }
 #carp {
@@ -262,7 +262,7 @@
   color: var(--ink);
   font-weight: 600;
 }
-#carp :is(.ugt, .clinks) button,
+#carp .ugt button,
 #carDlg .ugt button {
   cursor: pointer;
 }
@@ -295,40 +295,29 @@
   text-align: center;
 }
 /* the month at Tesla: small print with a short thin bar, over the links */
+#carp .cfoot,
 #carp .ccred {
   display: flex;
   align-items: center;
-  gap: 8px;
+}
+#carp .cfoot {
   border-top: 1px solid var(--line);
   font-size: var(--fs-xs);
+}
+#carp .ccred {
+  gap: 7px;
+  margin-right: auto;
 }
 #carp .ccred b {
   color: var(--ink);
   font-weight: 600;
 }
 #carp .ccred .ubar {
-  width: 72px;
+  width: 48px;
   height: 3px;
-  margin-left: auto;
 }
-#carp .ccred + .clinks {
-  padding-top: 0;
-  border-top: 0;
-}
-#carp .clinks button {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--muted);
-  font: inherit;
-}
-#carp .clinks button:hover {
-  color: var(--ink);
-  text-decoration: underline;
-  text-underline-offset: 2px;
+#carp .cfoot .cib {
+  margin: -4px -4px -4px 4px;
 }
 .krnone {
   margin: 0;
