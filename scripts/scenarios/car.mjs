@@ -1,5 +1,5 @@
 // Your Tesla on the board (2026-12-07), against a fake one (scripts/fakes/faketesla.mjs). What this checks: with no car
-// set up, nothing on the bar, and ⌥⌘H is Settings › Car on the first step; its four steps gone through as a person would —
+// set up, nothing on the bar, and ⌥⌘H is Settings › Tesla on the first step; its four steps gone through as a person would —
 // the key made and published, Tesla's form with each field's words, the region, the ID, the secret (never read back), the
 // app registered, the account signed in (the browser's hop done by hand) —, each folding as it is done and the next one
 // opening; the fifth, the key on the car, skipped — the car only shown, its controls' switches barred — and done after all;
@@ -117,7 +117,7 @@ export default async function (ctx) {
   // ---- nothing set up
   assert.equal(await ctx.evaluate(`!!${find('#sbCar')}`), false, 'no car, nothing on the bar');
   await ctx.key('KeyH');
-  await ctx.waitFor(`${find('#settings')}.open && !${find('#spCar')}.hidden`, { what: 'Settings › Car' });
+  await ctx.waitFor(`${find('#settings')}.open && !${find('#spCar')}.hidden`, { what: 'Settings › Tesla' });
   assert.ok(await ctx.evaluate(`${find('#carKeyRow')}.classList.contains('sflash')`), 'on the first thing to do');
   assert.equal(await steps(), '1 open, 2, 3, 4, 5');
   await ctx.settle();
@@ -277,7 +277,7 @@ export default async function (ctx) {
   await ctx.waitFor(`!${find('#carSetup')}.classList.contains('open')`, { what: 'folded with Settings closed' });
   await click('#sbCar');
   await click('#carp [data-car="set"]');
-  await ctx.waitFor(`${find('#settings')}.open && !${find('#spCar')}.hidden`, { what: 'Settings › Car again' });
+  await ctx.waitFor(`${find('#settings')}.open && !${find('#spCar')}.hidden`, { what: 'Settings › Tesla again' });
 
   // signed in again, from its step: the callback server for as long, and the setup folds as it is done
   await click('#carSetupBtn');
@@ -393,16 +393,25 @@ export default async function (ctx) {
   const barBox = async () => ({ ...(await rect('#sbar')), x: 700, width: 900 });
 
   await tick('name');
+  await tick('logo');
   assert.equal(await barSays(), 'Sardinha 71% · 381 km · 14°C in · 9°C out');
+
+  assert.equal(
+    await ctx.evaluate(`${find('#sbCar .cglyph')}.nextElementSibling.className`),
+    'cnm krt',
+    'before its name',
+  );
+
   await ctx.shot('04-bar-all', await barBox());
   await tick('name');
+  await tick('logo');
   await tick('outside');
   assert.equal(await barSays(), '71% · 381 km · 14°C');
   await tick('battery');
   assert.deepEqual(await glyphs(), [false, false]);
   for (const part of ['pct', 'range', 'cabin', 'doing']) await tick(part);
   assert.equal(await barSays(), '');
-  assert.deepEqual(await glyphs(), [false, true], 'nothing ticked: the car itself, to be clicked');
+  assert.deepEqual(await glyphs(), [false, true], 'nothing ticked: the logo, to be clicked');
 
   const menuRow = words =>
     ctx.evaluate(

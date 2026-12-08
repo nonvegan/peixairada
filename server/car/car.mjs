@@ -544,9 +544,9 @@ export async function carOpened() {
 
 /** The car asked for by a press, or a throw that says what is missing. */
 export function carPicked() {
-  if (!isOn()) throw failure(409, 'off', 'the car is off on the board — Settings › Car');
-  if (!signedIn()) throw failure(409, 'signin', 'not signed in to Tesla — Settings › Car');
-  if (!vinNow()) throw failure(409, 'nocar', 'no car picked — Settings › Car');
+  if (!isOn()) throw failure(409, 'off', 'the car is off on the board — Settings › Tesla');
+  if (!signedIn()) throw failure(409, 'signin', 'not signed in to Tesla — Settings › Tesla');
+  if (!vinNow()) throw failure(409, 'nocar', 'no car picked — Settings › Tesla');
   return vinNow();
 }
 
@@ -788,7 +788,7 @@ export function sayCar() {
   broadcast('car', summary);
 }
 
-// ---- Settings › Car -------------------------------------------------------------------------------------------------------
+// ---- Settings › Tesla -------------------------------------------------------------------------------------------------------
 const registeredNow = key => {
   const { registered } = carKept;
 

@@ -132,7 +132,7 @@
       <button role="tab" data-tab="jira" aria-selected="false" aria-controls="spJira" id="stJira" tabindex="-1" style="--sic: var(--watch)"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path fill-rule="evenodd" d="M1.5 3.5h13v3a1.5 1.5 0 0 0 0 3v3h-13v-3a1.5 1.5 0 0 0 0-3Zm1.5 1.5v.9a3 3 0 0 1 0 4.2V11h10v-.9a3 3 0 0 1 0-4.2V5Zm6 0h1.2v6H9Z"/></svg><span>Jira</span><b class="sn"></b></button>
       <button role="tab" data-tab="chat" aria-selected="false" aria-controls="spChat" id="stChat" tabindex="-1" style="--sic: var(--accent)"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 3.6A1.6 1.6 0 0 1 4.1 2h7.8a1.6 1.6 0 0 1 1.6 1.6v5.8A1.6 1.6 0 0 1 11.9 11H7.2l-3.2 3v-3a1.6 1.6 0 0 1-1.5-1.6Z"/></svg><span>Chat</span><b class="sn"></b></button>
       <button role="tab" data-tab="lunch" aria-selected="false" aria-controls="spLunch" id="stLunch" tabindex="-1" style="--sic: var(--working)"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.6 1.5v4.2c0 .9.6 1.6 1.4 1.8v7h1.4v-7c.8-.2 1.4-.9 1.4-1.8V1.5H6.7v3.8h-.6V1.5H5.3v3.8h-.6V1.5Zm7.9 0C10 2.1 9.2 3.8 9.2 6v3h1.6v5.5h1.4v-13Z"/></svg><span>Lunch</span><b class="sn"></b></button>
-      <button role="tab" data-tab="car" aria-selected="false" aria-controls="spCar" id="stCar" tabindex="-1" style="--sic: var(--watch)"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path fill-rule="evenodd" d="M4.3 3h7.4c.6 0 1.1.4 1.3.9l1.2 3.3c.5.3.8.8.8 1.4V13h-2.2v-1.3H3.2V13H1V8.6c0-.6.3-1.1.8-1.4L3 3.9C3.2 3.4 3.7 3 4.3 3Zm.3 1.5L3.7 7h8.600l-.9-2.5ZM3.800 8.500a.95.95 0 1 0 0 1.900.95.95 0 0 0 0-1.900Zm8.400 0a.95.95 0 1 0 0 1.900.95.95 0 0 0 0-1.900Z"/></svg><span>Car</span><b class="sn"></b></button>
+      <button role="tab" data-tab="car" aria-selected="false" aria-controls="spCar" id="stCar" tabindex="-1" style="--sic: var(--needs)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5.362l2.475-3.026s4.245.09 8.471 2.054c-1.082 1.636-3.231 2.438-3.231 2.438-.146-1.439-1.154-1.79-4.354-1.79L12 24 8.619 5.034c-3.18 0-4.188.354-4.335 1.792 0 0-2.146-.795-3.229-2.43C5.28 2.431 9.525 2.34 9.525 2.34L12 5.362l-.004.002H12v-.002zm0-3.899c3.415-.03 7.326.528 11.328 2.28.535-.968.672-1.395.672-1.395C19.625.612 15.528.015 12 0 8.472.015 4.375.61 0 2.349c0 0 .195.525.672 1.396C4.674 1.989 8.585 1.435 12 1.46v.003z"/></svg><span>Tesla</span><b class="sn"></b></button>
       <button role="tab" data-tab="usage" aria-selected="false" aria-controls="spUsage" id="stUsage" tabindex="-1" style="--sic: var(--spend)"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 13.5h12V15H2Zm1-4h2.4V12H3Zm3.8-3h2.4V12H6.8Zm3.8-4H13V12h-2.4Z"/></svg><span>Usage</span><b class="sn"></b></button>
       <button role="tab" data-tab="system" aria-selected="false" aria-controls="spSystem" id="stSystem" tabindex="-1" style="--sic: var(--idle)"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path fill-rule="evenodd" d="M8 .8 14 3v4.6c0 3.5-2.5 6.1-6 7.6-3.5-1.5-6-4.1-6-7.6V3Zm2.7 4.6L7.2 9 5.4 7.2 4.3 8.3l2.9 2.9 4.6-4.7Z"/></svg><span>Updates &amp; access</span><b class="sn"></b></button>
     </nav>
@@ -245,7 +245,7 @@
         <div id="lunchSet" class="setup"></div>
       </div>
       <div class="spane" data-tab="car" hidden role="tabpanel" id="spCar" aria-labelledby="stCar">
-        <h5 class="sph">Car</h5>
+        <h5 class="sph">Tesla</h5>
         <section class="sgrp"><div class="slist" role="group" aria-label="The car on the board">
           <div class="srow set" id="carOnRow" data-kw="tesla car battery charge on off switch enable disable everything"><label class="sl" for="carOn"><b>Your Tesla on the board</b><small>…</small></label><input type="checkbox" class="sw" role="switch" id="carOn"></div>
         </div></section>
@@ -292,7 +292,7 @@
           </div></section>
         </div>
         <section class="sgrp"><h6 class="sgh" id="sgCar">On the board</h6><div class="slist" role="group" aria-labelledby="sgCar">
-          <div class="srow set wide" id="carPartsRow" data-kw="tesla car battery percent range cabin outside temperature asleep state segment parts status bar show"><span class="sl"><b>On the status bar</b><small>…</small></span><span class="schecks" id="carParts"></span></div>
+          <div class="srow set wide" id="carPartsRow" data-kw="tesla car logo icon name battery percent range cabin outside temperature asleep state segment parts status bar show"><span class="sl"><b>On the status bar</b><small>…</small></span><span class="schecks" id="carParts"></span></div>
         </div></section>
         <section class="sgrp"><h6 class="sgh" id="sgCarCtl">Buttons on the card</h6><div class="slist" role="group" aria-labelledby="sgCarCtl">
           <div class="srow set" id="carKeylessRow" data-kw="tesla car control key"><span class="sl"><b>They want the board’s key on the car</b><small>A minute, with your phone</small></span><button type="button" class="btn" id="carKeyless">Add it…</button></div>

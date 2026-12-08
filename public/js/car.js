@@ -6,7 +6,7 @@
 // made of the plan usage's panel (2026-12-08; its classes, css/status-bar.css): a head, a line that says what is so, a row
 // with a bar for the battery and one for the climate, and what can be pressed under a rule. What is as it should be is not
 // said. What wants a look has a `!`, never red: red on the bar means a chat is asking you. The controls are there as Tesla
-// and Settings › Car allow them; what opens the car, and what wakes it, is asked first in their place (`carUi.ask`).
+// and Settings › Tesla allow them; what opens the car, and what wakes it, is asked first in their place (`carUi.ask`).
 // Nothing shows until a car is set up. Its settings are js/car-settings.js.
 const carUi = {
   open: false,
@@ -25,8 +25,9 @@ const carUi = {
   daysFor: 0,
 };
 
-// what the segment can say, in its order: each ticked in Settings › Car, or from a right-click on it
+// what the segment can say, in its order: each ticked in Settings › Tesla, or from a right-click on it
 const CAR_PARTS = [
+  ['logo', 'Tesla logo'],
   ['name', 'Name'],
   ['battery', 'Battery'],
   ['pct', 'Percent'],
@@ -55,11 +56,12 @@ const carPartRows = () => [
       setCarParts(carHas(part) ? prefs.carParts.filter(one => one !== part) : [...(prefs.carParts || []), part]),
   })),
   { hr: true },
-  { t: 'Car settings…', fn: () => carSettings('#carPartsRow') },
+  { t: 'Tesla settings…', fn: () => carSettings('#carPartsRow') },
 ];
 
-const CAR_SVG =
-  '<svg class="cglyph" viewBox="0 0 20 20" width="15" height="15" aria-hidden="true"><path d="M3 12.5l1.6-4.3A2 2 0 0 1 6.5 7h7a2 2 0 0 1 1.9 1.2l1.6 4.3v3H3zM5 15.5V17M15 15.5V17"/></svg>';
+// Tesla's own mark (2026-12-08): the section's in Settings, and on the bar
+const TESLA_SVG =
+  '<svg class="cglyph" viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path d="M12 5.362l2.475-3.026s4.245.09 8.471 2.054c-1.082 1.636-3.231 2.438-3.231 2.438-.146-1.439-1.154-1.79-4.354-1.79L12 24 8.619 5.034c-3.18 0-4.188.354-4.335 1.792 0 0-2.146-.795-3.229-2.43C5.28 2.431 9.525 2.34 9.525 2.34L12 5.362l-.004.002H12v-.002zm0-3.899c3.415-.03 7.326.528 11.328 2.28.535-.968.672-1.395.672-1.395C19.625.612 15.528.015 12 0 8.472.015 4.375.61 0 2.349c0 0 .195.525.672 1.396C4.674 1.989 8.585 1.435 12 1.46v.003z"/></svg>';
 
 const BOLT_SVG =
   '<svg class="cbolt" viewBox="0 0 9 12" width="8" height="11" aria-hidden="true"><path d="M5.5 0 0 7h3.5L3 12l6-7.5H5.2z"/></svg>';
@@ -130,7 +132,7 @@ function carSeg() {
   const on = carUi.open ? ' on' : '';
 
   const quiet = (words, tip) => [
-    `<button class="seg car none${on}" id="sbCar" title="${esc(tip)}">${CAR_SVG}<span>${words}</span><b>!</b></button>`,
+    `<button class="seg car none${on}" id="sbCar" title="${esc(tip)}">${TESLA_SVG}<span>${words}</span><b>!</b></button>`,
   ];
 
   if (said.state === 'signin') {
@@ -142,7 +144,7 @@ function carSeg() {
 
   if (!car?.charge) {
     if (said.error) return quiet('not read', said.error.words);
-    return [`<button class="seg car none${on}" id="sbCar" title="Not read yet">${CAR_SVG}<span>…</span></button>`];
+    return [`<button class="seg car none${on}" id="sbCar" title="Not read yet">${TESLA_SVG}<span>…</span></button>`];
   }
 
   const { charge, climate, units } = car;
@@ -188,6 +190,7 @@ function carSeg() {
 
   // a narrow window keeps the figures alone (.krt goes); with none ticked, the words are what there is
   const inside = [
+    carHas('logo') ? TESLA_SVG : '',
     carHas('name') ? `<span class="cnm${figures ? ' krt' : ''}">${esc(said.name || said.model)}</span>` : '',
     carHas('battery') ? batterySvg(charge.pct) : '',
     carHas('pct')
@@ -201,7 +204,7 @@ function carSeg() {
   ].join('');
 
   return [
-    `<button class="seg car${on}${asleep ? ' zz' : car.charging ? ' chg' : ''}" id="sbCar" aria-haspopup="dialog" aria-expanded="${carUi.open}" title="${esc(tip)}">${inside || CAR_SVG}${wants.length ? `${carHas('pct') ? '' : '<b class="cbang">!</b>'}<span class="vh"> wants a look</span>` : ''}</button>`,
+    `<button class="seg car${on}${asleep ? ' zz' : car.charging ? ' chg' : ''}" id="sbCar" aria-haspopup="dialog" aria-expanded="${carUi.open}" title="${esc(tip)}">${inside || TESLA_SVG}${wants.length ? `${carHas('pct') ? '' : '<b class="cbang">!</b>'}<span class="vh"> wants a look</span>` : ''}</button>`,
   ];
 }
 
@@ -476,7 +479,7 @@ const carButtons = ({ car, can, doing }) =>
     const look = lit ? ' lit' : '';
 
     if (can[by] !== 'on') {
-      const why = `${CAN_NOT[can[by]] || CAN_NOT.off}: Settings › Car`;
+      const why = `${CAN_NOT[can[by]] || CAN_NOT.off}: Settings › Tesla`;
 
       return `<button type="button" class="no${look}" data-set="${CTL_ROW[by]}" title="${why}">${inside}</button>`;
     }
@@ -608,7 +611,7 @@ function footRow(month) {
   const mark = (what, icon, says, tip) =>
     `<button type="button" class="cib" data-car="${what}" aria-label="${says}" title="${tip}">${carIcon(icon)}</button>`;
 
-  return `<div class="cfoot"><span class="ccred" title="${esc(`${GIVES_SAYS}. This month: ${calls || 'nothing asked yet'}. It starts over on the 1st`)}"><span>usage credits</span><span class="ubar"><i style="width:max(${percent}%, ${month.spent ? 2 : 0}px);--u:var(--spend)"></i></span><span>${hotMark(percent)}<b>$${month.spent.toFixed(2)}</b> of $${month.budget}</span></span>${mark('more', 'days', 'History', 'History: its battery’s last days, the commands sent · ⌥⌘H')}${mark('set', 'set', 'Settings', 'Settings › Car')}</div>`;
+  return `<div class="cfoot"><span class="ccred" title="${esc(`${GIVES_SAYS}. This month: ${calls || 'nothing asked yet'}. It starts over on the 1st`)}"><span>usage credits</span><span class="ubar"><i style="width:max(${percent}%, ${month.spent ? 2 : 0}px);--u:var(--spend)"></i></span><span>${hotMark(percent)}<b>$${month.spent.toFixed(2)}</b> of $${month.budget}</span></span>${mark('more', 'days', 'History', 'History: its battery’s last days, the commands sent · ⌥⌘H')}${mark('set', 'set', 'Settings', 'Settings › Tesla')}</div>`;
 }
 
 // ---- the card's inside: the plan usage's panel (2026-12-08), its head, its first line, its rows, its foot --------------------
@@ -651,7 +654,7 @@ function carCard(said) {
 
   return `${head}${wrong ? `<div class="uerr" role="alert">${esc(wrong)}</div>` : ''}<div class="uverd">${first}<span>${esc(carSub(said))}</span></div><div class="uws">${batteryRow(said)}${climateRow(said)}</div>${carPressable(said)}${
     why.length
-      ? `<div class="utrack">${esc(why.map(word => CAN_SAYS[word]).join(' '))} <button type="button" data-set="${why.includes('pair') ? '#carPairRow' : '#carSignRow'}">Settings › Car</button></div>`
+      ? `<div class="utrack">${esc(why.map(word => CAN_SAYS[word]).join(' '))} <button type="button" data-set="${why.includes('pair') ? '#carPairRow' : '#carSignRow'}">Settings › Tesla</button></div>`
       : ''
   }${foot}`;
 }
@@ -727,7 +730,7 @@ function carPlace() {
   panel.style.maxHeight = `${Math.round(barTop - 14)}px`;
 }
 
-/** Whether there is a car to show; else Settings › Car, on what is left to do. */
+/** Whether there is a car to show; else Settings › Tesla, on what is left to do. */
 function carReady() {
   if (['ok', 'unknown'].includes(state.car?.state)) return true;
   carClose();
@@ -1239,7 +1242,7 @@ function carRows() {
   const said = state.car;
 
   if (!said || ['unset', 'off'].includes(said.state)) {
-    return [{ name: 'Set up your Tesla', sub: ' — Settings › Car', fn: () => carSettings() }];
+    return [{ name: 'Set up your Tesla', sub: ' — Settings › Tesla', fn: () => carSettings() }];
   }
 
   const { car, can } = said;
