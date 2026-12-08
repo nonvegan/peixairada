@@ -276,22 +276,18 @@ test('what the car says of a command: done, refused in its words, busy', () => {
   assert.equal(commandRefused(DOMAIN.locks, pack([4, pack([1, 1])])), 'the car is busy');
 });
 
-test('every command is in its domain, and none unlocks', () => {
+test('every command is in its domain, byte for byte', () => {
   assert.equal(COMMANDS.chargeLimit({ percent: 80 }).bytes.toString('hex'), '12042a020850');
   assert.equal(COMMANDS.chargeStart().bytes.toString('hex'), '120432021200');
   assert.equal(COMMANDS.chargeStop().bytes.toString('hex'), '120432022a00');
-  assert.equal(COMMANDS.flash().bytes.toString('hex'), '1203d20100');
-  assert.equal(COMMANDS.trunk().bytes.toString('hex'), '22022801');
+  assert.equal(COMMANDS.lock().bytes.toString('hex'), '1001');
+  assert.equal(COMMANDS.unlock().bytes.toString('hex'), '1000'); // RKE_ACTION_UNLOCK is 0, and is there all the same
 
   // { level { TEMP_MAX {} }, driver_temp_celsius: 21, passenger_temp_celsius: 21 }
   assert.equal(
     COMMANDS.temperature({ celsius: 21 }).bytes.toString('hex'),
     '121072' + '0e2a021a00350000a8413d0000a841',
   );
-
-  for (const make of Object.values(COMMANDS)) {
-    assert.notEqual(make({ celsius: 21, percent: 80 }).bytes.toString('hex'), '1000'); // RKE_ACTION_UNLOCK is 0
-  }
 });
 
 test('what is no message is refused, not read past its end', () => {

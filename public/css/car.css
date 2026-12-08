@@ -166,7 +166,7 @@
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-/* the car's marks (2026-12-08): a thin line drawn in the colour of how the thing stands, the words beside it in the ink */
+/* the car's marks (2026-12-08): a thin line, no colour */
 :is(#carp, #carDlg) .ic.st {
   flex: none;
   width: 14px;
@@ -177,43 +177,28 @@
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-:is(#carp, #carDlg) .c-none {
-  --tone: var(--muted);
-}
-:is(#carp, #carDlg) .c-fine {
-  --tone: var(--idle);
-}
-:is(#carp, #carDlg) .c-watch {
-  --tone: var(--watch);
-}
-:is(#carp, #carDlg) .c-spend {
-  --tone: var(--spend);
-}
-:is(#carp, #carDlg) .c-warn {
-  --tone: var(--working-ink);
-}
-:is(#carp, #carDlg) :is(.c-none, .c-fine, .c-watch, .c-spend, .c-warn) {
-  color: var(--tone);
-}
 :is(#carp, #carDlg) .clog .n {
   display: inline-flex;
   align-items: center;
   gap: 6px;
 }
-/* what can be pressed: a disc with its mark, its name and how it stands under it */
-#carp .cpress {
-  display: grid;
-  grid-auto-columns: minmax(0, 1fr);
-  grid-auto-flow: column;
-  justify-items: center;
-  margin: -3px 0;
+:is(#carp, #carDlg) .clog .ic.st {
+  color: var(--muted);
 }
-/* as wide as its words, not as its share of the row */
+/* what can be pressed: a disc with its mark, beside it its name over how it stands; as wide as its words, not as its share
+     of the row */
+#carp .cpress {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin: -3px -5px;
+}
 #carp .cpress > * {
   display: grid;
-  justify-items: center;
-  min-width: 48px;
-  padding: 3px 5px 2px;
+  grid-template-columns: auto auto;
+  column-gap: 7px;
+  align-items: center;
+  padding: 2px 7px 2px 4px;
   border: 1px solid transparent;
   border-radius: var(--r-3);
   background: none;
@@ -221,6 +206,7 @@
   font: inherit;
   font-size: var(--fs-2xs);
   line-height: 1.25;
+  text-align: left;
 }
 #carp .cpress > button {
   cursor: pointer;
@@ -235,16 +221,16 @@
 #carp .cpress i {
   display: grid;
   place-items: center;
+  grid-row: 1 / 3;
   width: 26px;
   height: 26px;
-  margin-bottom: 2px;
   border-radius: 50%;
   background: var(--ctl);
-  color: var(--ink);
+  color: var(--muted);
 }
-#carp .cpress i[class^='c-'] {
-  background: color-mix(in srgb, var(--tone) 20%, transparent);
-  color: var(--tone);
+#carp .cpress i.lit {
+  background: var(--ctl-hi);
+  color: var(--ink);
 }
 #carp .cpress b {
   font-size: var(--fs-xs);

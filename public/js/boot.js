@@ -8,6 +8,7 @@ setInterval(() => {
   if ($('#ov').open) fillAges($('#ovcols'));
   fillAges($('#prlist'));
   fillAges($('#shead'));
+  if (carUi.open) carDraw(); // how long it has slept
 }, 30_000);
 
 // The open chat looked at again: back in view — or the window given the keys back (2026-10-14), since an alert counts a

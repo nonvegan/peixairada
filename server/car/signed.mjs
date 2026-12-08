@@ -347,7 +347,7 @@ export function openReply({ reply, session, vin, request }) {
 const action = (field, body) => pack([2, pack([field, body])]); // CarServer.Action { vehicleAction { <command> } }
 const nothing = Buffer.alloc(0);
 
-/** Each command as the car reads it: its domain and its bytes. There is no unlock, and no way to ask for one. */
+/** Each command as the car reads it: its domain and its bytes. */
 export const COMMANDS = {
   climateOn: () => ({ domain: DOMAIN.infotainment, bytes: action(10, pack([1, 1])) }),
   climateOff: () => ({ domain: DOMAIN.infotainment, bytes: action(10, nothing) }),
@@ -359,9 +359,8 @@ export const COMMANDS = {
   chargeStart: () => ({ domain: DOMAIN.infotainment, bytes: action(6, pack([2, nothing])) }),
   chargeStop: () => ({ domain: DOMAIN.infotainment, bytes: action(6, pack([5, nothing])) }),
   chargeLimit: ({ percent }) => ({ domain: DOMAIN.infotainment, bytes: action(5, pack([1, percent])) }),
-  flash: () => ({ domain: DOMAIN.infotainment, bytes: action(26, nothing) }),
   lock: () => ({ domain: DOMAIN.locks, bytes: pack([2, 1]) }), // RKE_ACTION_LOCK
-  trunk: () => ({ domain: DOMAIN.locks, bytes: pack([4, pack([5, 1])]) }), // rearTrunk: CLOSURE_MOVE_TYPE_MOVE
+  unlock: () => ({ domain: DOMAIN.locks, bytes: pack([2, 0]) }), // RKE_ACTION_UNLOCK: a 0 that has to be written out
 };
 
 const LOCKS_SAID = {

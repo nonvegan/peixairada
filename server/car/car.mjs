@@ -64,7 +64,7 @@ const COPYLESS_MIN = 30; // a car with no copy at Tesla, awake and parked: never
 // ---- the setup ------------------------------------------------------------------------------------------------------------
 export const POLL = { open: 10, shut: 30, charging: 5, driving: 2 }; // minutes
 export const ALERTS = { done: true, stopped: true, low: false, open: true, lowAt: 20, openFor: 10 };
-export const CONTROLS = { climate: true, charging: true, doors: true };
+export const CONTROLS = { climate: true, charging: true, doors: true, unlock: false }; // doors: to lock them
 export const BUDGET = 10; // dollars a month: what Tesla takes off the bill
 
 const isObject = value => !!value && typeof value === 'object' && !Array.isArray(value);
@@ -172,6 +172,7 @@ export const held = {
   triedAt: 0, // the last ask
   liveAt: 0, // the last answer of the car's own
   awake: null, // true · false · null, not known
+  upAt: 0, // when it was last known to be up
   parkedAt: 0, // when it was last seen to stop
   reading: null, // the one reading in flight
   soonAt: 0, // one asked for ahead of its time: after a command
@@ -196,6 +197,7 @@ const FRESH = {
   triedAt: 0,
   liveAt: 0,
   awake: null,
+  upAt: 0,
   parkedAt: 0,
   soonAt: 0,
   noCopy: false,
@@ -216,9 +218,9 @@ export const vinNow = () => (VIN_RE.test(carKept.vin || '') ? carKept.vin : null
 const ready = () => isOn() && !!signedIn() && !!vinNow();
 
 const keepCar = () => {
-  const { now, src, readAt, liveAt, awake, parkedAt, marks, fleet } = held;
+  const { now, src, readAt, liveAt, awake, upAt, parkedAt, marks, fleet } = held;
 
-  keepValue('car', JSON.stringify({ vin: vinNow(), now, src, readAt, liveAt, awake, parkedAt, marks, fleet }));
+  keepValue('car', JSON.stringify({ vin: vinNow(), now, src, readAt, liveAt, awake, upAt, parkedAt, marks, fleet }));
 };
 
 function meterNow(now = Date.now()) {
@@ -257,9 +259,9 @@ export function carBoot() {
 
   if (isObject(meter) && typeof meter.month === 'string') held.meter = meter;
   if (!isObject(car) || car.vin !== vinNow() || !isObject(car.now)) return;
-  const { now, src, readAt, liveAt, awake, parkedAt, marks, fleet } = car;
+  const { now, src, readAt, liveAt, awake, upAt, parkedAt, marks, fleet } = car;
 
-  Object.assign(held, { now, src, readAt, liveAt, awake, parkedAt, marks: marks || {}, fleet });
+  Object.assign(held, { now, src, readAt, liveAt, awake, upAt: upAt || 0, parkedAt, marks: marks || {}, fleet });
   held.triedAt = readAt || 0; // a restart asks nothing ahead of its time
 }
 
@@ -269,6 +271,16 @@ const PARTS_ASKED = ['charge_state', 'climate_state', 'drive_state', 'gui_settin
 export const vehiclePath = (vin, more = '') => `/api/1/vehicles/${encodeURIComponent(vin)}${more}`;
 
 const newestOf = car => Math.max(0, ...CAR_PARTS.map(part => car?.[part]?.at || 0));
+
+/** Up, asleep (false) or not known (null), as just heard. */
+export function setAwake(is) {
+  held.awake = is;
+  if (is) held.upAt = Date.now();
+}
+
+/** Since when it sleeps, near enough (2026-12-08): it was up at its last word, or when it was last seen to be, and has not
+ *  been since. 0 while it does not. */
+const asleepAt = () => (held.awake === false ? Math.max(held.upAt, newestOf(held.now)) : 0);
 
 /** A reading taken in: what calls you, the day's curve, the pages told. */
 function take(read, src) {
@@ -326,12 +338,12 @@ async function readLive(vin) {
     );
 
     if (vin !== vinNow()) return true; // another car picked meanwhile
-    held.awake = true;
+    setAwake(true);
     take(readCar(answer), 'car');
     return true;
   } catch (error) {
     if (error.why !== 'asleep') throw error;
-    if (vin === vinNow()) held.awake = false;
+    if (vin === vinNow()) setAwake(false);
     return false;
   }
 }
@@ -352,8 +364,8 @@ async function readCopy(vin) {
   held.noCopy = false;
   const read = readCar(answer);
 
-  if (read.state) held.awake = read.state === 'online';
-  else held.awake = Date.now() - newestOf(read) < NAP_MIN * MIN_MS ? null : false;
+  if (read.state) setAwake(read.state === 'online');
+  else setAwake(Date.now() - newestOf(read) < NAP_MIN * MIN_MS ? null : false);
 
   take(read, 'copy');
   return true;
@@ -364,7 +376,7 @@ async function readCopyless(vin) {
   const answer = await teslaAsk('GET', vehiclePath(vin));
 
   if (vin !== vinNow()) return;
-  held.awake = answer?.state === 'online';
+  setAwake(answer?.state === 'online');
   if (held.awake && Date.now() - held.liveAt >= COPYLESS_MIN * MIN_MS) await readLive(vin);
 }
 
@@ -601,6 +613,7 @@ export function controlsNow() {
     climate: allowed('cmds'),
     charging: allowed('charging') || allowed('cmds'),
     doors: allowed('cmds'),
+    unlock: allowed('cmds'),
   };
 
   const unpaired = held.fleet?.signed !== false && (held.fleet?.paired === false || !publicKey());
@@ -662,6 +675,7 @@ export function carSummary() {
     src: held.src,
     readAt: held.readAt,
     awake: held.awake,
+    asleepAt: asleepAt(),
     parkedAt: held.parkedAt,
     reading: !!held.reading,
     doing: held.doing,
