@@ -14,9 +14,20 @@
   stroke-linejoin: round;
   stroke-linecap: round;
 }
+/* one thing with its name: nearer to it than the parts are to each other, and on its line's middle by eye, not by its box */
 #sbar .seg.car .cglyph {
   flex: none;
   fill: currentColor;
+  transform: translateY(0.5px);
+}
+#sbar .seg.car .cglyph:not(:last-child) {
+  margin-right: -2px;
+}
+#sbar .seg.car .cnm + .cbat {
+  margin-left: -1px;
+}
+#sbar .seg.car :not(.cglyph) + .cwords {
+  margin-left: -3px; /* its dot has the space of the dots after it */
 }
 #sbar .seg.car .cbat .f {
   fill: var(--ink);

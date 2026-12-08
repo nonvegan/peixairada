@@ -261,7 +261,7 @@ in, so a story reaches it through the Slack channel, as a colleague's screenshot
 Its battery on the status bar, its state on a card, and the controls you let it have — nothing of it shows until Settings
 › Tesla is set up, and the switch at its top takes all of it away again.
 
-- **On the status bar**, left of the machine's meters, what you tick of it: Tesla's logo, its name, the battery, its %, the range,
+- **On the status bar**, left of the machine's meters, all of it or what you leave ticked: Tesla's logo, its name, the battery, its %, the range,
   the cabin's temperature, the one outside, what it is doing (charging and to what, asleep, on the road, unlocked). Tick them in
   Settings › Tesla or from a right-click on it. The battery is in the text's own colour, white on a dark theme; it, its % and
   the ⚡ after them are green while it charges, and it is grey asleep. A
@@ -276,7 +276,7 @@ Its battery on the status bar, its state on a card, and the controls you let it 
   changes it: shut windows are vented, as from Tesla's app, open ones closed, never on the road. One whose mark has no disc has nothing to
   press: the charge unplugged, say. With the climate on, − and + set its temperature; the charge limit is the mark on the battery,
   dragged. In Settings › Tesla each has a switch with three stops: *Hidden*, *Shown* — it only says how things stand —
-  and *Usable*. **Unlocking is off until you turn it on** there; then a click on the locked doors asks first, and
+  and *Usable*. The windows are only shown to begin with. **Unlocking is off until you turn it on** there; then a click on the locked doors asks first, and
   never works on the road.
 - **⌥⌘H, or the line mark at the card's foot**, is its last day, week or month: the battery, every drive — how far, what it
   took of the battery, its Wh/km — and every charge. A drive the board did not see on the road is told by what it left: *by 13:24*
@@ -284,8 +284,8 @@ Its battery on the status bar, its state on a card, and the controls you let it 
   or more. *Commands* is every command this board sent, and why one was not done. What your phone did is not there.
 - **Its units are the car's own**, as its screen has them, or the ones you pick in Settings › Tesla: km or miles, °C or °F, the history
   with them.
-- **It can tell you** when it is charged, when charging stopped early, when the battery is low (below a % of yours; off
-  to begin with) and when it was left open or unlocked away from home (after minutes of yours).
+- **It can tell you** when it is charged, when charging stopped early, when the battery is low (below a % of
+  yours) and when it was left open or unlocked away from home (after minutes of yours).
 
 **It never keeps the car awake.** With the board open it asks Tesla what the car said last every 10 minutes, with it
 shut every 30, and the car itself only while it charges (5) or drives (2): all four are yours to change, under *Reading it*. Up

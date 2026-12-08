@@ -179,7 +179,7 @@ const prefs = {
   clauding: 'ring',
   sounds: false,
   barStats: ['cpu', 'mem'],
-  carParts: ['battery', 'pct', 'doing'], // the car on the bar (2026-12-08): of CAR_PARTS
+  carParts: ['logo', 'name', 'battery', 'pct', 'range', 'cabin', 'outside', 'doing'], // the car on the bar (2026-12-08): CAR_PARTS, all of it
   carNoKey: false, // the car only shown (2026-12-08): the step that adds the board's key to it skipped
   carDays: 1, // and its dialog's curve: the last day, or 7
   peopleCompact: true,
