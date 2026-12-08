@@ -297,31 +297,39 @@ function batteryRow(said) {
   return `<div class="uw cbatt"><div class="l1"><span class="n">battery</span><span class="p">${car.isLow ? '!' : ''}${charge.pct}%</span></div><span class="ubar"><i style="width:${charge.pct}%;--u:var(--${color})"></i>${tick}</span><div class="l3"><span>${under.filter(Boolean).join(' · ')}</span><span class="clim">${limit == null ? '' : `<i class="upk"></i>limit <span class="upn">${limit}%</span>`}</span></div></div>`;
 }
 
-/** The climate: asleep it is not measured, and there is no row. On, its temperature is stepped here. */
+// the temperatures' bar: one scale whatever the day, so a degree is always at its place
+const [COLDEST, HOTTEST] = [-10, 40];
+const tempAt = celsius => Math.max(0, Math.min(100, ((celsius - COLDEST) / (HOTTEST - COLDEST)) * 100)).toFixed(1);
+const tempColor = celsius => (celsius < 15 ? 'tk-doing' : celsius <= 26 ? 'idle' : 'spend'); // cold, mild, hot
+
+/** The temperatures, the battery's way (2026-12-08): filled to the one inside, outside's the tick. Asleep it is not
+ *  measured, and there is no row. With the climate on, what it is set to is stepped here. */
 function climateRow(said) {
   const { climate, units } = said.car;
 
   if (!climate || carAsleep(said) || (climate.inside == null && !climate.on)) return '';
+  const { inside, outside, on } = climate;
   const set = carUi.temp ?? climate.set;
   const [least, most] = climate.range;
 
   const step = (by, sign, says) =>
     `<button type="button" data-step="${by}" aria-label="${says}" title="${says}"${said.doing || set + by < least || set + by > most ? ' disabled' : ''}>${sign}</button>`;
 
-  const value = !climate.on
-    ? 'off'
-    : set == null
-      ? 'on'
+  const aim =
+    !on || set == null
+      ? ''
       : said.can.climate === 'on'
         ? `<span class="ugt">${step(-0.5, '−', 'Half a degree less')}<b>${carDeg(set, units, 1)}</b>${step(0.5, '+', 'Half a degree more')}</span>`
         : carDeg(set, units, 1);
 
-  const under = [
-    climate.inside == null ? '' : `${carDeg(climate.inside, units)} inside`,
-    climate.outside == null ? '' : `${carDeg(climate.outside, units)} outside`,
-  ];
+  const now = inside == null ? '' : carDeg(inside, units);
 
-  return `<div class="uw cclim"><div class="l1"><span class="n">climate</span><span class="p">${value}</span></div><div class="l3"><span>${under.filter(Boolean).join(' · ')}</span></div></div>`;
+  const bar =
+    inside == null
+      ? ''
+      : `<span class="ubar"><i style="width:${tempAt(inside)}%;--u:var(--${tempColor(inside)})"></i>${outside == null ? '' : `<b style="left:${tempAt(outside)}%"></b>`}</span>`;
+
+  return `<div class="uw cclim"><div class="l1"><span class="n">inside</span><span class="p">${[now, aim].filter(Boolean).join('<span aria-label="to"> → </span>')}</span></div>${bar}<div class="l3"><span>climate ${on ? 'on' : 'off'}</span><span>${outside == null ? '' : `${bar && '<i class="upk"></i>'}outside ${carDeg(outside, units)}`}</span></div></div>`;
 }
 
 // ---- its controls --------------------------------------------------------------------------------------------------------------
@@ -512,7 +520,7 @@ function creditsRow(month) {
     .map(([count, what]) => `${count} ${what}${count > 1 ? 's' : ''}`)
     .join(', ');
 
-  return `<div class="uw ccred" title="${esc(`This month at Tesla: ${calls || 'nothing asked yet'}. It starts over on the 1st`)}"><div class="l1"><span>usage credits</span><span>${hotMark(percent)}<b>$${month.spent.toFixed(2)}</b> of $${month.budget}</span></div><span class="ubar"><i style="width:${percent}%;--u:var(--spend)"></i></span></div>`;
+  return `<div class="uw ccred" title="${esc(`This month at Tesla: ${calls || 'nothing asked yet'}. It starts over on the 1st`)}"><span>usage credits</span><span class="ubar"><i style="width:max(${percent}%, ${month.spent ? 2 : 0}px);--u:var(--spend)"></i></span><span>${hotMark(percent)}<b>$${month.spent.toFixed(2)}</b> of $${month.budget}</span></div>`;
 }
 
 // ---- the card's inside: the plan usage's panel (2026-12-08), its head, its first line, its rows, its foot --------------------
