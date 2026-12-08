@@ -408,17 +408,17 @@ test('the setup’s car: what Tesla takes, its defaults unwritten, the rest refu
     clean({
       poll: { open: 10, shut: 30, charging: 5, driving: 2 },
       alerts: { done: true, lowAt: 20, openFor: 10 },
-      controls: { climate: 'use', unlock: false },
+      controls: { climate: 'use', windows: 'show', unlock: false },
       budget: 10,
     }).setup.car,
     {},
   );
 
   assert.deepEqual(
-    clean({ poll: { open: 15 }, alerts: { low: true, lowAt: 30 }, controls: { doors: 'show' } }).setup.car,
+    clean({ poll: { open: 15 }, alerts: { low: false, lowAt: 30 }, controls: { doors: 'show' } }).setup.car,
     {
       poll: { open: 15 },
-      alerts: { low: true, lowAt: 30 },
+      alerts: { low: false, lowAt: 30 },
       controls: { doors: 'show' },
     },
   );

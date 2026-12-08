@@ -185,7 +185,7 @@ const prefs = {
   musicParts: ['cover', 'bars', 'title', 'artist', 'progress', 'time', 'controls'], // …and what it shows on the bar (2026-12-06, midnight; the line 2026-12-08): of MUSIC_PARTS
   musicListParts: 'cover bars title artist album device progress time controls modes volume next'.split(' '), // …under the list: all of it, it has the room (2026-12-06, night)
   musicHeight: null, // the rows' part of the player's card, as dragged (2026-12-07); none, the card's own
-  carParts: ['battery', 'pct', 'doing'], // the car on the bar (2026-12-08): of CAR_PARTS
+  carParts: ['logo', 'name', 'battery', 'pct', 'range', 'cabin', 'outside', 'doing'], // the car on the bar (2026-12-08): CAR_PARTS, all of it
   carNoKey: false, // the car only shown (2026-12-08): the step that adds the board's key to it skipped
   carDays: 1, // and its dialog's curve: the last day, or 7
   peopleCompact: true,
