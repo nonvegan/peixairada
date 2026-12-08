@@ -249,6 +249,13 @@ export function setLunchDay(value) {
   lunchDay = value;
 }
 
+// The car (2026-12-07; server/car/car.mjs): which of the account's, where home is, and the app as last registered at Tesla.
+export let carKept = { vin: null, home: null, registered: null };
+
+export function setCarKept(value) {
+  carKept = value;
+}
+
 // The state file is read once the port is ours (2026-10-14; at import before): a server that waited behind another for
 // the port — the agent behind the app's own, an `npm start` beside the agent — booted on the copy it had read at its
 // start and saved it over everything the live one had kept meanwhile. Imported (the tests), the module reads nothing and
@@ -334,6 +341,16 @@ export function loadState() {
         menus: st.lunch.menus && typeof st.lunch.menus === 'object' ? st.lunch.menus : {},
       };
     }
+
+    if (st.car && typeof st.car === 'object') {
+      const { vin, home, registered } = st.car;
+
+      carKept = {
+        vin: typeof vin === 'string' ? vin : null,
+        home: Number.isFinite(home?.lat) && Number.isFinite(home?.lon) ? { lat: home.lat, lon: home.lon } : null,
+        registered: registered && typeof registered === 'object' ? registered : null,
+      };
+    }
   } catch (error) {
     if (error.code !== 'ENOENT') {
       const bad = `${STATE_FILE}.bad-${Date.now()}`;
@@ -400,6 +417,7 @@ export function saveState() {
         chatQuiet,
         links: chatLinks,
         lunch: lunchDay,
+        car: carKept,
       },
       null,
       1,

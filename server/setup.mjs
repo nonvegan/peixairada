@@ -1,4 +1,4 @@
-// The setup, the user's CONFIG_FILE (2026-09-28): roots, quick, projects, jira, chat, lunch, colors, loops — read, shaped
+// The setup, the user's CONFIG_FILE (2026-09-28): roots, quick, projects, jira, chat, lunch, music, car, colors, loops — read, shaped
 // (cleanSetup), written, read again on a hand edit.
 import {
   chmodSync,
@@ -17,6 +17,7 @@ import { CONFIG_FILE } from './env.mjs';
 import { chatReset } from './chat.mjs';
 import { folderCache, isDir } from './folders.mjs';
 import { jiraReset } from './jira.mjs';
+import { carSetupChanged, cleanCar } from './car/car.mjs';
 import { cleanLunch, lunchSetupChanged } from './lunch.mjs';
 import { cleanMusic, musicSetupChanged } from './music.mjs';
 import { cleanLoops, cleanRules, DEFAULT_RULES } from './loops/model.mjs';
@@ -184,6 +185,21 @@ export function cleanSetup(config, strict = false, toMake = new Set()) {
     }
   }
 
+  if ('car' in config) {
+    // the car (2026-12-07): your app at Tesla, how often it is read, what calls you, what can be pressed — or null, none;
+    // the secret, the key and the sign-in are kept apart
+    const car = config.car;
+
+    if (car === null) out.car = null;
+    else {
+      const cleaned = cleanCar(car, strict);
+
+      if (cleaned.error) {
+        if (strict) return fail(`car: ${cleaned.error}`);
+      } else out.car = cleaned.car;
+    }
+  }
+
   if ('colors' in config) {
     // the board's colours (2026-12-13): an accent and a ground over Graphite's, each #rrggbb, either left out for
     // Graphite's own — or null, none
@@ -288,6 +304,7 @@ export const boardConfig = () => ({
   chat: setup.chat ?? null,
   lunch: setup.lunch ?? null,
   music: setup.music ?? null,
+  car: setup.car ?? null,
   colors: setup.colors ?? null,
   loops: setup.loops ?? null, // null: never named, the recipes' (loops/engine.mjs boardLoops)
   loopRules: { ...DEFAULT_RULES, ...(setup.loopRules || {}) },
@@ -338,6 +355,7 @@ export function saveConfig() {
   if ('chat' in setup) out.chat = setup.chat;
   if ('lunch' in setup) out.lunch = setup.lunch;
   if ('music' in setup) out.music = setup.music;
+  if ('car' in setup) out.car = setup.car;
   if ('colors' in setup) out.colors = setup.colors;
   if ('loops' in setup) out.loops = setup.loops;
   if ('loopRules' in setup) out.loopRules = setup.loopRules;
@@ -425,6 +443,7 @@ export function reloadConfig() {
   const chatWas = setup.chat?.repo ?? null;
   const lunchWas = JSON.stringify(setup.lunch ?? null);
   const musicWas = JSON.stringify(setup.music ?? null);
+  const carWas = JSON.stringify(setup.car ?? null);
   const read = readConfigFile();
 
   if (read.error) {
@@ -444,6 +463,7 @@ export function reloadConfig() {
   if ((setup.chat?.repo ?? null) !== chatWas) chatReset();
   if (JSON.stringify(setup.lunch ?? null) !== lunchWas) lunchSetupChanged(lunchWas);
   if (JSON.stringify(setup.music ?? null) !== musicWas) musicSetupChanged(musicWas);
+  if (JSON.stringify(setup.car ?? null) !== carWas) carSetupChanged(carWas);
 }
 
 /** Every folder the board knows: its chats', its named projects' and its pinned ones. */

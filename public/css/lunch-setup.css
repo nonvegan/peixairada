@@ -87,6 +87,10 @@
   #props :is(.gpsec, #gpPrs, h3).lit {
     animation-timing-function: step-end;
   } /* the timeline's row gone to, the transcript's turn, the properties' section: lit, then not, no fade */
+  #carp,
+  #sbar .seg.car .cmore {
+    transition: none;
+  }
   #space .spbox::after,
   #space .spa::before {
     animation: none !important;

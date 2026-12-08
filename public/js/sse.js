@@ -186,6 +186,8 @@ async function connect() {
       chatChanged();
     }
 
+    if (snapshot.car) carTake(snapshot.car);
+
     if (snapshot.loops) loopsNews(snapshot.loops);
 
     if (snapshot.lunch) {
@@ -441,6 +443,8 @@ async function connect() {
     state.chat = JSON.parse(event.data);
     chatChanged();
   });
+
+  es.addEventListener('car', event => carTake(JSON.parse(event.data)));
 
   es.addEventListener('loops', event => loopsNews(JSON.parse(event.data))); // the loops (2026-12-14): every change
 

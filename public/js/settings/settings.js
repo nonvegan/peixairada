@@ -95,6 +95,7 @@ function settingsTab(tab) {
   $('#sbody').scrollTop = 0;
   if (sset.tab === 'chat') loadChatSet();
   if (sset.tab === 'lunch') loadLunchSet();
+  if (sset.tab === 'car') loadCarSet();
   if (sset.tab === 'usage') loadTracking(); // how much is kept, as it is now
   if (sset.tab === 'about') aboutDraw(); // the board as it is now, its sea rising (settings/about.js)
 
