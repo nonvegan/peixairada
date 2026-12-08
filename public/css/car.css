@@ -65,7 +65,6 @@
 #carDlg {
   --utrack: color-mix(in srgb, var(--muted) 22%, transparent);
   box-sizing: border-box;
-  width: 360px; /* the usage panel's */
   padding: 10px 12px 12px;
   overflow: auto;
   overscroll-behavior: contain;
@@ -80,6 +79,24 @@
 #carDays {
   display: grid;
   gap: 12px;
+}
+/* closer than the usage's panel, and narrower: that one has a graph to give room to */
+#carp {
+  gap: 9px;
+  width: 320px;
+  padding: 9px 12px 10px;
+}
+#carp .uws {
+  gap: 8px;
+}
+#carp .uw {
+  gap: 4px;
+}
+#carp .uverd {
+  gap: 0;
+}
+#carp :is(.ugraph, .utrack, .ucred, .ccred) {
+  padding-top: 8px;
 }
 #carp {
   position: fixed;
@@ -188,21 +205,22 @@
   display: grid;
   grid-auto-columns: minmax(0, 1fr);
   grid-auto-flow: column;
-  gap: 4px;
-  margin: -5px 0;
+  justify-items: center;
+  margin: -3px 0;
 }
+/* as wide as its words, not as its share of the row */
 #carp .cpress > * {
   display: grid;
   justify-items: center;
-  gap: 1px;
-  padding: 6px 0 5px;
+  min-width: 48px;
+  padding: 3px 5px 2px;
   border: 1px solid transparent;
   border-radius: var(--r-3);
   background: none;
   color: var(--muted);
   font: inherit;
   font-size: var(--fs-2xs);
-  line-height: 1.3;
+  line-height: 1.25;
 }
 #carp .cpress > button {
   cursor: pointer;
@@ -217,9 +235,9 @@
 #carp .cpress i {
   display: grid;
   place-items: center;
-  width: 32px;
-  height: 32px;
-  margin-bottom: 3px;
+  width: 26px;
+  height: 26px;
+  margin-bottom: 2px;
   border-radius: 50%;
   background: var(--ctl);
   color: var(--ink);
@@ -227,10 +245,6 @@
 #carp .cpress i[class^='c-'] {
   background: color-mix(in srgb, var(--tone) 20%, transparent);
   color: var(--tone);
-}
-#carp .cpress .ic.st {
-  width: 16px;
-  height: 16px;
 }
 #carp .cpress b {
   font-size: var(--fs-xs);
@@ -273,6 +287,18 @@
 #carDlg .ugt .ugn button {
   padding: 1px 8px;
 }
+/* outside's tick stands on the fill as often as not */
+#carp .cclim :is(.ubar b, .upk) {
+  opacity: 0.8;
+}
+#carp .cclim .p {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+#carp .cclim .ugt button {
+  padding: 0 6px;
+}
 #carp .cclim .ugt {
   flex-wrap: nowrap;
   gap: 6px;
@@ -282,9 +308,11 @@
   min-width: 4ch;
   text-align: center;
 }
-/* the month at Tesla: small print with a thin bar, over the links */
+/* the month at Tesla: small print with a short thin bar, over the links */
 #carp .ccred {
-  padding-top: 10px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
   border-top: 1px solid var(--line);
   font-size: var(--fs-xs);
 }
@@ -293,7 +321,9 @@
   font-weight: 600;
 }
 #carp .ccred .ubar {
+  width: 72px;
   height: 3px;
+  margin-left: auto;
 }
 #carp .ccred + .clinks {
   padding-top: 0;
