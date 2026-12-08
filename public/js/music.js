@@ -498,7 +498,7 @@ function musicPlaceCard() {
   const anchor = $('#sbMusic') || ($('#mstrip').hidden ? null : $('#mstrip'));
   const seen = anchor?.getBoundingClientRect();
   const rect = seen?.height ? seen : null; // the strip out of the layout with the list (⌥⌘B, Space): the bar's end
-  const width = panel.offsetWidth || 360;
+  const width = panel.offsetWidth || 340;
   const barTop = $('#sbar').getBoundingClientRect().top;
   const left = rect ? Math.max(8, Math.min(rect.left, innerWidth - width - 8)) : innerWidth - width - 8;
   const bottom = innerHeight - Math.min(rect ? rect.top : barTop, barTop) + 6;
