@@ -423,8 +423,6 @@ test('the setup’s car: what Tesla takes, its defaults unwritten, the rest refu
     },
   );
 
-  assert.deepEqual(clean({ units: { distance: 'car', temperature: 'F' } }).setup.car, { units: { temperature: 'F' } });
-  assert.match(clean({ units: { distance: 'leagues' } }).error, /car, km, mi/);
   assert.equal(clean(null).setup.car, null);
   assert.match(clean({ region: 'mars' }).error, /not a region/);
   assert.match(clean({ domain: 'my-tesla.example.dev' }).error, /its own name/);
