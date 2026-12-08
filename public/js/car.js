@@ -509,8 +509,9 @@ function carLogHtml() {
     .join('')}</div><p class="ugc">Sent from this board, not from your phone. Kept ${log.days} days.</p>`;
 }
 
-/** What the month's calls came to, of the dollars Tesla takes off the bill, or as many as Settings says. */
-function creditsRow(month) {
+/** The card's last line: what the month's calls came to, of the dollars Tesla takes off the bill or as many as Settings says,
+ *  then the days and the settings, a mark each. */
+function footRow(month) {
   const percent = Math.min(100, Math.round((month.spent / month.budget) * 100));
 
   const calls = [
@@ -522,7 +523,10 @@ function creditsRow(month) {
     .map(([count, what]) => `${count} ${what}${count > 1 ? 's' : ''}`)
     .join(', ');
 
-  return `<div class="uw ccred" title="${esc(`This month at Tesla: ${calls || 'nothing asked yet'}. It starts over on the 1st`)}"><span>usage credits</span><span class="ubar"><i style="width:max(${percent}%, ${month.spent ? 2 : 0}px);--u:var(--spend)"></i></span><span>${hotMark(percent)}<b>$${month.spent.toFixed(2)}</b> of $${month.budget}</span></div>`;
+  const mark = (what, icon, says, tip) =>
+    `<button type="button" class="cib" data-car="${what}" aria-label="${says}" title="${tip}">${carIcon(icon)}</button>`;
+
+  return `<div class="cfoot"><span class="ccred" title="${esc(`This month at Tesla: ${calls || 'nothing asked yet'}. It starts over on the 1st`)}"><span>usage credits</span><span class="ubar"><i style="width:max(${percent}%, ${month.spent ? 2 : 0}px);--u:var(--spend)"></i></span><span>${hotMark(percent)}<b>$${month.spent.toFixed(2)}</b> of $${month.budget}</span></span>${mark('more', 'days', 'History', 'History: its battery’s last days, the commands sent · ⌥⌘H')}${mark('set', 'set', 'Settings', 'Settings › Car')}</div>`;
 }
 
 // ---- the card's inside: the plan usage's panel (2026-12-08), its head, its first line, its rows, its foot --------------------
@@ -532,7 +536,7 @@ function carCard(said) {
 
   const head = `<div class="uhd"><span>${esc(said.name || said.model || 'The car')}</span><span>${said.reading ? 'asking…' : at ? `as of ${esc(whenPast(at))}` : ''}<button type="button" class="cib" data-car="read" title="Ask the car again. Asleep, it is left to sleep" aria-label="Ask the car again"${said.reading ? ' disabled' : ''}>${ICON.reload}</button></span></div>`;
 
-  const foot = `${creditsRow(month)}<div class="ucred clinks"><button type="button" data-car="more" title="Its battery’s last days, the commands sent · ⌥⌘H">${carIcon('days')}History</button><button type="button" data-car="set">${carIcon('set')}Settings</button></div>`;
+  const foot = footRow(month);
 
   if (!car?.charge) {
     const words = said.error?.words || (said.reading ? 'Asking Tesla…' : 'Tesla has said nothing of it yet');
@@ -624,7 +628,7 @@ function carPlace() {
   const panel = $('#carp');
   const rect = $('#sbCar')?.getBoundingClientRect();
   const barTop = $('#sbar').getBoundingClientRect().top;
-  const width = panel.offsetWidth || 340;
+  const width = panel.offsetWidth || 300;
   const left = rect?.width ? Math.max(8, Math.min(rect.left, innerWidth - width - 8)) : innerWidth - width - 8;
 
   panel.style.left = `${Math.round(left)}px`;
