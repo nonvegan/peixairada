@@ -203,11 +203,16 @@ export default async function (ctx) {
   // the key on the car is yours to skip: the car shows all the same, and its controls' switches stay off till it is there
   const controls = () =>
     ctx.evaluate(
-      `['#carCtlClimate', '#carCtlCharging', '#carCtlWindows', '#carCtlDoors', '#carCtlUnlock'].map(sel => document.querySelector(sel)).map(el => (el.checked ? 'on' : 'off') + (el.disabled ? ', barred' : '')).join(' · ')`,
+      `[...document.querySelectorAll('#spCar .ctri')].map(el => el.querySelector('.ctw').textContent + (el.querySelector('[value="use"]').disabled ? ', no further' : '')).join(' · ') + ' · ' + (el => (el.checked ? 'on' : 'off') + (el.disabled ? ', barred' : ''))(document.querySelector('#carCtlUnlock'))`,
     );
 
   await ctx.waitFor(`${find('#carKeylessRow')}.hidden === false`, { what: 'the key said to be missing' });
-  assert.equal(await controls(), 'off, barred · off, barred · off, barred · off, barred · off, barred');
+
+  assert.equal(
+    await controls(),
+    'Shown, no further · Shown, no further · Shown, no further · Shown, no further · off, barred',
+  );
+
   await ctx.settle();
   await ctx.shot('03-key', await rect('#settings'));
   await click('#carPairSkip');
@@ -236,7 +241,7 @@ export default async function (ctx) {
   tesla.paired = true;
   await click('#carPairLook');
   await ctx.waitFor(`${find('#carKeylessRow')}.hidden`, { what: 'the key on the car' });
-  assert.equal(await controls(), 'on · on · on · on · off');
+  assert.equal(await controls(), 'Usable · Usable · Usable · Usable · off');
 
   // all done: one row, the steps a press away, each a line
   const shown = () =>
@@ -585,20 +590,44 @@ export default async function (ctx) {
   await ctx.settle();
   await ctx.shot('06-buttons', await rect('#settings'));
 
-  // each its place on the card and its use, apart
-  await click('#carShowCharging');
-  await click('#carCtlWindows');
-  await waitFor(async () => (await config()).controls?.windows === false, { what: 'the windows not allowed' });
+  // a stop is pressed, or the knob for the next one
+  const stop = (group, value) => click(`#carCtl${group} [value="${value}"]`);
+
+  const kept = async (what, want) =>
+    waitFor(async () => JSON.stringify((await config()).controls || {}) === JSON.stringify(want), { what });
+
+  await stop('Charging', 'hide');
+  await stop('Windows', 'show');
+  await kept('the charge hidden, the windows only shown', { charging: 'hide', windows: 'show' });
+  await stop('Doors', 'show');
+  await ctx.waitFor(`${find('#carCtlUnlock')}.disabled`, { what: 'no unlocking of doors only shown' });
+  await ctx.settle();
+  await ctx.shot('06-stops', await rect('#settings'));
+  const knob = await rect('#carCtlDoors .ctr i');
+
+  for (const type of ['mousePressed', 'mouseReleased']) {
+    await ctx.send('Input.dispatchMouseEvent', {
+      type,
+      x: knob.x + knob.width / 2,
+      y: knob.y + knob.height / 2,
+      button: 'left',
+      buttons: type === 'mouseReleased' ? 0 : 1,
+      clickCount: 1,
+    });
+  }
+
+  await kept('the knob pressed, the next stop', { charging: 'hide', windows: 'show' });
   await ctx.evaluate(`${find('#settings')}.close()`);
   await click('#sbCar');
   await ctx.waitFor(`${find('#carp [data-set="#carCtlWindowsRow"]')}`, { what: 'the windows only shown' });
-  out.twoWays = await buttons();
-  assert.deepEqual(out.twoWays, ['Climate Off', 'Windows Closed', 'Doors Locked'], 'the charge off the card');
+  out.stops = await buttons();
+  assert.deepEqual(out.stops, ['Climate Off', 'Windows Closed', 'Doors Locked'], 'the charge off the card');
+  assert.equal((await ctx.server.post('/api/car/act', { do: 'chargeStart' })).status, 409, 'nor from anywhere else');
   await ctx.settle();
   await ctx.shot('06-three', await cardBox());
-  await click('#carShowCharging');
-  await click('#carCtlWindows');
-  await waitFor(async () => (await config()).controls?.windows === undefined, { what: 'the windows allowed again' });
+  await stop('Windows', 'use');
+  await stop('Charging', 'use');
+  await kept('all of them usable, nothing written', {});
   await click('#carCtlUnlock');
   await waitFor(async () => (await config()).controls?.unlock === true, { what: 'its switch' });
   if (await ctx.evaluate(`${find('#carp')}.hidden`)) await click('#sbCar'); // a click elsewhere put it away

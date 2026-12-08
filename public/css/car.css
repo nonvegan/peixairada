@@ -712,25 +712,87 @@
 .pop #spCar .srow.set[hidden]:first-child + .srow.set::before {
   content: none;
 }
-/* a button's two switches, under their names: on the card, and let */
-#spCar .ctwo,
-#spCar .sgh .ccols {
+/* a button's switch, with a stop in the middle (2026-12-08): half the colour, and an eye on the knob — to look at, not to use */
+#spCar .ctri {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+}
+#spCar .ctw {
+  color: var(--muted);
+  font-size: var(--fs-sm);
+}
+#spCar .ctr {
+  --off: color-mix(in srgb, var(--ink) 22%, transparent);
+  position: relative;
   display: grid;
-  grid-template-columns: 44px 44px;
-  justify-items: center;
-  margin-right: -7px; /* the last under the panes' other switches */
+  grid-template-columns: repeat(3, 1fr);
+  width: 46px;
+  height: 18px;
+  border-radius: 9px;
+  background: var(--off);
+  transition: background 0.15s;
 }
-#spCar .ctwo .sw:only-child {
-  grid-column: 2;
+#spCar .ctr input {
+  appearance: none;
+  -webkit-appearance: none;
+  width: auto;
+  height: 18px;
+  margin: 0;
+  outline: none;
+  cursor: pointer;
 }
-#spCar .sgh:has(.ccols) {
-  display: flex;
-  justify-content: space-between;
-  margin-right: 12px;
+#spCar .ctr input:disabled {
+  cursor: default;
 }
-#spCar .sgh .ccols {
-  font-size: var(--fs-xs);
-  font-weight: 400;
+#spCar .ctr i {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  display: grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+  pointer-events: none;
+  transition: transform 0.15s;
+}
+#spCar .ctr svg {
+  width: 10px;
+  height: 10px;
+  fill: none;
+  stroke: #21211e;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+#spCar .ctri[data-at='show'] .ctr {
+  background: color-mix(in srgb, var(--accent) 42%, color-mix(in srgb, var(--ink) 10%, var(--panel)));
+}
+#spCar .ctri[data-at='show'] svg {
+  opacity: 1;
+}
+#spCar .ctri[data-at='show'] i {
+  transform: translateX(14px);
+}
+#spCar .ctri[data-at='use'] .ctr {
+  background: var(--accent);
+}
+#spCar .ctri[data-at='use'] i {
+  transform: translateX(28px);
+}
+#spCar .ctr:has(:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+#spCar .srow.off .ctri {
+  opacity: 0.45;
+  cursor: default;
 }
 /* how often it is read: a row, the rest behind its press — a search finds them all the same */
 #settings:not(.finding) #carReads.shut > :not(#carReadRow) {

@@ -408,18 +408,18 @@ test('the setup’s car: what Tesla takes, its defaults unwritten, the rest refu
     clean({
       poll: { open: 10, shut: 30, charging: 5, driving: 2 },
       alerts: { done: true, lowAt: 20, openFor: 10 },
-      controls: { climate: true },
+      controls: { climate: 'use', unlock: false },
       budget: 10,
     }).setup.car,
     {},
   );
 
   assert.deepEqual(
-    clean({ poll: { open: 15 }, alerts: { low: true, lowAt: 30 }, controls: { doors: false } }).setup.car,
+    clean({ poll: { open: 15 }, alerts: { low: true, lowAt: 30 }, controls: { doors: 'show' } }).setup.car,
     {
       poll: { open: 15 },
       alerts: { low: true, lowAt: 30 },
-      controls: { doors: false },
+      controls: { doors: 'show' },
     },
   );
 
@@ -431,6 +431,7 @@ test('the setup’s car: what Tesla takes, its defaults unwritten, the rest refu
   assert.match(clean({ domain: 'not an address' }).error, /not a web address/);
   assert.match(clean({ poll: { open: 0 } }).error, /from 1 to 1440/);
   assert.match(clean({ alerts: { done: 'yes' } }).error, /on or off/);
+  assert.match(clean({ controls: { doors: true } }).error, /hide, show, use/);
 
   assert.deepEqual(
     cleanCar({ region: 'mars', budget: 20 }, false),
