@@ -5,8 +5,8 @@
 // to press on the car there. Both are
 // made of the plan usage's panel (2026-12-08; its classes, css/status-bar.css): a head, a line that says what is so, a row
 // with a bar for the battery and one for the climate, and what can be pressed under a rule. What is as it should be is not
-// said. What wants a look has a `!`, never red: red on the bar means a chat is asking you. The controls are there as Tesla
-// and Settings › Tesla allow them; what opens the car, and what wakes it, is asked first in their place (`carUi.ask`).
+// said. The battery wears Tesla's own colours (`batteryColor`). The controls are there as Tesla and Settings › Tesla allow them;
+// what opens the car, and what wakes it, is asked first in their place (`carUi.ask`).
 // Nothing shows until a car is set up. Its settings are js/car-settings.js.
 const carUi = {
   open: false,
@@ -106,12 +106,13 @@ const carLeft = car => (car?.left && car.where?.at !== 'home' ? car.left : null)
 const TYRE_NAMES = ['front left', 'front right', 'back left', 'back right'];
 const lowTyres = car => TYRE_NAMES.filter((name, index) => car.body?.low?.[index]);
 
-/** What wants a look, a word each. */
-const carWants = car => [
-  ...(carLeft(car) ? [car.body.locked === false ? 'unlocked' : 'open'] : []),
-  ...(lowTyres(car).length ? ['a tyre low'] : []),
-  ...(car.isLow ? ['low'] : []),
-];
+/** Tesla's colours for a battery (2026-12-08): green while it charges, else none, yellow from 20% down, red under 10%. */
+const batteryColor = said => {
+  if (said.car.charging && !carAsleep(said)) return 'green';
+  const { pct } = said.car.charge;
+
+  return pct < 10 ? 'red' : pct <= 20 ? 'yellow' : '';
+};
 
 /** When it is charged, as far as it goes. */
 const chargedAt = charge => (charge.mins == null ? null : hhmm(charge.at + charge.mins * 60_000));
@@ -135,7 +136,7 @@ function carSeg() {
   const on = carUi.open ? ' on' : '';
 
   const quiet = (words, tip) => [
-    `<button class="seg car none${on}" id="sbCar" title="${esc(tip)}">${TESLA_SVG}<span>${words}</span><b>!</b></button>`,
+    `<button class="seg car none${on}" id="sbCar" title="${esc(tip)}">${TESLA_SVG}<span>${words}</span></button>`,
   ];
 
   if (said.state === 'signin') {
@@ -178,13 +179,12 @@ function carSeg() {
     carHas('doing') && (asleep && carWakes(said) ? `<span class="czz">${does}</span>` : does), // a press on it asks
   ].filter(Boolean);
 
-  const wants = carWants(car);
+  const color = batteryColor(said);
   const figures = carHas('battery') || carHas('pct');
 
   const tip = [
     `${said.name || said.model}: ${charge.pct}%${range ? ` · ${range}` : ''}${cabin ? ` · ${cabin} in the cabin` : ''}`,
     carHead(said),
-    ...(wants.length ? [`wants a look: ${wants.join(', ')}`] : []),
     `as of ${whenPast(charge.at)}`,
     ...(said.error ? [said.error.words] : []),
     ...(carWakes(said) && carHas('doing') ? ['Click on asleep to wake it'] : []),
@@ -196,9 +196,7 @@ function carSeg() {
     carHas('logo') ? TESLA_SVG : '',
     carHas('name') ? `<span class="cnm${figures ? ' krt' : ''}">${esc(said.name || said.model)}</span>` : '',
     carHas('battery') ? batterySvg(charge.pct) : '',
-    carHas('pct')
-      ? `<b${wants.length ? ' class="cwant"' : ''}>${wants.length ? '!' : ''}${rn('car', charge.pct)}%</b>`
-      : '',
+    carHas('pct') ? `<b>${rn('car', charge.pct)}%</b>` : '',
     car.charging && figures ? BOLT_SVG : '',
     going ? `<span${figures ? ' class="krt"' : ''}>${going}</span>` : '',
     words.length
@@ -207,7 +205,7 @@ function carSeg() {
   ].join('');
 
   return [
-    `<button class="seg car${on}${asleep ? ' zz' : car.charging ? ' chg' : ''}" id="sbCar" aria-haspopup="dialog" aria-expanded="${carUi.open}" title="${esc(tip)}">${inside || TESLA_SVG}${wants.length ? `${carHas('pct') ? '' : '<b class="cbang">!</b>'}<span class="vh"> wants a look</span>` : ''}</button>`,
+    `<button class="seg car${on}${asleep ? ' zz' : ''}"${color && ` data-bat="${color}"`} id="sbCar" aria-haspopup="dialog" aria-expanded="${carUi.open}" title="${esc(tip)}">${inside || TESLA_SVG}</button>`,
   ];
 }
 
@@ -302,8 +300,8 @@ function batteryRow(said) {
   const { charge, units } = car;
   const limit = carUi.limit ?? charge.limit;
   const [least, most] = charge.limits || [50, 100];
-  const charging = car.charging && !carAsleep(said);
-  const color = carAsleep(said) ? 'muted' : charging ? 'idle' : 'ink';
+  const color = batteryColor(said);
+  const fill = color ? 'bat' : carAsleep(said) ? 'muted' : 'ink';
 
   const tick =
     limit == null
@@ -317,7 +315,7 @@ function batteryRow(said) {
     car.charging && charge.addedKwh ? `+${charge.addedKwh} kWh` : '',
   ];
 
-  return `<div class="uw cbatt${charging ? ' chg' : ''}"><div class="l1"><span class="n">battery</span><span class="p">${car.isLow ? '!' : ''}${charge.pct}%</span></div><span class="ubar"><i style="width:${charge.pct}%;--u:var(--${color})"></i>${tick}</span><div class="l3"><span>${under.filter(Boolean).join(' · ')}</span><span class="clim">${limit == null ? '' : `<i class="upk"></i>limit <span class="upn">${limit}%</span>`}</span></div></div>`;
+  return `<div class="uw cbatt"${color && ` data-bat="${color}"`}><div class="l1"><span class="n">battery</span><span class="p">${charge.pct}%</span></div><span class="ubar"><i style="width:${charge.pct}%;--u:var(--${fill})"></i>${tick}</span><div class="l3"><span>${under.filter(Boolean).join(' · ')}</span><span class="clim">${limit == null ? '' : `<i class="upk"></i>limit <span class="upn">${limit}%</span>`}</span></div></div>`;
 }
 
 // the temperatures' bar: one scale whatever the day, so a degree is always at its place

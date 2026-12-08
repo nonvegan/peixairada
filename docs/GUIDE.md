@@ -263,9 +263,9 @@ Its battery on the status bar, its state on a card, and the controls you let it 
 
 - **On the status bar**, left of the machine's meters, all of it or what you leave ticked: Tesla's logo, its name, the battery, its %, the range,
   the cabin's temperature, the one outside, what it is doing (charging and to what, asleep, on the road, unlocked). Tick them in
-  Settings › Tesla or from a right-click on it. The battery is in the text's own colour, white on a dark theme; it, its % and
-  the ⚡ after them are green while it charges, and it is grey asleep. A
-  `!` before the % is something to look at: left open, a tyre low, the battery low.
+  Settings › Tesla or from a right-click on it. The battery and its % have Tesla's colours:
+  green while it charges, with a ⚡ after them, else the text's own (white on a dark theme; grey asleep), yellow from 20% down
+  and red under 10%.
 - **A click on it is the card**, made like the plan usage's panel: what the car is doing and where, the battery with its
   limit, the temperature inside with a tick for the one outside (blue is cold, green mild, orange hot), and when that was true.
   What is open is said too — a door, a trunk, the windows —, and a tyre low. ↻ asks again.
