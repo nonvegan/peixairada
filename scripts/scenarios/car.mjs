@@ -463,9 +463,25 @@ export default async function (ctx) {
         `[...document.querySelectorAll('#carp .cpress > .no')].map(el => el.querySelector('b').textContent).join(', ')`,
       ),
       credits: await text('#carp .ccred'),
-      // what wears the green of a charge: the bar's battery and figure, the card's, and what is last of the bar's figures
-      green: await ctx.evaluate(
-        `(() => { const probe = document.createElement('i'); probe.style.color = 'var(--idle)'; const seg = ${find('#sbCar')}; seg.append(probe); const green = getComputedStyle(probe).color; probe.remove(); const is = (el, what) => getComputedStyle(el)[what] === green; return [is(seg.querySelector('.cbat .f'), 'fill'), is(seg.querySelector(':scope > b'), 'color'), is(${find('#carp .cbatt .p')}, 'color'), ${find('#carp .cbatt .ubar i')}.style.getPropertyValue('--u') === 'var(--idle)', !!seg.querySelector(':scope > b + .cbolt')]; })()`,
+      // the battery's colour: the bar's battery and figure, the card's, and whether the bolt is after the %
+      color: await ctx.evaluate(
+        `(() => {
+          const seg = ${find('#sbCar')}, row = ${find('#carp .cbatt')};
+          const names = { idle: 'green', working: 'yellow', 'working-ink': 'yellow', needs: 'red', ink: 'ink' };
+          const of = (el, said) => {
+            const probe = document.createElement('i');
+            el.append(probe);
+            const hit = Object.keys(names).find(name => ((probe.style.color = 'var(--' + name + ')'), getComputedStyle(probe).color === said));
+            probe.remove();
+            return names[hit] || 'grey';
+          };
+          const fill = document.createElement('i');
+          fill.style.color = row.querySelector('.ubar i').style.getPropertyValue('--u');
+          row.append(fill);
+          const drawn = getComputedStyle(fill).color;
+          fill.remove();
+          return [of(seg, getComputedStyle(seg.querySelector('.cbat .f')).fill), of(seg, getComputedStyle(seg.querySelector(':scope > b')).color), of(row, getComputedStyle(row.querySelector('.p')).color), of(row, drawn), seg.querySelector(':scope > b + .cbolt') ? 'bolt' : ''].join(' ').trim();
+        })()`,
       ),
       temps: await ctx.evaluate(
         `[${find('#carp .cclim .ubar i')}?.style.width, ${find('#carp .cclim .ubar b')}?.style.left]`,
@@ -740,6 +756,20 @@ export default async function (ctx) {
 
   await ctx.evaluate(`${find('#carDlg')}.close()`);
 
+  for (const [name, percent] of [
+    ['above', 21],
+    ['low', 20],
+    ['ten', 10],
+    ['empty', 9],
+  ]) {
+    await state(name, { charge_state: { battery_level: percent } });
+  }
+
+  await state('lowCharging', { charge_state: { charging_state: 'Charging', charger_power: 11 } });
+  await now({ charge_state: { charging_state: 'Disconnected', charger_power: 0 } });
+  await state('lowAsleep', null, { asleep: true });
+  tesla.asleep = false;
+
   // away, unlocked, a window down, a tyre low, and not much left
   await state('wants', {
     charge_state: { battery_level: 14, battery_range: 46 },
@@ -751,15 +781,24 @@ export default async function (ctx) {
   assert.equal(states.parked.bar, '71%');
   assert.equal(states.charging.bar, '64% → 80%');
 
-  assert.deepEqual(
-    states.charging.green,
-    Array(5).fill(true),
-    'charging: both batteries and figures green, the bolt after the %',
+  // Tesla's colours, on the bar and the card alike: green charging, none above 20%, yellow from there, red under 10%
+  assert.equal(states.charging.color, 'green green green green bolt');
+  assert.equal(states.parked.color, 'ink ink ink ink');
+  assert.equal(states.driving.color, 'ink ink ink ink');
+
+  assert.equal(
+    states.asleep.color,
+    'ink ink ink grey',
+    'no colour; the bar’s own words are the ink under an open card',
   );
 
-  for (const name of ['parked', 'driving', 'asleep', 'wants']) {
-    assert.deepEqual(states[name].green, Array(5).fill(false), `${name}: no colour, no bolt`);
-  }
+  assert.equal(states.wants.color, 'yellow yellow yellow yellow');
+  assert.equal(states.above.color, 'ink ink ink ink', '21%');
+  assert.equal(states.low.color, 'yellow yellow yellow yellow', '20%');
+  assert.equal(states.ten.color, 'yellow yellow yellow yellow', '10%');
+  assert.equal(states.empty.color, 'red red red red', '9%');
+  assert.equal(states.lowCharging.color, 'green green green green bolt', '9% and charging');
+  assert.equal(states.lowAsleep.color, 'red red red red', '9% and asleep');
 
   assert.equal(states.driving.bar, '64% · D');
   assert.equal(states.parked.says, 'Parked at home. Locked.');
@@ -796,7 +835,7 @@ export default async function (ctx) {
     'filled to the one inside, the tick outside’s, on −10° to 40°',
   );
 
-  assert.equal(states.wants.bar, '!14% · unlocked', 'the mark before the figure, as the meters have it');
+  assert.equal(states.wants.bar, '14% · unlocked');
 
   assert.equal(states.wants.says, 'Left unlocked, 12 km from home. Driver’s window open. The back right tyre is low.');
 
@@ -932,6 +971,13 @@ export default async function (ctx) {
   await click('#sbCar');
   await ctx.settle();
   await ctx.shot('09-dark-card', await cardBox());
+  const level = tesla.car.charge_state.battery_level;
+
+  await state('darkLow', { charge_state: { battery_level: 15 } });
+  await state('darkEmpty', { charge_state: { battery_level: 6 } });
+  assert.equal(states.darkLow.color, 'yellow yellow yellow yellow');
+  assert.equal(states.darkEmpty.color, 'red red red red');
+  await now({ charge_state: { battery_level: level } });
   await click('#sbCar');
   await ctx.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'light' }] });
 
