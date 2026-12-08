@@ -64,13 +64,14 @@ function chargeOf(block, now) {
   return {
     at: timeOf(block, now),
     pct: Math.round(block.battery_level),
-    rangeKm: times(num(block.battery_range, 0, 2000), KM),
+    rangeKm: times(num(block.battery_range, 0, 2000), KM, 1),
     limit: num(block.charge_limit_soc, 0, 100),
     limits: [Math.min(least, most), Math.max(least, most)],
     state,
     kw: num(block.charger_power, 0, 2000),
     mins: state === 'charging' ? toFull : null,
     addedKwh: times(num(block.charge_energy_added, 0, 1000), 1, 1),
+    addedKm: times(num(block.charge_miles_added_rated, 0, 2000), KM, 1),
   };
 }
 
@@ -192,9 +193,9 @@ export function readCar(answer, now = Date.now()) {
 export const CAR_PARTS = ['charge', 'climate', 'body', 'drive'];
 
 /** A reading over the one held: each part the newer of the two. A place stays till the car says another — an answer
- *  with no location (the scope not granted, a car that hides it) says nothing of where it is. So do the odometer and the
- *  tyres' pressures (2026-12-08): Tesla's copy of a real car has neither. And the temperatures, `tempAt` when they were
- *  read: a car just up measures none yet. */
+ *  with no location (the scope not granted, a car that hides it) says nothing of where it is. So do the odometer, the windows
+ *  and the tyres' pressures (2026-12-08): Tesla's copy of a real car has none of them. And the temperatures: a car just up
+ *  measures none yet. What stayed has when it was read beside it (`odoAt`, `tempAt`…): the history does not take it again. */
 export function mergeCar(held, read) {
   const merged = { ...held };
 
@@ -213,10 +214,18 @@ export function mergeCar(held, read) {
   }
 
   if (merged.body && held?.body) {
+    const { odoKm, tyres, windows, open, at, odoAt = at, tyresAt = at, windowsAt = at } = held.body;
+
     merged.body = {
       ...merged.body,
-      odoKm: merged.body.odoKm ?? held.body.odoKm,
-      tyres: merged.body.tyres ?? held.body.tyres,
+      ...(merged.body.odoKm == null && odoKm != null && { odoKm, odoAt }),
+      ...(merged.body.tyres == null && tyres != null && { tyres, tyresAt }),
+      ...(merged.body.windows == null &&
+        windows != null && {
+          windows,
+          windowsAt,
+          open: [...merged.body.open, ...open.filter(words => words.includes('window'))],
+        }),
     };
   }
 

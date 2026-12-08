@@ -121,9 +121,23 @@
 #carDlg:focus {
   outline: none;
 }
+/* one size whatever it shows, so a switch pressed stays under the pointer: the lists scroll */
 #carDlg {
-  width: min(440px, 94vw);
-  max-height: 88vh;
+  width: min(760px, 94vw);
+  height: min(570px, 88vh);
+  max-height: none;
+}
+#carDays {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+#carDays > * {
+  flex: none;
+}
+#carDays > :is(.cruns, .clog) {
+  flex: 1 1 0;
+  min-height: 130px;
 }
 :is(#carp, #carDlg) .uhd {
   align-items: center;
@@ -248,15 +262,11 @@
 }
 /* asleep: the line itself is what wakes it */
 #carp .uverd .czz {
-  justify-self: start;
   padding: 0;
   border: 0;
   background: none;
-  color: var(--ink);
+  color: inherit;
   font: inherit;
-  font-size: var(--fs-lg);
-  font-weight: 700;
-  text-align: left;
   text-decoration: underline;
   text-decoration-color: color-mix(in srgb, var(--muted) 60%, transparent);
   text-decoration-thickness: 1px;
@@ -470,11 +480,35 @@
 .ckey .krsay b {
   color: var(--ink);
 }
-/* what was asked of it: the usage's rows, a day's under its name */
+/* the drives beside the charges, and what was asked of it: a line each, a day's under its name */
+.cruns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 28px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+.cruns section {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 6px;
+  min-width: 0;
+  min-height: 0;
+}
+#carDlg .cruns small {
+  margin-right: 6px;
+  color: var(--muted);
+  font-size: var(--fs-xs);
+  font-weight: 400;
+}
+.cruns .krnone {
+  margin: 0;
+}
 .clog {
-  max-height: min(420px, 60vh);
   overflow: auto;
   overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
 }
 .clog h4 {
   position: sticky;
@@ -493,15 +527,40 @@
   padding: 0;
   list-style: none;
 }
-#carDlg .clog li {
-  gap: 2px;
-  padding: 5px 0;
+.clog li {
+  display: grid;
+  grid-template-columns: 82px 62px 1fr auto;
+  gap: 10px;
+  align-items: baseline;
+  padding: 4px 0;
+}
+.clog.acts li {
+  grid-template-columns: 40px 210px minmax(0, 1fr);
+  align-items: center;
 }
 .clog li + li {
   border-top: 1px solid var(--line);
 }
+.clog :is(b, .n) {
+  color: var(--ink);
+  font-weight: 600;
+}
 .clog time {
-  font-size: var(--fs-xs);
+  white-space: nowrap;
+}
+@media (max-width: 620px) {
+  .cruns {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto;
+    gap: 12px;
+    overflow: auto;
+  }
+  .clog.acts li {
+    grid-template-columns: 40px minmax(0, 1fr);
+  }
+  .clog.acts li > :last-child {
+    grid-column: 2;
+  }
 }
 #carDlg .ugc {
   margin: 0;
