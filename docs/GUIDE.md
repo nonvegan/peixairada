@@ -256,6 +256,43 @@ turns it on. Give it a time (the reminder's), the days, and each place with its 
 Most places post the day's menu only as a story, and Instagram shows a story to no one logged out: the board never logs
 in, so a story reaches it through the Slack channel, as a colleague's screenshot. A place whose story went up says so.
 
+## Your Tesla
+
+Its battery on the status bar, its state on a card, and the controls you let it have — nothing of it shows until Settings
+› Car is set up.
+
+- **On the status bar**, the battery and its %: or the % and the range, or the % and the cabin, as you pick. Charging is
+  teal, with where it stops; asleep is grey. A `!` is something to look at: left open, a tyre low, the battery low.
+- **A click on it is the card**: the range and the charge, the climate, the locks, where it is (home, away and how far)
+  and the tyres, and whether that came from the car itself or from Tesla's copy of what it said last. ↻ asks the car.
+- **⌥⌘H** is the same card with the battery's last day or week beside it: the charges, their kWh, the km driven.
+- **Its controls** — warm it, start or stop the charge, its limit, lock, the trunk, flash the lights — are each a switch
+  in Settings. The trunk is pressed twice. Unlocking stays on your phone.
+- **It can tell you** when it is charged, when charging stopped early, when the battery is low (below a % of yours; off
+  to begin with) and when it was left open or unlocked away from home (after minutes of yours).
+
+**It never keeps the car awake.** With the board open it reads Tesla's copy every 10 minutes, with it shut every 30, and
+the car itself only while it charges (5) or drives (2): all four are yours to change. A control pressed on a sleeping car
+asks before it wakes it.
+
+**What it costs**: Tesla charges your app for calls — 500 readings are a dollar, a wake is 2¢ — and takes $10 a month off
+the bill. The board counts them, shows the month in Settings › Car, and slows itself rather than pass what you set there.
+
+**Setting it up** takes an app of your own at Tesla, free to make, and Settings › Car goes through it a step at a time:
+
+1. At [developer.tesla.com](https://developer.tesla.com/en_US/dashboard) make an app. Its redirect URI is
+   `http://localhost:7334/callback`; its scopes are the vehicle's information, its location, its commands and its
+   charging — the last three only if you want them. Its origin is a web address of yours, https, with no *tesla* in it.
+2. In Settings › Car give your region, the app's client ID and its secret.
+3. *Make it* makes a key pair, and *Copy the public key* is what you publish at
+   `https://<your address>/.well-known/appspecific/com.tesla.3p.public-key.pem`. *Look* says whether it is there.
+4. *Register*, once; then *Sign in…*, on Tesla's own page, from a browser on the computer the board runs on.
+5. For the controls, open the link in the last row on your phone and say yes: it adds the board's key to the car.
+
+The secret, the sign-in and the private key are files only you can read, beside the state file. Where the car is and its
+VIN never reach the page; *home* is one place kept on your computer. The battery's history goes in `db/board.db`, 40 days
+of it, and goes when you sign out.
+
 ## Zé's game
 
 **⌥⌘Z** is a break: Zé, the Bruce Lee of Barcelos, eats the meat that falls and gets buff; every vegetable makes him
@@ -289,6 +326,7 @@ sky every three levels and fireworks at a level-up, wherever the Mac has WebGL2.
 | ⌥⌘A · ⌥⌘D · ⌥⌘0 | the overview: every live chat at once · this chat's changes · home |
 | ⌥⌘X | Space, in the chat list's place: every chat as a node of its agents, filtered by state · ★ in a node's corner (or F) puts it first, with its own chip on top · ✓ in its other corner (or D) ticks it done · a pill on its edge counts its open PRs, pointed at their list, a click opens one beside the chat · ⌘F finds a chat by title, folder, agents or PRs · a node asking you has a pill: its question and answers open from it, a number or a click answers · right-click a node for the card's menu · its title, pointed at, its chat's card · a quiet one fades, its age beside its folder · tied chats joined by a line · State, Project or Last word on top lays the nodes out · in ⌘F, `is:ready`, `pr:changes`, `@security`, `#storefront` are filters · the arrows go by the grid · ⇧-click or ⇧-arrows choose several, a bar ticks, stars or mutes them · the pointer on an agent shows its card · Settings › Space: the sky, its falling stars, planets and comets, the card, the pods · a click opens the chat on the right, its × closes it · ⌘+ ⌘− zoom the nodes · the status bar's Space too, ⌥⌘B back to the list |
 | ⌥⌘M | lunch: today's menus, on a chalkboard |
+| ⌥⌘H | your Tesla: its battery now and over its last days |
 | ⌥⌘Z | Zé's game |
 | ⌥⌘Y | the theme |
 | ⌥⌘R · ⌘R | reload the board · reload the page in the pane (VS Code Web keeps its own ⌘R) |
@@ -389,6 +427,7 @@ or *key* to find a setting wherever it is):
   project ⌥⌘O starts a chat in, a colour per project, and the projects you hid.
 - **Jira** — your site, email and API token (the token goes to your keychain, never into the file).
 - **Chat** — the chat's repo: a new one, one you're in, an invitation to join; or leaving it (see below).
+- **Car** — your Tesla: the app it goes through, how often it is read, what it tells you, its controls (see above).
 - **Updates & access** — where the board's update stands, what it follows (releases, or every commit) and whether it
   updates itself (off to begin with: the status bar says when a release came, and *Update now* takes it), whether the board's key is required yet and a new key
   (every browser then asks for it again), and where the setup file is.
@@ -407,7 +446,8 @@ keep it with your dotfiles; the board picks up a change within seconds:
   "quick": "my-service",
   "projects": { "my-service": { "abbr": "SVC", "color": "#2f7fd8" } },
   "jira": { "site": "https://my-org.atlassian.net", "email": "me@my-org.com" },
-  "chat": { "repo": "my-org/chat" }
+  "chat": { "repo": "my-org/chat" },
+  "car": { "region": "eu", "clientId": "…", "domain": "key.example.com", "poll": { "open": 10 } }
 }
 ```
 
@@ -418,7 +458,7 @@ a SQLite file readable by you alone (Node 22.13 or later; an older one keeps non
 **What leaves your machine**: only `gh` (PR states, clones), the plan-usage call (while a page shows it, and on its
 own while Settings › Usage keeps it), with it your usage credits' balance (once you turn it on there), Jira (once you set it up), the
 chat's GitHub calls (once you join one — with none, a look for an invitation every ten minutes) and, for a GIF a
-message links, its host's (Giphy, Tenor, Imgur), a `git
+message links, its host's (Giphy, Tenor, Imgur), Tesla (once you set the car up), a `git
 fetch` of the board's own checkout every half hour (its updates) and, with VS Code installed, an hourly look at VS
 Code's update service (so VS Code Web has its newest build before you open it). Transcripts hold everything Claude
 read: keep the server on `127.0.0.1` — past it, the key crosses your network unencrypted.

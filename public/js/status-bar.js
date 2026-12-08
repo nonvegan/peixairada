@@ -841,6 +841,7 @@ function renderBar() {
   }
 
   if (stat.length) right.push(`<span class="seg">${stat.join('')}</span>`);
+  right.push(...carSeg()); // your Tesla (2026-12-07)
 
   if (!usage.off) {
     const ws = (usage.data?.windows || []).filter(win => !uGrant(win));

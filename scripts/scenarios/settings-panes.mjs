@@ -117,8 +117,19 @@ export default async function (ctx) {
 
   ctx.assert.deepEqual(
     [out.notif.title, out.notif.panes, out.notif.rows],
-    ['Results for “notif”', ['general', 'lunch'], ['Notifications', 'Lunch']],
-    "lunch's row says it notifies (2026-10-18)",
+    [
+      'Results for “notif”',
+      ['general', 'lunch', 'car'],
+      [
+        'Notifications',
+        'Lunch',
+        'It is charged',
+        'Charging stopped early',
+        'The battery is low',
+        'It was left open or unlocked',
+      ],
+    ],
+    "lunch's row says it notifies (2026-10-18), and the car's four (2026-12-07)",
   );
 
   ctx.assert.deepEqual(
@@ -133,6 +144,7 @@ export default async function (ctx) {
       jira: '-',
       chat: '-',
       lunch: '1',
+      car: '4',
       usage: '-',
       system: '-',
     },

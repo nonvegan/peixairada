@@ -98,6 +98,10 @@
   #log .msg.tvhit {
     animation-timing-function: step-end;
   } /* the timeline's row gone to, the transcript's turn: lit, then not, no fade */
+  #carp,
+  #sbar .seg.car .cmore {
+    transition: none;
+  } /* the car's card, and what its segment adds under the pointer: there at once */
   #sbList .lpane {
     transition: none;
   } /* the list's switch: its pane there or not */

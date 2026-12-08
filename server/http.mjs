@@ -7,6 +7,7 @@ import { foreign } from './origin.mjs';
 import { boardRoutes, projectRoutes } from './routes/board.mjs';
 import { chatActionRoutes, chatReadRoutes } from './routes/chats.mjs';
 import { editorRoutes } from './routes/editors.mjs';
+import { carRoutes } from './routes/car.mjs';
 import { eventRoutes } from './routes/events.mjs';
 import { changeRoutes } from './routes/git.mjs';
 import { keyRoutes } from './routes/key.mjs';
@@ -55,6 +56,7 @@ const ROUTES = [
   setupRoutes,
   terminalRoutes,
   editorRoutes,
+  carRoutes,
   eventRoutes,
 ];
 

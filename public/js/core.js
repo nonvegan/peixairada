@@ -123,6 +123,7 @@ const state = {
   key: null,
   chat: { on: false, repo: null, room: null, unread: 0, invites: [] },
   lunch: /** @type {Lunch} */ ({ on: false, set: false, places: [] }),
+  car: null, // your Tesla as the server knows it (2026-12-07)
   priority: [],
 };
 
@@ -178,6 +179,8 @@ const prefs = {
   clauding: 'ring',
   sounds: false,
   barStats: ['cpu', 'mem'],
+  carSeg: 'battery', // the car on the bar (2026-12-07): battery · range · cabin
+  carDays: 1, // and its dialog's curve: the last day, or 7
   peopleCompact: true,
   changesScope: 'turn',
   editor: 'vscode',

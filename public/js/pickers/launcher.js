@@ -99,6 +99,7 @@ const actionRows = () => {
     { name: 'Home — the day', hint: '⌥⌘0', fn: hotHome },
     { name: 'About peixAIrada', fn: aboutOpen },
     { name: 'Zé, the Bruce Lee of Barcelos — a game', hint: '⌥⌘Z', fn: zeOpen },
+    ...carRows(),
     ...(state.chat.on ? [{ name: 'The chat', sub: ` — ${state.chat.repo}`, fn: () => chatOpen() }] : []),
     ...(!session
       ? []
@@ -553,6 +554,7 @@ const KEYS = [
   ['⌥⌘X', 'Go to', 'Space: the board\'s other layout, every chat as a node of its agents', 'in the chat list\'s place, the chats by state, each with a pod per agent type · a click opens the chat on its right, every key as ever, its × or ⌘W closes it · ⌘+ ⌘− zoom the nodes · its agents as lanes under them · again, or ⌥⌘B, back to the list · the status bar\'s Space too', ['alt:KeyX']],
   ['⌥⌘0', 'Go to', 'home — the board\'s facts and your day', 'no chat open · a row opens its chat', ['alt:Digit0']],
   ['⌥⌘M', 'Go to', 'lunch — today\'s menus, on a chalkboard', 'the places you go, read each morning · Going and In 15 min at lunch time · again closes it · Settings › Lunch sets it up', ['alt:KeyM']],
+  ['⌥⌘H', 'Go to', 'your Tesla — its battery now and over its last days', 'its state, its climate, its locks, where it is and its tyres, and the controls you let it have · a click on the status bar’s battery is the same card, over the bar · ↻ asks the car, and never wakes it · again closes it · Settings › Car sets it up', ['alt:KeyH']],
   ['⌥⌘Z', 'Go to', 'Zé, the Bruce Lee of Barcelos — a game', 'meat makes him buff, greens thin — down to his bones · three meats in a row bring a Ford Focus, three greens a Mercedes A-Class · four ways to play, ← → on the title, G a second player (the galo, on A D W) · level 3 is ENTER THE DRAGON, every fifth the Avó da Horta · ← → run (twice: a dash), ↑ jumps, ↓ drops, space kicks (held: the nunchaku), P pauses, M the sound, T the music · a chat asking you stops it: ⏎ goes to it · again closes it', ['alt:KeyZ']],
   ['?', 'Go to', 'this list, on a sheet of its own', 'outside a box or a terminal', []],
   ['⌥⌘C', 'This chat', 'its Claude, in its drawer', 'starts it, or takes over one running elsewhere · again from it: its half fills the column, and back', ['alt:KeyC']],
@@ -689,6 +691,7 @@ document.addEventListener('keydown', event => {
 const HOTKEYS = {
   KeyZ: zeToggle,
   KeyM: lunchToggle,
+  KeyH: carToggle,
   KeyJ: hotTimelineKey,
   KeyT: hotShellKey,
   KeyE: hotVsCodeKey,
@@ -821,6 +824,7 @@ const runHotkey = (code, mods = 'altcmd') => {
     fn !== hotClose &&
     !(fn === settingsToggle && $('#settings').open) &&
     !(fn === lunchToggle && $('#lunchd').open) &&
+    !(fn === carToggle && $('#carDlg').open) &&
     !(fn === zeToggle && $('#zeGame').open) &&
     document.querySelector('dialog[open]')
   ) {

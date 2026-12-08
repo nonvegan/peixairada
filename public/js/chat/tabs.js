@@ -939,7 +939,7 @@ const groupRect = half => {
 // are a dialog too since 2026-09-28; the status bar's usage panel, which rises into the column, too (2026-12-03).
 function postPane(session, place = placeOf(session)) {
   if (!inApp) return;
-  const shut = !!document.querySelector('dialog[open], #sbPanel > *');
+  const shut = !!document.querySelector('dialog[open], #sbPanel > *, #carp:not([hidden])');
 
   const panes = shut
     ? []

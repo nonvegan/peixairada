@@ -1,0 +1,541 @@
+// The car end to end against a fake Tesla (2026-12-07; scripts/fakes/faketesla.mjs, whose car checks what is signed for
+// it): the app set up and registered, its key made once, the secrets 0600 and in no other file; the sign-in on a listener
+// of its own; what is read when — the copy of a parked car, the car itself charging or driving, a sleeping one never woken
+// by a look —; the alerts; the controls signed, sealed, retried, refused and held back by your switch, Tesla's tick, the
+// key and a car asleep; the month's budget; what the page never gets.
+import './env.mjs';
+import { after, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { carNow, setUpApp, signIn, withCar } from '../lib/testcar.mjs';
+import { sleep, startTestServer, waitFor } from '../lib/testserver.mjs';
+import { startFakeTesla, VIN } from '../scripts/fakes/faketesla.mjs';
+
+const MIN = 200; // a minute of the board's, here
+const stops = [];
+
+after(async () => {
+  for (const stop of stops.reverse()) await stop();
+});
+
+async function board(options = {}, env = {}) {
+  const tesla = await startFakeTesla(options);
+
+  stops.push(() => tesla.close());
+  const srv = await startTestServer({ env: { ...tesla.env, CAR_MIN_MS: String(MIN), ...env } });
+
+  stops.push(() => srv.stop());
+  return { tesla, srv };
+}
+
+/** The board's stream, its `alert`s and `car`s gathered; a page listening is also what makes the polls quicker. */
+async function listen(srv) {
+  const ctrl = new AbortController();
+  const heard = { alerts: [], cars: 0, text: '' };
+  const response = await fetch(`${srv.url}events`, { headers: { 'x-peix-key': srv.key }, signal: ctrl.signal });
+
+  stops.push(() => ctrl.abort());
+
+  (async () => {
+    let rest = '';
+
+    for await (const chunk of response.body.pipeThrough(new TextDecoderStream())) {
+      heard.text += chunk;
+      rest += chunk;
+      const events = rest.split('\n\n');
+
+      rest = events.pop();
+
+      for (const event of events) {
+        if (event.startsWith('event: alert')) heard.alerts.push(JSON.parse(event.split('data: ')[1]));
+        if (event.startsWith('event: car')) heard.cars++;
+      }
+    }
+  })().catch(error => ctrl.signal.aborted || console.error(error));
+
+  return heard;
+}
+
+const until = (srv, test, what) =>
+  waitFor(
+    async () => {
+      const car = await carNow(srv);
+
+      return test(car) ? car : null;
+    },
+    { what, every: 50 },
+  );
+
+const total = tesla => Object.values(tesla.calls).reduce((sum, count) => sum + count, 0);
+
+test('setting up: the key made once, published, registered; nothing secret outside its own 0600 file', async () => {
+  const { tesla, srv } = await board();
+
+  assert.equal((await carNow(srv)).state, 'unset');
+  assert.equal(total(tesla), 0, 'a board with no car asks Tesla nothing');
+  assert.equal((await srv.post('/api/car/secret', { secret: 'early' })).body.why, 'clientId');
+  assert.equal((await srv.post('/api/car/login')).body.why, 'secret');
+
+  await srv.api('/api/config', {
+    method: 'PUT',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ car: { region: 'eu', clientId: tesla.clientId, domain: 'car.example.dev' } }),
+  });
+
+  await srv.post('/api/car/secret', { secret: tesla.secret });
+  const { app } = (await srv.post('/api/car/key')).body;
+
+  assert.match(app.key.pem, /^-----BEGIN PUBLIC KEY-----/);
+  assert.equal((await srv.post('/api/car/key')).body.app.key.print, app.key.print, 'never made over');
+
+  // the key's address: not there, another's, this computer's
+  assert.equal((await srv.post('/api/car/key/look')).body.app.published.is, 'missing');
+  assert.equal((await srv.post('/api/car/register')).body.why, 'key');
+
+  tesla.published = `-----BEGIN PUBLIC KEY-----
+MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEsra8aMLaBmXOZWgVWUmWxiOU7di+
+qQX+eBp1T+aoRacUMwkC8iXpJp1GbgWzSZgf2p2FzCPG+0RKpztikQXcbg==
+-----END PUBLIC KEY-----
+`;
+
+  assert.equal((await srv.post('/api/car/key/look')).body.app.published.is, 'differs');
+  tesla.published = app.key.pem;
+  const registered = (await srv.post('/api/car/register')).body;
+
+  assert.ok(registered.app.registered.at);
+  assert.equal(tesla.registered.domain, 'car.example.dev');
+
+  assert.match(await signIn(srv), /Signed in to Tesla/);
+  const car = await until(srv, one => one.state === 'ok' && !one.reading, 'the car');
+
+  assert.equal(car.name, 'Sardinha');
+  assert.equal(car.model, 'Model 3');
+  assert.equal(car.car.charge.pct, 71);
+
+  const asked = tesla.asked[0];
+
+  assert.equal(
+    asked.scope,
+    'openid offline_access vehicle_device_data vehicle_location vehicle_cmds vehicle_charging_cmds',
+  );
+
+  assert.match(asked.redirect_uri, /^http:\/\/localhost:\d+\/callback$/);
+
+  for (const file of ['tesla-app', 'tesla-token', 'tesla-private.pem']) {
+    assert.equal(statSync(join(srv.dir, file)).mode & 0o777, 0o600, file);
+  }
+
+  for (const file of readdirSync(srv.dir, { recursive: true, withFileTypes: true })) {
+    if (!file.isFile() || ['tesla-app', 'tesla-token', 'tesla-private.pem'].includes(file.name)) continue;
+    const text = readFileSync(join(file.parentPath, file.name), 'latin1');
+
+    for (const secret of [tesla.secret, tesla.refreshes[0], 'PRIVATE KEY']) {
+      assert.ok(!text.includes(secret), `${file.name} has a secret in it`);
+    }
+  }
+});
+
+test('a landing that is no sign-in’s, one you said no to, and a secret that is wrong', async () => {
+  const { tesla, srv } = await board();
+
+  await setUpApp(srv, tesla);
+  const { url } = (await srv.post('/api/car/login')).body;
+  const back = new URL(new URL(url).searchParams.get('redirect_uri'));
+
+  back.search = '?state=guessed&code=x';
+  assert.equal((await fetch(back)).status, 400);
+  assert.equal((await carNow(srv)).app.login.waiting, true, 'and the sign-in still waits');
+
+  tesla.deny = true;
+  assert.match(await (await fetch(url)).text(), /Not signed in/);
+  let car = await carNow(srv);
+
+  assert.equal(car.state, 'signin');
+  assert.equal(car.app.login.error, 'you said no on Tesla’s page');
+
+  tesla.deny = false;
+  await srv.post('/api/car/secret', { secret: 'wrong' });
+  assert.match(await signIn(srv), /refused/);
+  car = await carNow(srv);
+  assert.match(car.app.login.error, /client secret is not this app/);
+});
+
+test('the page gets no VIN, no place, no token', async () => {
+  const { tesla, srv } = await board();
+  const heard = await listen(srv);
+
+  tesla.set({ drive_state: { latitude: 12.345678, longitude: 23.456789 } });
+  await withCar(srv, tesla);
+  await srv.post('/api/car/home');
+  const said = heard.text + JSON.stringify(await carNow(srv));
+
+  for (const word of [VIN, '12.345', '23.456', tesla.refreshes[0], tesla.secret]) assert.ok(!said.includes(word), word);
+  assert.equal((await carNow(srv)).car.where.at, 'home');
+  assert.ok(heard.cars > 0);
+});
+
+test('parked: the copy, and the car itself only for what changed; asleep, never woken by a look', async () => {
+  const { tesla, srv } = await board();
+
+  await listen(srv);
+  await withCar(srv, tesla, { poll: { open: 1, shut: 1 } });
+  const lives = () => tesla.calls['GET vehicle_data'] || 0;
+  const before = lives();
+
+  tesla.asleep = true;
+  tesla.report(Date.now() - 3600_000);
+  await until(srv, car => car.awake === false, 'the car asleep');
+  const copies = tesla.calls['GET vehicle_data_cached'];
+
+  await waitFor(() => tesla.calls['GET vehicle_data_cached'] > copies + 3, { what: 'the copy read on' });
+  assert.equal(lives(), before, 'a parked car’s copy says enough');
+  assert.equal(tesla.calls['POST wake_up'], undefined);
+
+  // ↻ asks the car itself, and an asleep one is left so
+  const asked = await srv.post('/api/car/read');
+
+  assert.equal(asked.status, 200);
+  assert.equal(lives(), before + 1);
+  assert.equal(asked.body.awake, false);
+  assert.equal(asked.body.error, null, 'asleep is no failure');
+  assert.equal(tesla.calls['POST wake_up'], undefined);
+
+  // the copy says it charges: the car is asked, and on
+  tesla.asleep = false;
+  tesla.set({ charge_state: { charging_state: 'Charging', charger_power: 11, minutes_to_full_charge: 38 } });
+  tesla.report();
+  const car = await until(srv, one => one.car.charging && one.src === 'car', 'the car itself, charging');
+
+  assert.equal(car.car.charge.kw, 11);
+  assert.equal(car.car.charge.mins, 38);
+});
+
+test('the sign-in’s scopes hold: no place, no controls, and each says so', async () => {
+  const { tesla, srv } = await board({ grant: ['openid', 'offline_access', 'vehicle_device_data'] });
+  const car = await withCar(srv, tesla);
+
+  assert.deepEqual(car.app.scopes, { data: true, place: false, cmds: false, charging: false });
+  assert.deepEqual(car.can, { climate: 'scope', charging: 'scope', doors: 'scope' });
+  assert.equal(car.car.where.at, null);
+  assert.equal((await srv.post('/api/car/home')).body.why, 'scope');
+  assert.equal((await srv.post('/api/car/act', { do: 'lock' })).body.why, 'scope');
+  assert.equal(tesla.calls['POST signed_command'], undefined);
+});
+
+test('the controls, signed and checked by the car: sealed or not, and what it says no to', async () => {
+  const { tesla, srv } = await board();
+
+  await withCar(srv, tesla);
+  const act = body => srv.post('/api/car/act', body);
+
+  tesla.set({ vehicle_state: { locked: false }, charge_state: { charging_state: 'Stopped' } });
+
+  for (const newer of [true, false]) {
+    tesla.detached = tesla.sealed = newer;
+    tesla.reboot(); // and what was signed for the epoch before is stale: taken from the car's own answer, and again
+    tesla.did = [];
+
+    for (const body of [
+      { do: 'climateOn' },
+      { do: 'temperature', celsius: 22.5 },
+      { do: 'climateOff' },
+      { do: 'chargeLimit', percent: 90 },
+      { do: 'chargeStart' },
+      { do: 'chargeStop' },
+      { do: 'lock' },
+      { do: 'trunk' },
+      { do: 'flash' },
+    ]) {
+      const { status, body: said } = await act(body);
+
+      assert.equal(status, 200, `${body.do}: ${JSON.stringify(said.error)}`);
+    }
+
+    assert.deepEqual(tesla.did, [
+      'climateOn',
+      'temperature 22.5',
+      'climateOff',
+      'chargeLimit 90',
+      'chargeStart',
+      'chargeStop',
+      'lock',
+      'trunk',
+      'flash',
+    ]);
+  }
+
+  // shown at once, and then read
+  const on = (await act({ do: 'climateOn' })).body;
+
+  assert.equal(on.car.climate.on, true);
+  await until(srv, car => car.car.climate.on && !car.car.climate.guess, 'the car’s own word');
+
+  tesla.refuse.climateOn = 'too_cold';
+  const no = await act({ do: 'climateOn' });
+
+  assert.equal(no.status, 409);
+  assert.equal(no.body.error, 'the car said no: too_cold');
+
+  tesla.set({ drive_state: { shift_state: 'D', speed: 20 } });
+  await srv.post('/api/car/read');
+  assert.equal((await act({ do: 'trunk' })).body.why, 'driving', 'the trunk stays shut on the road');
+  tesla.set({ drive_state: { shift_state: null, speed: null } });
+  await srv.post('/api/car/read');
+  tesla.refuse = { trunk: 'open' };
+  assert.equal((await act({ do: 'trunk' })).body.error, 'the car said no: something is open');
+
+  // busy twice, then done; its clock begun again, done; a key it does not know, said
+  tesla.refuse = {};
+  tesla.did = [];
+  tesla.faults = [1, 2];
+  assert.equal((await act({ do: 'flash' })).status, 200);
+  tesla.faults = [17];
+  assert.equal((await act({ do: 'flash' })).status, 200);
+  assert.deepEqual(tesla.did, ['flash', 'flash']);
+  tesla.faults = [21];
+  assert.match((await act({ do: 'flash' })).body.error, /remote access is off/);
+  tesla.paired = false;
+  assert.equal((await act({ do: 'flash' })).body.why, 'pair');
+  assert.equal((await carNow(srv)).can.doors, 'pair');
+  tesla.paired = true;
+  await srv.post('/api/car/pair');
+  assert.equal((await carNow(srv)).can.doors, 'on');
+});
+
+test('what cannot be asked: no unlock, no value past the car’s own, nothing your switch has off', async () => {
+  const { tesla, srv } = await board();
+
+  await withCar(srv, tesla, { controls: { doors: false } });
+  const act = body => srv.post('/api/car/act', body);
+
+  for (const name of ['unlock', 'constructor', '__proto__', undefined, 'honk']) {
+    assert.equal((await act({ do: name })).status, 400, String(name));
+  }
+
+  assert.equal((await act({ do: 'temperature', celsius: 40 })).status, 400);
+  assert.equal((await act({ do: 'temperature', celsius: '21' })).status, 400);
+  assert.equal((await act({ do: 'chargeLimit', percent: 20 })).status, 400);
+  assert.equal((await act({ do: 'lock' })).body.why, 'off');
+  assert.equal((await carNow(srv)).can.doors, 'off');
+  assert.deepEqual(tesla.did, []);
+});
+
+test('an older car’s plain commands, and a car whose way was not known', async () => {
+  const { tesla, srv } = await board();
+
+  tesla.signed = false;
+  const car = await withCar(srv, tesla);
+
+  assert.equal(car.app.fleet.signed, false);
+  assert.equal((await srv.post('/api/car/act', { do: 'climateOn' })).status, 200);
+  assert.deepEqual(tesla.did, ['climateOn']);
+  assert.equal(tesla.calls['POST signed_command'], undefined);
+
+  // its software updated: it wants them signed from now on
+  tesla.signed = true;
+  assert.equal((await srv.post('/api/car/act', { do: 'climateOff' })).status, 200);
+  assert.deepEqual(tesla.did, ['climateOn', 'climateOff']);
+  assert.equal((await carNow(srv)).app.fleet.signed, true);
+});
+
+test('a sleeping car: woken only by a press that says so, once', async () => {
+  const { tesla, srv } = await board();
+
+  await withCar(srv, tesla);
+  tesla.asleep = true;
+  const first = await srv.post('/api/car/act', { do: 'climateOn' });
+
+  assert.equal(first.body.why, 'wake', 'asleep since it was read');
+  assert.equal(tesla.calls['POST wake_up'], undefined);
+  tesla.naps = 2;
+  const { status, body } = await srv.post('/api/car/act', { do: 'climateOn', wake: true });
+
+  assert.equal(status, 200);
+  assert.equal(tesla.calls['POST wake_up'], 1);
+  assert.deepEqual(tesla.did, ['climateOn']);
+  assert.equal(body.awake, true);
+  assert.equal(body.month.wakes, 1);
+});
+
+test('no answer: said as one that may have been done, never sent again', async () => {
+  const { tesla, srv } = await board();
+
+  await withCar(srv, tesla);
+  tesla.down = true;
+  const { status, body } = await srv.post('/api/car/act', { do: 'flash' });
+
+  assert.equal(status, 502);
+  assert.equal(body.why, 'network');
+  assert.equal((await carNow(srv)).doing, null);
+});
+
+test('the alerts: charged, and below your level; quiet with notifications off', async () => {
+  const { tesla, srv } = await board();
+  const heard = await listen(srv);
+
+  tesla.set({ charge_state: { charging_state: 'Charging', battery_level: 78 } });
+  await withCar(srv, tesla, { poll: { open: 1, charging: 1, driving: 1 }, alerts: { low: true, lowAt: 30 } });
+  tesla.set({ charge_state: { charging_state: 'Complete', battery_level: 80 } });
+  await waitFor(() => heard.alerts.length, { what: 'the alert' });
+  const [alert] = heard.alerts;
+
+  assert.equal(alert.kind, 'car');
+  assert.equal(alert.heading, 'Sardinha · charged');
+  assert.equal(alert.sessionId, null);
+  assert.equal(alert.quiet, false);
+
+  await srv.api('/api/notifications', {
+    method: 'PUT',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ on: false }),
+  });
+
+  tesla.set({ charge_state: { charging_state: 'Disconnected', battery_level: 29 } });
+  tesla.report();
+  await waitFor(() => heard.alerts.length > 1, { what: 'the next' });
+  assert.equal(heard.alerts[1].heading, 'Sardinha · 29%');
+  assert.equal(heard.alerts[1].quiet, true);
+  await sleep(5 * MIN);
+  assert.equal(heard.alerts.length, 2, 'each once');
+});
+
+test('the month’s budget: spent, the board reads only when you ask', async () => {
+  const { tesla, srv } = await board();
+
+  await withCar(srv, tesla, { poll: { open: 1, shut: 1440 }, budget: 1 }); // no page open: nothing is asked while its count is set
+  const { month } = await carNow(srv);
+
+  assert.ok(month.reads >= 3);
+  assert.equal(month.budget, 1);
+
+  // what a month's reading came to, as the last server left it
+  const { DatabaseSync } = await import('node:sqlite');
+  const db = new DatabaseSync(join(srv.dir, 'db', 'board.db'));
+
+  db.prepare('UPDATE kept SET value = ? WHERE name = ?').run(
+    JSON.stringify({
+      month: new Date().toISOString().slice(0, 7),
+      read: 500,
+      command: 0,
+      wake: 0,
+      from: Date.now() - 3600_000,
+    }),
+    'car-meter',
+  );
+
+  db.close();
+  await srv.restart();
+  await listen(srv);
+  const car = await carNow(srv);
+
+  assert.equal(car.car.charge.pct, 71, 'what was known is known');
+  assert.equal(car.month.held, 'spent');
+  const before = total(tesla);
+
+  await sleep(8 * MIN);
+  assert.equal(total(tesla), before);
+  assert.equal((await srv.post('/api/car/read')).status, 200);
+  assert.ok(total(tesla) > before);
+});
+
+test('Tesla asks to wait, lets the sign-in go, wants paying: each said, none asked over and over', async () => {
+  const { tesla, srv } = await board();
+
+  await listen(srv);
+  await withCar(srv, tesla, { poll: { open: 1 } });
+  tesla.limit(30);
+  await until(srv, car => car.error?.why === 'rate', 'the wait');
+  const before = total(tesla);
+
+  await sleep(6 * MIN);
+  assert.equal(total(tesla), before, 'and it waits');
+
+  tesla.billing = false;
+  assert.equal((await srv.post('/api/car/read')).body.error.why, 'billing');
+  tesla.billing = true;
+  assert.equal((await srv.post('/api/car/read')).body.error, null);
+
+  tesla.revoke();
+  await srv.post('/api/car/read');
+  const car = await until(srv, one => one.state === 'signin', 'signed out');
+
+  assert.equal(car.car, null);
+  assert.equal(car.name, 'Sardinha');
+});
+
+test('two cars: none till you pick, and another’s days are not this one’s', async () => {
+  const { tesla, srv } = await board({ cars: 2 });
+
+  await setUpApp(srv, tesla);
+  await signIn(srv);
+  const none = await until(srv, car => car.app.cars.length === 2, 'the cars');
+
+  assert.equal(none.state, 'nocar');
+
+  assert.deepEqual(
+    none.app.cars.map(({ name, model }) => `${name}, ${model}`),
+    ['Sardinha, Model 3', 'Carapau, Model Y'],
+  );
+
+  await srv.post('/api/car/pick', { id: none.app.cars[0].id });
+  await until(srv, car => car.state === 'ok' && !car.reading, 'the car picked');
+  const { points } = (await srv.api('/api/car/history?days=1')).body;
+
+  assert.ok(points.length);
+  assert.equal(points[0].pct, 71);
+  assert.equal((await srv.post('/api/car/pick', { id: 'nobody' })).status, 404);
+  await srv.post('/api/car/pick', { id: none.app.cars[1].id });
+  assert.ok((await carNow(srv)).app.picked === none.app.cars[1].id);
+});
+
+test('signed out: the sign-in, the car, its days and your home go; off, nothing is asked; taken off, the secret too', async () => {
+  const { tesla, srv } = await board();
+  const heard = await listen(srv);
+
+  await withCar(srv, tesla, { poll: { open: 1 } });
+  await srv.post('/api/car/home');
+
+  const put = car =>
+    srv.api('/api/config', {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ car }),
+    });
+
+  const setup = { region: 'eu', clientId: tesla.clientId, domain: 'car.example.dev', poll: { open: 1 } };
+
+  await put({ ...setup, off: true });
+  await sleep(MIN);
+  const before = total(tesla);
+
+  await sleep(5 * MIN);
+  assert.equal(total(tesla), before);
+  assert.equal((await carNow(srv)).state, 'off');
+  await put(setup);
+  assert.equal((await carNow(srv)).state, 'ok', 'on again, as it was');
+
+  const out = (await srv.post('/api/car/logout')).body;
+
+  assert.equal(out.state, 'signin');
+  assert.equal(out.app.home, false);
+  assert.deepEqual((await srv.api('/api/car/history?days=7')).body.points, []);
+  assert.ok(!readdirSync(srv.dir).includes('tesla-token'));
+  assert.ok(readdirSync(srv.dir).includes('tesla-app'));
+  await put(null);
+  assert.ok(!readdirSync(srv.dir).includes('tesla-app'));
+  assert.ok(readdirSync(srv.dir).includes('tesla-private.pem'), 'the car may know this key');
+  assert.equal(heard.alerts.length, 0);
+});
+
+test('a key others can read is not used', async () => {
+  const { tesla, srv } = await board();
+
+  await setUpApp(srv, tesla);
+  writeFileSync(join(srv.dir, 'loose'), readFileSync(join(srv.dir, 'tesla-private.pem')), { mode: 0o600 });
+  const { chmodSync } = await import('node:fs');
+
+  chmodSync(join(srv.dir, 'tesla-private.pem'), 0o644);
+  assert.equal((await carNow(srv)).app.key, null);
+  assert.equal((await srv.post('/api/car/key')).status, 409);
+});
