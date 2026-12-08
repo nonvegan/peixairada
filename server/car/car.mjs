@@ -643,7 +643,7 @@ export function carSummary() {
   const state = stateNow();
   const shown = state === 'ok' || state === 'unknown';
   const wait = shown ? paceWait(meter, budget, now) : 0;
-  const key = setup.car ? publicKey() : null;
+  const key = publicKey(); // with nothing set up too (2026-12-08): the key can be the first thing made
   const spent = spentOf(meter);
   const ahead = monthAhead(meter, now);
   const picked = held.cars?.find(car => car.vin === vinNow());
@@ -721,7 +721,7 @@ export async function registerApp() {
 
   setCarKept({ ...carKept, registered: { ...done, at: Date.now() } });
   saveState();
-  held.published = { is: 'match', words: 'published, and it is this computer’s' };
+  held.published = { is: 'match', words: 'Published, and it is this computer’s' };
   held.error = null;
   held.pauseUntil = 0;
   sayCar();

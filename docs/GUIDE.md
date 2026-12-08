@@ -280,14 +280,43 @@ the bill. The board counts them, shows the month in Settings › Car, and slows 
 
 **Setting it up** takes an app of your own at Tesla, free to make, and Settings › Car goes through it a step at a time:
 
-1. At [developer.tesla.com](https://developer.tesla.com/en_US/dashboard) make an app. Its redirect URI is
-   `http://localhost:7334/callback`; its scopes are the vehicle's information, its location, its commands and its
-   charging — the last three only if you want them. Its origin is a web address of yours, https, with no *tesla* in it.
+1. At [developer.tesla.com](https://developer.tesla.com/en_US/dashboard) make an app. What its form wants:
+
+   | In the form | What goes there | What it is |
+   |---|---|---|
+   | Grant type | Authorization Code and Machine-to-Machine | the first signs you in, the second registers the app |
+   | Allowed origin | `https://<your address>` | the app's own address on the web, where Tesla reads the public key: https, no path, no *tesla* in it |
+   | Allowed redirect URI | `http://localhost:7334/callback` | the callback: where Tesla sends your browser once you have signed in — this computer, so exactly that |
+   | Allowed returned URL | nothing | where Tesla's permissions page could send you back to: not used |
+   | Scopes | Vehicle Information; Location, Commands and Charging Management if you want them | its state; where it is, its controls, its charging |
 2. In Settings › Car give your region, the app's client ID and its secret.
 3. *Make it* makes a key pair, and *Copy the public key* is what you publish at
-   `https://<your address>/.well-known/appspecific/com.tesla.3p.public-key.pem`. *Look* says whether it is there.
+   `https://<your address>/.well-known/appspecific/com.tesla.3p.public-key.pem` (below, if you have no site). *Look* says
+   whether it is there.
 4. *Register*, once; then *Sign in…*, on Tesla's own page, from a browser on the computer the board runs on.
 5. For the controls, open the link in the last row on your phone and say yes: it adds the board's key to the car.
+
+**With no site of your own**, a Cloudflare Worker on its free plan is enough. Its address is
+`https://<its name>.<your account>.workers.dev`, so leave *tesla* out of the name; its code is this, with the public key
+pasted in. It has to stay up: Tesla wants the key there for as long as you use it.
+
+```js
+const KEY = `-----BEGIN PUBLIC KEY-----
+…
+-----END PUBLIC KEY-----
+`;
+
+export default {
+  fetch(request) {
+    const { pathname } = new URL(request.url);
+
+    if (pathname !== '/.well-known/appspecific/com.tesla.3p.public-key.pem') return new Response('', { status: 404 });
+    return new Response(KEY, { headers: { 'content-type': 'application/x-pem-file' } });
+  },
+};
+```
+
+The public key is no secret: it only lets others check what your board signed. The private one never goes there.
 
 The secret, the sign-in and the private key are files only you can read, beside the state file. Where the car is and its
 VIN never reach the page; *home* is one place kept on your computer. The battery's history goes in `db/board.db`, 40 days

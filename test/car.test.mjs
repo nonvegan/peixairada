@@ -69,6 +69,17 @@ const until = (srv, test, what) =>
 
 const total = tesla => Object.values(tesla.calls).reduce((sum, count) => sum + count, 0);
 
+test('the key made before anything else is set up is said', async () => {
+  const { srv } = await board();
+
+  assert.equal((await carNow(srv)).app.key, null);
+  const made = (await srv.post('/api/car/key')).body;
+
+  assert.equal(made.state, 'unset');
+  assert.match(made.app.key.print, /^[0-9a-f]{12}$/);
+  assert.equal((await carNow(srv)).app.key.print, made.app.key.print);
+});
+
 test('setting up: the key made once, published, registered; nothing secret outside its own 0600 file', async () => {
   const { tesla, srv } = await board();
 

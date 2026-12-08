@@ -613,6 +613,25 @@
 #spCar :is(.cin, .spct input, select):disabled {
   opacity: 0.5;
 }
+/* what goes in Tesla's form (2026-12-08): the value itself, to be read or copied */
+#spCar .cfv {
+  max-width: 220px;
+  color: var(--ink);
+  font-size: var(--fs-sm);
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+#spCar code.cfv {
+  font-size: var(--fs-xs);
+}
+#spCar .cfv.none {
+  color: var(--muted);
+  font-family: inherit;
+  font-size: var(--fs-sm);
+}
+#spCar .cfv > span {
+  display: block;
+}
 #spCar .cbtns {
   display: inline-flex;
   align-items: center;
