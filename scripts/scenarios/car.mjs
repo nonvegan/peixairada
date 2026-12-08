@@ -240,6 +240,9 @@ export default async function (ctx) {
   await click('#carHome');
   await ctx.waitFor(`!${find('#carHomeGone')}.hidden`, { what: 'home set' });
 
+  // the switch for all of it is the pane's first row
+  assert.equal(await ctx.evaluate(`document.querySelector('#settings [data-tab="car"].spane .srow').id`), 'carOnRow');
+
   // how often it is read is behind its row
   assert.equal(await ctx.evaluate(`${find('#carBudgetRow')}.offsetHeight`), 0);
   await ctx.evaluate(`${find('#carReadRow')}.scrollIntoView({ block: 'end' })`);
@@ -328,7 +331,12 @@ export default async function (ctx) {
   await ctx.evaluate(`document.querySelector('#sbarStats input').click()`);
 
   const states = {};
-  const buttons = () => ctx.evaluate(`[...document.querySelectorAll('#carp .ugraph button')].map(el => el.innerText)`);
+
+  // what is under the rule, locked doors too, which are no button
+  const buttons = () =>
+    ctx.evaluate(
+      `[...document.querySelectorAll('#carp .ugraph button, #carp .cpress > span')].map(el => el.innerText.replace(/\\s+/g, ' ').trim())`,
+    );
 
   const state = async (name, change, knobs) => {
     await now(change, knobs);
@@ -394,7 +402,7 @@ export default async function (ctx) {
   assert.equal(await text('#carp .ugraph span'), 'Wake it for fresh numbers? Up to a minute, and 2¢.');
   await ctx.shot('06-wake', await cardBox());
   await click('#carp [data-car="no"]');
-  assert.ok((await buttons()).includes('Flash lights'), 'the buttons back');
+  assert.ok((await buttons()).includes('Lights Flash'), 'the buttons back');
   await click('#sbCar');
   assert.equal(await ctx.evaluate(`${find('#carp')}.hidden`), true);
   await click('#sbCar .czz');
@@ -524,13 +532,14 @@ export default async function (ctx) {
   assert.equal(states.parked.bar, '71%');
   assert.equal(states.charging.bar, '64% → 80%');
   assert.equal(states.driving.bar, '64% · D');
-  assert.equal(states.parked.says, 'Parked at home. Locked.');
-  assert.match(states.charging.says, /^Charging to 80%\. Done at \d\d:\d\d, 11 kW\. Locked\.$/);
+  assert.match(states.parked.says, /^Parked at home\.( Since \d\d:\d\d\.)?$/);
+  assert.match(states.charging.says, /^Charging to 80%\. Done at \d\d:\d\d, 11 kW\.$/);
   assert.equal(states.driving.says, 'Driving, 87 km/h. To Work in 18 min, with 44% left.');
-  assert.ok(states.parked.buttons.includes('Open trunk'));
-  assert.ok(!states.driving.buttons.includes('Open trunk'), 'no trunk on the road');
+  assert.deepEqual(states.parked.buttons, ['Climate Off', 'Doors Locked', 'Trunk Closed', 'Lights Flash']);
+  assert.ok(states.charging.buttons.includes('Charge On'));
+  assert.ok(!states.driving.buttons.some(says => says.startsWith('Trunk')), 'no trunk on the road');
   assert.equal(states.asleep.bar, '64% · asleep');
-  assert.equal(states.asleep.says, 'Asleep at home. Locked.');
+  assert.equal(states.asleep.says, 'Asleep at home. Click to wake it.');
   assert.equal(states.asleep.rows.length, 1, 'asleep, the cabin is not measured');
   assert.equal(states.climate.rows[1], 'climate − 21° + 16° inside · 9° outside');
   assert.equal(states.wants.bar, '14% · unlocked !');
@@ -540,7 +549,7 @@ export default async function (ctx) {
     'Left unlocked, 12 km from home. Trunk, driver’s window open. The back right tyre is low.',
   );
 
-  assert.ok(states.wants.buttons.includes('Lock'));
+  assert.ok(states.wants.buttons.includes('Doors Unlocked'));
 
   // the limit by its keys: they stay on it, and back where it was there is nothing to send
   const did = tesla.did.length;
