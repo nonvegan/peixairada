@@ -24,35 +24,56 @@ export const meta = { server: true, fixture: 'auto', env: tesla.env };
 
 const HOUR = 3600_000;
 
-/** A day as a car has one: a night at the plug, a drive in, parked, a drive back — into the database, as read. */
-function aDay(file, end) {
+/** Ten days as a car has them — a night at the plug, a drive in, parked, a drive back —, into the database, as read. In the
+ *  evening before the last it was somewhere and the board did not see it: Tesla's copy alone, which has no odometer. */
+function theDays(file, end) {
   const db = new DatabaseSync(file);
-  const add = db.prepare('INSERT INTO car_reads (at, pct, doing, added, odo) VALUES (?, ?, ?, ?, ?)');
 
-  // from and to: hours of the day that ends now
-  const span = (from, to, every, pcts, doing, odos, kwh = 0) => {
+  const add = db.prepare(
+    'INSERT INTO car_reads (at, pct, doing, added, odo, range_km, added_km, kw) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+  );
+
+  // from and to: hours of the day that ends `back` days ago
+  const span = (back, from, to, every, pcts, doing, odos, kwh = 0) => {
     for (let hour = from; hour <= to; hour += every) {
       const part = (hour - from) / (to - from);
       const between = ([first, last]) => first + (last - first) * part;
 
       add.run(
-        Math.round(end - (24 - hour) * HOUR),
+        Math.round(end - (24 - hour + back * 24) * HOUR),
         Math.round(between(pcts)),
         doing,
         doing === 'charge' ? kwh * part : null,
-        between(odos),
+        odos && between(odos),
+        between(pcts) * 5.37,
+        doing === 'charge' ? (kwh * part) / 0.14 : null,
+        doing === 'charge' ? 11 : null,
       );
     }
   };
 
   db.exec('DELETE FROM car_reads');
-  span(0.2, 6, 0.5, [46, 45], '', [41168, 41168]);
-  span(6.1, 9.6, 0.1, [45, 80], 'charge', [41168, 41168], 26.2);
-  span(9.7, 12, 0.5, [80, 80], '', [41168, 41168]);
-  span(15.5, 16.2, 0.05, [79, 75], 'drive', [41168, 41199]);
-  span(16.3, 22, 0.5, [75, 74], '', [41199, 41199]);
-  span(22.1, 22.8, 0.05, [74, 71], 'drive', [41199, 41230]);
-  span(22.9, 23.9, 0.5, [71, 71], '', [41230, 41230]);
+
+  for (let back = 9; back >= 0; back--) {
+    const odo = 41186 - back * 44 - (back ? 98 : 0);
+    const low = back ? 71 : 46;
+
+    span(back, 0.2, 6, 0.5, [low, low], '', [odo, odo]);
+    span(back, 6.1, 6.1 + (80 - low) / 10, 0.1, [low, 80], 'charge', [odo, odo], (80 - low) * 0.75);
+    span(back, 9.7, 12, 0.5, [80, 80], '', [odo, odo]);
+    span(back, 15.5, 16.2, 0.05, [79.6, 75.2], 'drive', [odo, odo + 22]);
+    span(back, 16.3, back === 1 ? 19 : 22, 0.5, [75.2, 75], '', [odo + 22, odo + 22]);
+
+    if (back === 1) {
+      span(back, 19.5, 21, 0.5, [74.9, 74.8], '', null);
+      span(back, 22.1, 22.8, 0.2, [46.2, 46.1], '', null);
+      span(back, 22.9, 23.9, 0.5, [46, 46], '', [odo + 142, odo + 142]);
+    } else {
+      span(back, 22.1, 22.8, 0.05, [75, 71], 'drive', [odo + 22, odo + 44]);
+      span(back, 22.9, 23.9, 0.5, [71, 71], '', [odo + 44, odo + 44]);
+    }
+  }
+
   db.close();
 }
 
@@ -302,6 +323,9 @@ export default async function (ctx) {
   // what the intervals come to: 12 h open by 10 min, 10 h shut by 30, 1 h charging by 5, 1 h driving by 2 — as it is typed
   assert.equal(await text('#carEst'), '$8.00');
   assert.match(await text('#carEstRow small'), /^Tesla’s \$10 a month covers it\./);
+  const gives = 'Tesla gives your app $10 a month for free; 500 reads are a dollar';
+
+  assert.equal(await ctx.evaluate(`${find('#carBudgetRow small')}.textContent`), gives);
 
   const typed = async (sel, value) =>
     ctx.evaluate(
@@ -471,6 +495,8 @@ export default async function (ctx) {
   if (await ctx.evaluate(`${find('#carp')}.hidden`)) await click('#sbCar');
 
   // *Asleep* pressed: asked once, put away by *Not now*, and from the word on the bar too
+  assert.equal(await text('#carp .uverd .czz'), 'Asleep', 'the word alone');
+  assert.equal(await text('#carp .uverd b'), 'Asleep at home.');
   await click('#carp .uverd [data-car="wake"]');
   assert.equal(await text('#carp .ugraph span'), 'Wake it for fresh numbers? Up to a minute, and 2¢.');
   await ctx.shot('06-wake', await cardBox());
@@ -478,20 +504,35 @@ export default async function (ctx) {
   assert.ok((await buttons()).includes('Doors Locked'), 'the buttons back');
   await click('#sbCar');
   assert.equal(await ctx.evaluate(`${find('#carp')}.hidden`), true);
+
+  // the card's own question to the server, answered late: what it says then is older than the car waking
+  await ctx.evaluate(`(() => {
+    const was = window.fetch;
+    window.fetch = async (...args) => {
+      const back = await was(...args);
+      if (String(args[0]).includes('/api/car/open')) { window.fetch = was; await new Promise(done => setTimeout(done, 700)); window.lateCar = true; }
+      return back;
+    };
+  })()`);
+
   await click('#sbCar .czz');
   assert.deepEqual(await buttons(), ['Wake it', 'Not now'], 'the bar’s word asks as the card’s');
   tesla.naps = 1000; // it wakes once it was seen waking
   tesla.set({ charge_state: { battery_level: 63 } });
   await click('#carp [data-car="yes"]');
   await ctx.waitFor(`/^Waking it/.test(${find('#carp .ugraph')}?.innerText || '')`, { what: 'it waking' });
+  await ctx.waitFor('window.lateCar', { what: 'the late answer' });
+  await ctx.sleep(100);
+  assert.match(await text('#carp .ugraph'), /^Waking it/, 'an older word is not taken over a newer one');
   await ctx.shot('06-waking', await cardBox());
   Object.assign(tesla, { naps: 1, waking: 1 });
 
-  await ctx.waitFor(`/^Parked/.test(${find('#carp .uverd')}.innerText) && !window.peix.state().car?.doing`, {
-    what: 'the car up, and read',
-  });
+  // up, and what it says now
+  await ctx.waitFor(
+    `/^Parked/.test(${find('#carp .uverd')}.innerText) && /63%/.test(${find('#carp .cbatt')}.innerText)`,
+    { what: 'the car up, and read' },
+  );
 
-  assert.match(await text('#carp .cbatt'), /63%/, 'what it says now');
   assert.equal(tesla.calls['POST wake_up'], wakes + 1);
 
   // a control on it: asked first, as it costs a wake
@@ -575,7 +616,7 @@ export default async function (ctx) {
   await ctx.settle();
 
   out.log = await ctx.evaluate(
-    `[...document.querySelectorAll('#carDays .clog li')].map(el => el.innerText.replace(/\\s+/g, ' ').trim().replace(/ \\d\\d:\\d\\d/, ''))`,
+    `[...document.querySelectorAll('#carDays .clog li')].map(el => el.innerText.replace(/\\s+/g, ' ').trim().replace(/^\\d\\d:\\d\\d /, ''))`,
   );
 
   assert.deepEqual(out.log, [
@@ -597,7 +638,11 @@ export default async function (ctx) {
   });
 
   await click('#carDays [data-side="days"]');
-  await ctx.waitFor(`${find('#carDays [data-days="1"]')} && !${find('#carDays .clog')}`, { what: 'its days' });
+
+  await ctx.waitFor(`${find('#carDays [data-days="1"]')} && !${find('#carDays .clog.acts')}`, {
+    what: 'its days',
+  });
+
   await ctx.evaluate(`${find('#carDlg')}.close()`);
 
   // away, unlocked, a window down, a tyre low, and not much left
@@ -629,6 +674,13 @@ export default async function (ctx) {
   assert.deepEqual(states.charging.buttons, ['Climate Off', 'Charge On', 'Windows Closed', 'Doors Locked']);
   assert.ok(!states.driving.buttons.some(says => says.startsWith('Windows')), 'the windows are not for the road');
   assert.match(states.parked.credits, /^usage credits \$\d\.\d\d of \$10$/);
+
+  assert.match(
+    await ctx.evaluate(`${find('#carp .ccred')}.title`),
+    /^Tesla gives your app \$10 a month for free; 500 reads are a dollar\. This month: \d+ readings/,
+    'the settings’ words, and its calls',
+  );
+
   assert.ok(states.charging.buttons.includes('Charge On'));
   assert.equal(states.asleep.bar, '64% · asleep');
   assert.match(states.asleep.says, /^Asleep at home\. For \d+ min\. Locked\.$/);
@@ -707,13 +759,32 @@ export default async function (ctx) {
     drive_state: { latitude: 10, longitude: 10 },
   });
 
-  aDay(join(dirname(ctx.server.env.STATE_FILE), 'db', 'board.db'), Date.now());
+  theDays(join(dirname(ctx.server.env.STATE_FILE), 'db', 'board.db'), Date.now());
   await ctx.key('KeyH');
   await ctx.waitFor(`${find('#carDlg')}.open && ${find('#carDays .ccurve')}`, { what: 'the dialog and its curve' });
   await ctx.settle();
-  out.day = await text('#carDays .uws');
-  assert.match(out.day, /^driven 6\d km charged 2[56]\.\d kWh .*→ \d+%$/);
-  await ctx.shot('07-day', await rect('#carDlg'));
+
+  const runs = name =>
+    ctx.evaluate(
+      `[...document.querySelectorAll('#carDays .clog.${name} :is(h4, li)')].map(el => el.innerText.replace(/\\s+/g, ' ').trim())`,
+    );
+
+  const size = await rect('#carDlg');
+
+  const clock = /^\d\d:\d\d–\d\d:\d\d /;
+
+  const totals = () =>
+    ctx.evaluate(
+      `[...document.querySelectorAll('#carDays .cruns .l1')].map(el => el.innerText.replace(/\\s+/g, ' ').trim())`,
+    );
+
+  out.day = { totals: await totals(), drives: await runs('drives1'), charges: await runs('charges1') };
+  assert.deepEqual(out.day.totals, ['driven 144 Wh/km 44 km', 'charged 25.5 kWh']);
+  const trips = out.day.drives.filter(words => clock.test(words)).map(words => words.replace(clock, ''));
+
+  assert.deepEqual(trips, ['22 km 75 → 71% 137 Wh/km', '22 km 80 → 75% 150 Wh/km'], 'the newest first');
+  assert.match(out.day.charges.at(-1), /^\d\d:\d\d–\d\d:\d\d 25\.5 kWh 46 → 80% 11 kW$/);
+  await ctx.shot('07-day', size);
   const svg = await rect('#carDays .ccurve');
 
   await ctx.send('Input.dispatchMouseEvent', {
@@ -728,7 +799,27 @@ export default async function (ctx) {
   await click('#carDays [data-days="7"]');
   await ctx.waitFor(`/week/.test(${find('#carDays .ccurve')}?.getAttribute('aria-label') || '')`, { what: 'the week' });
   await ctx.settle();
-  await ctx.shot('09-week', await rect('#carDlg'));
+  out.week = { totals: await totals(), unseen: (await runs('drives7')).filter(words => words.startsWith('by ')) };
+  assert.equal(out.week.unseen.length, 1, 'told by what it left');
+  assert.match(out.week.unseen[0], /^by \d\d:\d\d 120 km 75 → 46%$/);
+  assert.deepEqual(await rect('#carDlg'), size, 'one size, whatever it shows');
+  await ctx.shot('09-week', size);
+
+  // scrolled, it stays there over the next reading; another span starts at its top
+  await ctx.evaluate(`${find('#carDays .clog.drives7')}.scrollTop = 60`);
+  await now({ charge_state: { battery_level: 70 } });
+  await ctx.sleep(300);
+  assert.equal(await ctx.evaluate(`${find('#carDays .clog.drives7')}.scrollTop`), 60);
+  await click('#carDays [data-days="30"]');
+
+  await ctx.waitFor(`/month/.test(${find('#carDays .ccurve')}?.getAttribute('aria-label') || '')`, {
+    what: 'the month',
+  });
+
+  assert.equal(await ctx.evaluate(`${find('#carDays .clog.drives30')}.scrollTop`), 0);
+  assert.equal((await runs('drives30')).filter(words => / km /.test(words)).length, 20, 'ten days of two');
+  await ctx.settle();
+  await ctx.shot('09-month', size);
   await click('#carDays [data-days="1"]');
   await ctx.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'dark' }] });
   await ctx.waitFor(`document.documentElement.dataset.theme === 'dark'`, { what: 'the dark theme' });

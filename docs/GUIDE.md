@@ -277,17 +277,19 @@ Its battery on the status bar, its state on a card, and the controls you let it 
   Tesla's app, open ones closed, never on the road. With the climate on, − and + set its temperature; the
   charge limit is the mark on the battery, dragged. Each is a switch in Settings. **Unlocking is off until you turn it on**
   there; then a click on the locked doors asks first, and never works on the road.
-- **⌥⌘H, or the line mark at the card's foot**, is the battery's last day or week: the km driven, the charges and their kWh. Its
-  *Commands* is every command this board sent, and why one was not done. What your phone did is not there.
+- **⌥⌘H, or the line mark at the card's foot**, is its last day, week or month: the battery, every drive — how far, what it
+  took of the battery, its Wh/km — and every charge. A drive the board did not see on the road is told by what it left: *by 13:24*
+  is when it was parked again, and short ones close together can be one. The Wh/km come once the board has seen a charge of 4 kWh
+  or more. *Commands* is every command this board sent, and why one was not done. What your phone did is not there.
 - **It can tell you** when it is charged, when charging stopped early, when the battery is low (below a % of yours; off
   to begin with) and when it was left open or unlocked away from home (after minutes of yours).
 
 **It never keeps the car awake.** With the board open it asks Tesla what the car said last every 10 minutes, with it
-shut every 30, and the car itself only while it charges (5) or drives (2): all four are yours to change, under *Reading it*. A
-control pressed on a sleeping car asks before it wakes it.
+shut every 30, and the car itself only while it charges (5) or drives (2): all four are yours to change, under *Reading it*. Up
+anyway, it is asked once more when somebody is in it or range is gone, so a drive gets its km. A control pressed on a sleeping car asks before it wakes it.
 
-**What it costs**: Tesla charges your app for calls — 500 readings are a dollar, a wake is 2¢ — and takes $10 a month off
-the bill. The board counts them, shows the month as a short bar at the card's foot and in Settings › Car, and slows itself
+**What it costs**: Tesla charges your app for calls — 500 readings are a dollar, a wake is 2¢ — and gives you $10 a
+month of them for free. The board counts them, shows the month as a short bar at the card's foot and in Settings › Car, and slows itself
 rather than pass what you set there. Under the intervals is what they come to a month, as you type: an estimate, for a day with
 the board open 12 hours, an hour of driving and one of charging. What you press comes on top.
 
@@ -341,8 +343,9 @@ export default {
 The public key is no secret: it only lets others check what your board signed. The private one never goes there.
 
 The secret, the sign-in and the private key are files only you can read, beside the state file. Where the car is and its
-VIN never reach the page; *home* is one place kept on your computer. The battery's history and the commands
-go in `db/board.db`, 40 days of them, and go when you sign out.
+VIN never reach the page; *home* is one place kept on your computer. Its history — the battery and its range, the
+km, the temperatures, the charger's power, the tyres, the software, never where it was — and the commands go in `db/board.db`,
+a year of them, and go when you sign out.
 
 ## Zé's game
 

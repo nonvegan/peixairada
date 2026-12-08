@@ -10,6 +10,7 @@
 // once. The car is `car`, in Tesla's own words and units (miles); `set(change)` changes it by blocks, and Tesla's copy
 // is what it said last: `report()` has it say so now, a read of the car too. Knobs: `asleep` (its calls are a 408, a wake
 // wakes it after `naps` looks), `noCopy` (a 404), `copyState` (the copy says the car's state: true, or leaves it out),
+// `fullCopy` (it has the odometer, the windows and the tyres' pressures too, which a real car's has not),
 // `grant` (the scopes given whatever was asked), `signed` (the car wants its commands signed: a plain one is a 403),
 // `paired` (it knows the app's key; else the handshake says so), `detached` and `sealed` (a newer car: parameters sealed
 // apart, answers too), `faults` (what the next signed commands come to), `refuse` (what it says no to, and how), `limit(s)`
@@ -110,6 +111,7 @@ export async function startFakeTesla({ asleep = false, deny = false, grant = nul
     grant,
     noCopy: false,
     copyState: true,
+    fullCopy: false,
     signed: true,
     paired: true,
     detached: true,
@@ -508,6 +510,12 @@ export async function startFakeTesla({ asleep = false, deny = false, grant = nul
       if (!has('vehicle_device_data')) return no(403, 'Unauthorized missing scopes');
       if (fake.noCopy) return no(404, 'not_found');
       const { drive_state: _drive, ...blocks } = fake.copy.car;
+
+      if (!fake.fullCopy) {
+        blocks.vehicle_state = Object.fromEntries(
+          Object.entries(blocks.vehicle_state).filter(([name]) => !/^odometer$|^tpms_pressure|_window$/.test(name)),
+        );
+      }
 
       return say(200, {
         response: {
