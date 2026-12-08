@@ -229,9 +229,6 @@
   text-align: left;
   cursor: pointer;
 }
-#carp .cpress > button:hover:not(:disabled) {
-  background: var(--ctl);
-}
 #carp .cpress > button:disabled {
   cursor: default;
 }
@@ -251,6 +248,12 @@
 #carp .cpress .lit i {
   background: var(--ctl-hi);
   color: var(--ink);
+}
+#carp .cpress > button:hover:not(:disabled) i {
+  background: var(--ctl-hi);
+}
+#carp .cpress > button.lit:hover:not(:disabled) i {
+  background: color-mix(in srgb, var(--ink) 20%, transparent);
 }
 #carp .cpress .no i {
   background: none;
