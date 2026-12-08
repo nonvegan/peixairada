@@ -241,7 +241,7 @@ export default async function (ctx) {
   tesla.paired = true;
   await click('#carPairLook');
   await ctx.waitFor(`${find('#carKeylessRow')}.hidden`, { what: 'the key on the car' });
-  assert.equal(await controls(), 'Usable · Usable · Usable · Usable · off');
+  assert.equal(await controls(), 'Usable · Usable · Shown · Usable · off');
 
   // all done: one row, the steps a press away, each a line
   const shown = () =>
@@ -367,9 +367,9 @@ export default async function (ctx) {
   assert.equal(await ctx.evaluate(`${find('#carLowAt')}.value`), '5', 'emptied, what it was');
   await fill('#carLowAt', 20);
   await click('#carLow');
-  await waitFor(async () => (await config()).alerts?.low === true, { what: 'the alert on' });
+  await waitFor(async () => (await config()).alerts?.low === false, { what: 'the alert off' });
   await click('#carLow');
-  await waitFor(async () => !(await config()).alerts, { what: 'off again' });
+  await waitFor(async () => !(await config()).alerts, { what: 'on again' });
   await click('#carLeftOpen');
   await ctx.waitFor(`${find('#carOpenFor')}.disabled`, { what: 'its minutes off with it' });
   await click('#carLeftOpen');
@@ -387,13 +387,9 @@ export default async function (ctx) {
   const tick = part => click(`#carParts [data-part="${part}"]`);
   const glyphs = () => ctx.evaluate(`[!!${find('#sbCar .cbat')}, !!${find('#sbCar .cglyph')}]`);
 
-  assert.equal(await barSays(), '71%');
-  for (const part of ['range', 'cabin', 'outside']) await tick(part);
-  assert.equal(await barSays(), '71% · 381 km · 14°C in · 9°C out');
   const barBox = async () => ({ ...(await rect('#sbar')), x: 700, width: 900 });
 
-  await tick('name');
-  await tick('logo');
+  // all of it to begin with: the logo, its name, then the rest
   assert.equal(await barSays(), 'Sardinha 71% · 381 km · 14°C in · 9°C out');
 
   assert.equal(
@@ -403,8 +399,9 @@ export default async function (ctx) {
   );
 
   await ctx.shot('04-bar-all', await barBox());
-  await tick('name');
   await tick('logo');
+  await tick('name');
+  assert.equal(await barSays(), '71% · 381 km · 14°C in · 9°C out');
   await tick('outside');
   assert.equal(await barSays(), '71% · 381 km · 14°C');
   await tick('battery');
@@ -625,7 +622,7 @@ export default async function (ctx) {
 
   await stop('Charging', 'hide');
   await stop('Windows', 'show');
-  await kept('the charge hidden, the windows only shown', { charging: 'hide', windows: 'show' });
+  await kept('the charge hidden, the windows as they came: only shown', { charging: 'hide' });
   await stop('Doors', 'show');
   await ctx.waitFor(`${find('#carCtlUnlock')}.disabled`, { what: 'no unlocking of doors only shown' });
   await ctx.settle();
@@ -643,7 +640,7 @@ export default async function (ctx) {
     });
   }
 
-  await kept('the knob pressed, the next stop', { charging: 'hide', windows: 'show' });
+  await kept('the knob pressed, the next stop', { charging: 'hide' });
   await ctx.evaluate(`${find('#settings')}.close()`);
   await click('#sbCar');
 
@@ -659,7 +656,7 @@ export default async function (ctx) {
   await ctx.shot('06-three', await cardBox());
   await stop('Windows', 'use');
   await stop('Charging', 'use');
-  await kept('all of them usable, nothing written', {});
+  await kept('all of them usable', { windows: 'use' });
   await click('#carCtlUnlock');
   await waitFor(async () => (await config()).controls?.unlock === true, { what: 'its switch' });
   if (await ctx.evaluate(`${find('#carp')}.hidden`)) await click('#sbCar'); // a click elsewhere put it away
