@@ -297,7 +297,7 @@ Its battery on the status bar, its state on a card, and the controls you let it 
   battery and the temperatures are the last ones, in grey, with when they were read. Click *Asleep* — on the card, or the word on
   the status bar — to wake it and have fresh numbers. It asks you first, as a wake is 2¢ and takes up to a minute.
 - **Its controls** are the card's buttons, each with how it stands: the climate, the charge, the windows, the doors. A click
-  changes it: shut windows are vented, as from Tesla's app, open ones closed, never on the road. One with no ground has nothing to
+  changes it: shut windows are vented, as from Tesla's app, open ones closed, never on the road. One whose mark has no disc has nothing to
   press: the charge unplugged, say. With the climate on, − and + set its temperature; the charge limit is the mark on the battery,
   dragged. In Settings › Car each has two switches: *Show*, whether the card has it, and *Allow*, whether it can be used. Shown and
   not allowed, it only says how things stand, and a click on it goes to its switch. **Unlocking is not allowed until you turn it
