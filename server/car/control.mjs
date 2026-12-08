@@ -1,7 +1,7 @@
-// The car's controls (2026-12-07): the climate, the charge, the lock — each when it is pressed and
-// never by itself, each group behind your switch in Settings › Car, Tesla's own tick for it and, on most cars, the app's
-// key added to the car on your phone. Unlocking has a switch of its own, off until you turn it on, and is refused on the
-// road (2026-12-08).
+// The car's controls (2026-12-07): the climate, the charge, the windows, the lock — each when it is pressed and never by
+// itself, each group behind your switch in Settings › Car, Tesla's own tick for it and, on most cars, the app's key added
+// to the car on your phone. Unlocking has a switch of its own, off until you turn it on; it and the windows are refused on
+// the road (2026-12-08).
 // A car that wants its commands signed (most: `held.fleet.signed`) gets them signed here (server/car/signed.mjs), a
 // handshake first for each of its two subsystems; an older one Tesla's plain command. A sleeping car is woken only when
 // the press says so (`wake`), or is for just that (`carWake`): it is the dearest call there is. What was asked is shown at
@@ -22,7 +22,7 @@ import {
   vinNow,
 } from './car.mjs';
 import { noteAct } from './history.mjs';
-import { carText, isDriving } from './said.mjs';
+import { carText, isDriving, windowsTo } from './said.mjs';
 import {
   COMMANDS,
   commandRefused,
@@ -55,7 +55,18 @@ const part = (name, change) => car => {
   if (car[name]) car[name] = { ...car[name], ...change, guess: true }; // its time kept: whatever the car says next is newer
 };
 
-// what can be asked: its group in Settings, its arguments checked, the plain command of an older car, what it should come to
+const windows = (command, open) => ({
+  group: 'windows',
+  still: true,
+  plain: 'window_control',
+  // an older car shuts them only for one that says where it is
+  body: () => ({ command, lat: held.now?.drive?.place?.lat ?? 0, lon: held.now?.drive?.place?.lon ?? 0 }),
+  comes: () => car => {
+    if (car.body) car.body = { ...windowsTo(car.body, open), guess: true };
+  },
+});
+
+// what can be asked: its group in Settings, `still` not on the road, its arguments checked, the plain command of an older car, what it should come to
 const ACTS = {
   climateOn: { group: 'climate', plain: 'auto_conditioning_start', comes: () => part('climate', { on: true }) },
   climateOff: { group: 'climate', plain: 'auto_conditioning_stop', comes: () => part('climate', { on: false }) },
@@ -96,7 +107,9 @@ const ACTS = {
     comes: ({ percent }) => part('charge', { limit: percent }),
   },
   lock: { group: 'doors', plain: 'door_lock', comes: () => part('body', { locked: true }) },
-  unlock: { group: 'unlock', plain: 'door_unlock', comes: () => part('body', { locked: false }) },
+  windowsVent: windows('vent', true),
+  windowsClose: windows('close', false),
+  unlock: { group: 'unlock', still: true, plain: 'door_unlock', comes: () => part('body', { locked: false }) },
 };
 
 const WHY = {
@@ -259,7 +272,7 @@ export async function carAct(body) {
   if (can !== 'on') throw failure(409, ...WHY[can]);
   if (!vin) throw failure(409, 'nocar', 'no car picked — Settings › Car');
   if (held.doing) throw failure(409, 'busy', 'the car is at something else — a moment');
-  if (what === 'unlock' && isDriving(held.now)) throw failure(409, 'driving', 'not while the car is on the road');
+  if (act.still && isDriving(held.now)) throw failure(409, 'driving', 'not while the car is on the road');
   const args = act.read?.(body) || {};
   const asleep = () => failure(409, 'wake', 'the car is asleep');
 
