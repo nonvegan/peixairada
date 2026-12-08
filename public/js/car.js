@@ -140,8 +140,7 @@ function carSeg() {
   const { charge, climate, units } = car;
   const asleep = carAsleep(said);
   const range = charge.rangeKm == null ? '' : carKm(charge.rangeKm, units);
-  // asleep, the cabin's last temperature is last night's
-  const deg = value => (value == null || asleep ? '' : carDeg(value, units));
+  const deg = value => (value == null ? '' : carDeg(value, units)); // asleep, the last one: the bar says it sleeps
   const cabin = deg(climate?.inside);
   const outside = deg(climate?.outside);
   const left = carLeft(car);
@@ -307,13 +306,17 @@ const [COLDEST, HOTTEST] = [-10, 40];
 const tempAt = celsius => Math.max(0, Math.min(100, ((celsius - COLDEST) / (HOTTEST - COLDEST)) * 100)).toFixed(1);
 const tempColor = celsius => (celsius < 15 ? 'tk-doing' : celsius <= 26 ? 'idle' : 'spend'); // cold, mild, hot
 
-/** The temperatures, the battery's way (2026-12-08): filled to the one inside, outside's the tick. Asleep it is not
- *  measured, and there is no row. With the climate on, what it is set to is stepped here. */
+/** The temperatures, the battery's way (2026-12-08): filled to the one inside, outside's the tick. Asleep nothing is
+ *  measured: they are the last ones, in grey, and when they were read. With the climate on, what it is set to is stepped here. */
 function climateRow(said) {
   const { climate, units } = said.car;
 
-  if (!climate || carAsleep(said) || (climate.inside == null && !climate.on)) return '';
-  const { inside, outside, on } = climate;
+  const asleep = carAsleep(said);
+  const on = !!climate?.on && !asleep;
+
+  if (!climate || (climate.inside == null && !on)) return '';
+  const { inside, outside } = climate;
+  const old = inside != null && (asleep || climate.tempAt != null);
   const set = carUi.temp ?? climate.set;
   const [least, most] = climate.range;
 
@@ -332,9 +335,16 @@ function climateRow(said) {
   const bar =
     inside == null
       ? ''
-      : `<span class="ubar"><i style="width:${tempAt(inside)}%;--u:var(--${tempColor(inside)})"></i>${outside == null ? '' : `<b style="left:${tempAt(outside)}%"></b>`}</span>`;
+      : `<span class="ubar"><i style="width:${tempAt(inside)}%;--u:var(--${old ? 'muted' : tempColor(inside)})"></i>${outside == null ? '' : `<b style="left:${tempAt(outside)}%"></b>`}</span>`;
 
-  return `<div class="uw cclim"><div class="l1"><span class="n">inside</span><span class="p">${[now, aim].filter(Boolean).join('<span aria-label="to"> → </span>')}</span></div>${bar}<div class="l3"><span>climate ${on ? 'on' : 'off'}</span><span>${outside == null ? '' : `${bar && '<i class="upk"></i>'}outside ${carDeg(outside, units)}`}</span></div></div>`;
+  const under = [
+    asleep ? '' : `climate ${on ? 'on' : 'off'}`,
+    old ? `last read ${whenPast(climate.tempAt ?? climate.at)}` : '',
+  ]
+    .filter(Boolean)
+    .join(' · ');
+
+  return `<div class="uw cclim"><div class="l1"><span class="n">inside</span><span class="p">${[now, aim].filter(Boolean).join('<span aria-label="to"> → </span>')}</span></div>${bar}<div class="l3"><span>${esc(under)}</span><span>${outside == null ? '' : `${bar && '<i class="upk"></i>'}outside ${carDeg(outside, units)}`}</span></div></div>`;
 }
 
 // ---- its controls --------------------------------------------------------------------------------------------------------------
