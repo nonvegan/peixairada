@@ -354,6 +354,7 @@ async function connect() {
     }
 
     if (snapshot.car) carTake(snapshot.car);
+    if (snapshot.eden) edenTake(snapshot.eden);
 
     if (snapshot.lunch) {
       state.lunch = snapshot.lunch;
@@ -606,6 +607,7 @@ async function connect() {
   });
 
   es.addEventListener('car', event => carTake(JSON.parse(event.data)));
+  es.addEventListener('eden', event => edenTake(JSON.parse(event.data)));
 
   es.addEventListener('lunch', event => {
     state.lunch = JSON.parse(event.data);

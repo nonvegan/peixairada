@@ -1,0 +1,320 @@
+/* ---- your desk (2026-12-10): the bar's segment, the card over it, Settings › Eden ---- */
+/* On the bar: today's desk in the ink, or the next office day that has none in amber — red on the bar is a question's.
+     A desk today and none the next office day: a dot of amber beside it. */
+#sbar .seg.desk .ic {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+#sbar .seg.desk b {
+  color: var(--ink);
+  font-weight: 650;
+}
+#sbar .seg.desk.lacks:not(:has(b)) {
+  color: var(--working-ink);
+}
+#sbar .seg.desk .ddot {
+  width: 6px;
+  height: 6px;
+  margin-left: -2px;
+  border-radius: 50%;
+  background: var(--working);
+}
+#sbar .seg.desk.quiet {
+  color: var(--muted);
+}
+
+/* The card: the plan usage's panel's frame, fixed over the bar beside its segment (edenPlace) */
+#edenp {
+  --utrack: color-mix(in srgb, var(--muted) 22%, transparent);
+  position: fixed;
+  z-index: 40;
+  display: grid;
+  gap: 10px;
+  width: 340px;
+  box-sizing: border-box;
+  padding: 10px 12px 10px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border-radius: var(--r-4);
+  background: var(--panel);
+  box-shadow: 0 10px 34px rgba(0, 0, 0, 0.25);
+  color: var(--muted);
+  font-size: var(--fs-sm);
+  opacity: 1;
+  translate: 0 0;
+  transition:
+    opacity 0.14s var(--ease-out),
+    translate 0.14s var(--ease-out);
+}
+@starting-style {
+  #edenp {
+    opacity: 0;
+    translate: 0 6px;
+  }
+}
+#edenp[hidden] {
+  display: none;
+}
+#edenp:focus {
+  outline: none;
+}
+#edenp .edhd {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--fs-2xs);
+  text-transform: uppercase;
+  letter-spacing: 0.7px;
+}
+#edenp .edhd > b {
+  font-weight: 700;
+}
+#edenp .edhd > span:not(.edat) {
+  color: var(--ink);
+  font-weight: 600;
+}
+#edenp .edat {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+  text-transform: none;
+  letter-spacing: 0;
+}
+/* the settings' select (.pop .ssel), smaller: the card is no .pop */
+#edenp .edoffice select {
+  appearance: none;
+  -webkit-appearance: none;
+  height: 22px;
+  padding: 0 22px 0 7px;
+  border: 1px solid transparent;
+  border-radius: var(--r-3);
+  font: inherit;
+  font-weight: 600;
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--ink);
+  cursor: pointer;
+  background: var(--ctl)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%238f8e86' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+    no-repeat right 7px center / 9px 5px;
+}
+#edenp .edoffice select:hover {
+  background-color: var(--ctl-hi);
+}
+#edenp .edre {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--r-2);
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+#edenp .edre:hover:not(:disabled) {
+  background: var(--ctl);
+  color: var(--ink);
+}
+#edenp .edre .ic {
+  width: 13px;
+  height: 13px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+#edenp .ederr {
+  padding: 4px 8px;
+  border-radius: var(--r-3);
+  background: var(--utrack);
+  color: var(--ink);
+  font-size: var(--fs-xs);
+}
+#edenp .edline {
+  margin: 0;
+  color: var(--ink);
+  font-size: var(--fs-md);
+  font-weight: 600;
+}
+/* the days: a button each, its desk under it, and how full the office is that day as a line at its foot */
+#edenp .eddays {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 4px;
+}
+#edenp .edday {
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  min-width: 0;
+  padding: 6px 2px 5px;
+  border: 1px solid transparent;
+  border-radius: var(--r-3);
+  background: none;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+#edenp .edday:hover {
+  background: var(--ctl);
+}
+#edenp .edday[aria-pressed='true'] {
+  background: var(--ctl-hi);
+  border-color: var(--line);
+}
+#edenp .edday i {
+  font-style: normal;
+  font-size: var(--fs-2xs);
+}
+#edenp .edday span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--working-ink);
+}
+#edenp .edday.mine span {
+  color: var(--ink);
+}
+#edenp .edday.today span {
+  color: var(--muted); /* not in today: nothing to do about it now */
+}
+#edenp .edday s {
+  width: 70%;
+  height: 3px;
+  border-radius: var(--r-1);
+  background: linear-gradient(90deg, var(--muted) calc(var(--p, 0) * 100%), var(--utrack) 0);
+}
+/* the day picked */
+#edenp .edsel {
+  display: grid;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+#edenp .edmine {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+#edenp .edmine b {
+  color: var(--ink);
+  font-size: var(--fs-lg);
+}
+#edenp .edmine .btn {
+  margin-left: auto;
+}
+#edenp .edpick {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+#edenp .btn.go {
+  background: var(--accent);
+  color: var(--bg);
+  font-weight: 600;
+}
+#edenp .btn.go:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent) 85%, white);
+}
+#edenp .btn:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+#edenp .edfree {
+  display: grid;
+  gap: 6px;
+}
+#edenp .edfloor {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+#edenp .edfloor > span {
+  min-width: 64px;
+  font-size: var(--fs-xs);
+}
+#edenp .edchip {
+  padding: 2px 7px;
+  border: 1px solid transparent;
+  border-radius: var(--r-2);
+  background: color-mix(in srgb, var(--idle) 16%, transparent);
+  font: inherit;
+  font-size: var(--fs-xs);
+  color: var(--ink);
+  cursor: pointer;
+}
+#edenp .edchip:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--idle) 30%, transparent);
+}
+#edenp .edchip.usual {
+  border-color: color-mix(in srgb, var(--idle) 55%, transparent);
+}
+#edenp :is(.edfull, .ednone) {
+  margin: 0;
+  font-size: var(--fs-xs);
+}
+#edenp .edfoot {
+  display: flex;
+  justify-content: flex-end;
+}
+#edenp .edfoot button {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: var(--fs-xs);
+  color: var(--muted);
+  cursor: pointer;
+}
+#edenp .edfoot button:hover {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* Settings › Eden */
+#edenSet .edsess,
+#edenSet .edrem {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+#edenSet #edenCookie {
+  width: 190px;
+  height: 26px;
+  box-sizing: border-box;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-3);
+  background: var(--bg);
+  font: inherit;
+  font-size: var(--fs-sm);
+  color: var(--ink);
+}
+#edenSet .edus {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px 10px;
+  font-size: var(--fs-xs);
+}
+#edenSet .edu b {
+  color: var(--ink);
+}
+#edenSet code {
+  font-size: 0.95em;
+}

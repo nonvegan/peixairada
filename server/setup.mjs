@@ -1,5 +1,5 @@
-// The setup, the user's CONFIG_FILE (2026-09-28): roots, quick, projects, jira, chat, lunch, car, themes — read, shaped
-// (cleanSetup), written, read again on a hand edit; Peacock's colours moved into it once (2026-10-15).
+// The setup, the user's CONFIG_FILE (2026-09-28): roots, quick, projects, jira, chat, lunch, car, eden, themes — read,
+// shaped (cleanSetup), written, read again on a hand edit; Peacock's colours moved into it once (2026-10-15).
 import {
   chmodSync,
   mkdirSync,
@@ -18,6 +18,7 @@ import { chatReset } from './chat.mjs';
 import { folderCache, isDir } from './folders.mjs';
 import { jiraReset } from './jira.mjs';
 import { carSetupChanged, cleanCar } from './car/car.mjs';
+import { cleanEden, edenSetupChanged } from './eden.mjs';
 import { cleanLunch, lunchSetupChanged } from './lunch.mjs';
 import { cleanMusic, musicSetupChanged } from './music.mjs';
 import { projectDir } from './sessions.mjs';
@@ -200,6 +201,16 @@ export function cleanSetup(config, strict = false, toMake = new Set()) {
         if (strict) return fail(`car: ${cleaned.error}`);
       } else out.car = cleaned.car;
     }
+  }
+
+  if ('eden' in config) {
+    // your desk at the office (2026-12-10): which office, its days, when to say a day has no desk — or null, none. The
+    // session is kept apart (EDEN_FILE), never in this file.
+    const cleaned = config.eden === null ? { eden: null } : cleanEden(config.eden);
+
+    if (cleaned.error) {
+      if (strict) return fail(`eden: ${cleaned.error}`);
+    } else out.eden = cleaned.eden;
   }
 
   if ('themes' in config) {
@@ -510,6 +521,7 @@ export const boardConfig = () => ({
   lunch: setup.lunch ?? null,
   music: setup.music ?? null,
   car: setup.car ?? null,
+  eden: setup.eden ?? null,
   themes: setup.themes ?? { custom: {}, edits: {} },
   file: CONFIG_FILE,
   error: configError,
@@ -558,6 +570,7 @@ export function saveConfig() {
   if ('lunch' in setup) out.lunch = setup.lunch;
   if ('music' in setup) out.music = setup.music;
   if ('car' in setup) out.car = setup.car;
+  if ('eden' in setup) out.eden = setup.eden;
   const read = readConfigFile();
 
   // a file that broke since it was read (a hand edit) is never written over (2026-11-27): its keys would go with it
@@ -650,6 +663,7 @@ export function reloadConfig() {
   const lunchWas = JSON.stringify(setup.lunch ?? null);
   const musicWas = JSON.stringify(setup.music ?? null);
   const carWas = JSON.stringify(setup.car ?? null);
+  const edenWas = JSON.stringify(setup.eden ?? null);
   const read = readConfigFile();
 
   if (read.error) {
@@ -671,6 +685,7 @@ export function reloadConfig() {
   if (JSON.stringify(setup.lunch ?? null) !== lunchWas) lunchSetupChanged(lunchWas);
   if (JSON.stringify(setup.music ?? null) !== musicWas) musicSetupChanged(musicWas);
   if (JSON.stringify(setup.car ?? null) !== carWas) carSetupChanged(carWas);
+  if (JSON.stringify(setup.eden ?? null) !== edenWas) edenSetupChanged();
 }
 
 // ---- Peacock's colours, moved into the setup once (2026-10-15) ------------------------------------------------------

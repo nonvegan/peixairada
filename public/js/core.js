@@ -126,6 +126,7 @@ const state = {
   lunch: /** @type {Lunch} */ ({ on: false, set: false, places: [] }),
   music: null, // what plays and its source, the server's (2026-12-06, server/music.mjs)
   car: null, // your Tesla as the server knows it (2026-12-07)
+  eden: null, // your desk (2026-12-10): the server's edenSummary
   priority: [],
 };
 

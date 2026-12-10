@@ -268,11 +268,17 @@
   .note.out {
     transform: none;
   }
+  #edenp {
+    translate: none;
+  } /* the desk's card fades in where it stands (2026-12-10) */
   @starting-style {
     dialog[open],
     .pop:not([hidden]),
     .note {
       transform: none;
+    }
+    #edenp {
+      translate: none;
     }
   }
   .toolgroup > summary::before,

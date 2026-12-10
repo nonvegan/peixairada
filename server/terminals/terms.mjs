@@ -210,6 +210,8 @@ export const BOARD_ENV = new Set([
   'TESLA_TOKENS',
   'TESLA_KEYS',
   'TESLA_REDIRECT_PORT',
+  'EDEN_API',
+  'EDEN_TICK_MS',
   'INSTAGRAM_BIN',
   'READER_BIN',
   'VIM_BIN',
