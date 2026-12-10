@@ -160,7 +160,7 @@ export async function startFakeEden({
   // yours: [{id, deskId, date, cancelled}], the past ones first
   const bookings = past.map(row => ({
     id: `res-${++seq}`,
-    deskId: byTitle(row.desk, row.office)?.desk.id,
+    deskId: row.deskId || byTitle(row.desk, row.office)?.desk.id, // by id where a name is on two floors
     date: row.date,
     cancelled: false,
   }));
@@ -358,6 +358,7 @@ export async function startFakeEden({
                         title: desk.title,
                         location_type: 'desk',
                         root_location: { id: office.id },
+                        parent_floor_location: desk.floor ? floorOf(desk) : null,
                       },
                     },
                   };
