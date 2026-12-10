@@ -104,7 +104,7 @@ export async function setupRoutes(req, res, url, path) {
     if (JSON.stringify(setup.jira ?? null) !== jiraWas) jiraReset();
     if ((setup.chat?.repo ?? null) !== chatWas) chatReset();
     if (JSON.stringify(setup.lunch ?? null) !== lunchWas) lunchSetupChanged(lunchWas);
-    if (JSON.stringify(setup.eden ?? null) !== edenWas) edenSetupChanged();
+    if (JSON.stringify(setup.eden ?? null) !== edenWas) edenSetupChanged(edenWas);
     const failed = saveConfig();
 
     broadcast('config', boardConfig());

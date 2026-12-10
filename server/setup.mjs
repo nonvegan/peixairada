@@ -645,7 +645,7 @@ export function reloadConfig() {
   if (JSON.stringify(setup.jira ?? null) !== jiraWas) jiraReset(); // a root or a colour is no new site (2026-10-14)
   if ((setup.chat?.repo ?? null) !== chatWas) chatReset();
   if (JSON.stringify(setup.lunch ?? null) !== lunchWas) lunchSetupChanged(lunchWas);
-  if (JSON.stringify(setup.eden ?? null) !== edenWas) edenSetupChanged();
+  if (JSON.stringify(setup.eden ?? null) !== edenWas) edenSetupChanged(edenWas);
 }
 
 // ---- Peacock's colours, moved into the setup once (2026-10-15) ------------------------------------------------------
