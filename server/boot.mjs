@@ -13,6 +13,7 @@ import { KEY_FILE, keyFile, keyRequired, privateDir, requireKey, setBoardKey } f
 import { EDEN_TICK_MS, edenRestore, edenTick } from './eden.mjs';
 import { LUNCH_DIR, LUNCH_TICK_MS, lunchTick } from './lunch.mjs';
 import { MUSIC_TICK_MS, musicHeard, musicTick } from './music.mjs';
+import { NECTAR_TICK_MS, nectarTick } from './nectar.mjs';
 import { LOOPS_TICK_MS, loopsTick } from './loops/engine.mjs';
 import { loadStore } from './loops/store.mjs';
 import { adoptRounds } from './loops/goals/engine.mjs';
@@ -220,6 +221,9 @@ export async function main() {
   edenRestore(); // the last look, so a restart shows what it showed (2026-12-10)
   setInterval(edenTick, EDEN_TICK_MS);
   setTimeout(edenTick, Math.min(4000, EDEN_TICK_MS)); // your desk (2026-12-10): the days asked, the reminder
+
+  setInterval(nectarTick, NECTAR_TICK_MS);
+  setTimeout(nectarTick, Math.min(4000, NECTAR_TICK_MS)); // Nectar (2026-12-10): your points, what came to you
   setInterval(loopsTick, LOOPS_TICK_MS);
   setTimeout(loopsTick, Math.min(5000, LOOPS_TICK_MS)); // the loops' clock (2026-12-14): a run due, and one the Mac slept through
   setTimeout(lunchTick, Math.min(5000, LUNCH_TICK_MS)); // lunch's clock (2026-10-18): the morning's looks, the reminder   // a stat against the board's own record of it: a save-by-rename, a file not there yet, one made and gone between two looks

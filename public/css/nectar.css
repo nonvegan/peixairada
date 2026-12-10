@@ -1,0 +1,580 @@
+/* ---- Nectar (2026-12-10): the bar's segment, the card over it, Settings › Nectar ---- */
+/* On the bar: the points left to give in the ink; amber in the month's last days (they go on the 1st), green a minute
+     when someone shouts you out, a dot of green till you look — red on the bar is a question's. */
+#sbar .seg.nectar .ic {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+#sbar .seg.nectar span {
+  color: var(--ink);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+#sbar .seg.nectar.lacks,
+#sbar .seg.nectar.lacks span {
+  color: var(--working-ink);
+}
+#sbar .seg.nectar.got,
+#sbar .seg.nectar.got span {
+  color: var(--pr-open);
+}
+#sbar .seg.nectar.quiet span {
+  color: var(--muted);
+  font-weight: 400;
+}
+#sbar .seg.nectar.out span {
+  text-decoration: underline;
+  text-decoration-color: var(--line);
+  text-underline-offset: 3px;
+}
+#sbar .seg.nectar .ndot {
+  width: 6px;
+  height: 6px;
+  margin-left: -2px;
+  border-radius: 50%;
+  background: var(--pr-open);
+}
+
+/* The card: the desk's and the usage panel's frame, fixed over the bar beside its segment (nectarPlace) */
+#nectarp {
+  --nxtrack: color-mix(in srgb, var(--muted) 22%, transparent);
+  position: fixed;
+  z-index: 40;
+  display: grid;
+  gap: 8px;
+  width: 400px;
+  box-sizing: border-box;
+  padding: 8px 12px 10px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border-radius: var(--r-4);
+  background: var(--panel);
+  box-shadow: 0 10px 34px rgba(0, 0, 0, 0.25);
+  color: var(--muted);
+  font-size: var(--fs-sm);
+  opacity: 1;
+  translate: 0 0;
+  transition:
+    opacity 0.14s var(--ease-out),
+    translate 0.14s var(--ease-out);
+}
+@starting-style {
+  #nectarp {
+    opacity: 0;
+    translate: 0 6px;
+  }
+}
+#nectarp[hidden] {
+  display: none;
+}
+#nectarp:focus {
+  outline: none;
+}
+#nectarp p {
+  margin: 0;
+}
+#nectarp .nxhd {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+#nectarp .nxhd > b {
+  font-size: var(--fs-2xs);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.7px;
+}
+#nectarp .nxtabs {
+  display: flex;
+  gap: 2px;
+}
+#nectarp .nxtabs button {
+  height: 24px;
+  padding: 0 9px;
+  border: 1px solid transparent;
+  border-radius: var(--r-3);
+  background: none;
+  font: inherit;
+  color: var(--muted);
+  cursor: pointer;
+}
+#nectarp .nxtabs button:hover {
+  background: var(--ctl);
+}
+#nectarp .nxtabs button[aria-selected='true'] {
+  background: var(--ctl-hi);
+  color: var(--ink);
+}
+#nectarp .nxtabs i {
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+  color: var(--pr-open);
+}
+#nectarp .nxat {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+  font-size: var(--fs-xs);
+}
+#nectarp .nxre {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--r-2);
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+#nectarp .nxre:hover:not(:disabled) {
+  background: var(--ctl);
+  color: var(--ink);
+}
+#nectarp .nxre .ic {
+  width: 13px;
+  height: 13px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+#nectarp :is(.nxerr, .nxwarn) {
+  padding: 5px 8px;
+  border-radius: var(--r-3);
+  background: var(--nxtrack);
+  color: var(--ink);
+}
+#nectarp .nxwarn {
+  display: grid;
+  gap: 4px;
+  justify-items: start;
+  background: color-mix(in srgb, var(--working) 16%, transparent);
+}
+#nectarp .nxline b,
+#nectarp .nxfoot b {
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+#nectarp .nxsent {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 8px;
+  border-radius: var(--r-3);
+  background: color-mix(in srgb, var(--pr-open) 14%, transparent);
+  color: var(--ink);
+}
+#nectarp .nxsent .btn {
+  margin-left: auto;
+}
+
+/* a row: its label left, its chips or box right */
+#nectarp .nxrow {
+  display: grid;
+  grid-template-columns: 58px minmax(0, 1fr);
+  align-items: center;
+  gap: 4px 8px;
+}
+#nectarp .nxl {
+  font-size: var(--fs-xs);
+}
+#nectarp .nxrow > small,
+#nectarp .nxrow > .btn {
+  grid-column: 2;
+}
+#nectarp .nxrow.why {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+#nectarp .nxrow.why textarea {
+  grid-column: 1 / -1;
+}
+#nectarp .nxrow.why .nxl small {
+  color: var(--muted);
+}
+#nectarp .nxchips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+#nectarp :is(.nxpick, .nxto, .nxtip) {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: var(--r-3);
+  background: var(--ctl);
+  font: inherit;
+  font-size: var(--fs-xs);
+  color: var(--ink);
+  cursor: pointer;
+  font-variant-numeric: tabular-nums;
+}
+#nectarp :is(.nxpick, .nxtip):hover {
+  background: var(--ctl-hi);
+}
+#nectarp :is(.nxpick, .nxtip)[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+}
+#nectarp .nxtip.off {
+  color: var(--muted);
+}
+#nectarp .nxto {
+  padding-right: 2px;
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  cursor: default;
+}
+#nectarp .nxto button {
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-2);
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+#nectarp .nxto button:hover {
+  background: var(--ctl-hi);
+  color: var(--ink);
+}
+#nectarp :is(.nxto, .nxfound button, .nxg) i,
+#nectarp .nxface {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--nxtrack);
+  font-size: 9px;
+  font-style: normal;
+  font-weight: 650;
+  color: var(--ink);
+}
+#nectarp :is(.nxfind, .nxpts, textarea) {
+  box-sizing: border-box;
+  border: 1px solid var(--line);
+  border-radius: var(--r-3);
+  background: var(--bg);
+  font: inherit;
+  color: var(--ink);
+}
+#nectarp .nxfind {
+  flex: 1 1 90px;
+  min-width: 90px;
+  height: 24px;
+  padding: 0 7px;
+}
+#nectarp .nxpts {
+  width: 56px;
+  height: 24px;
+  padding: 0 5px;
+  font-variant-numeric: tabular-nums;
+}
+#nectarp textarea {
+  width: 100%;
+  min-height: 44px;
+  padding: 5px 7px;
+  resize: vertical;
+  line-height: 1.4;
+}
+#nectarp .nxcost {
+  font-size: var(--fs-xs);
+  font-variant-numeric: tabular-nums;
+}
+#nectarp .nxcost.short {
+  color: var(--working-ink);
+}
+#nectarp .nxfound {
+  display: grid;
+  gap: 2px;
+  margin-left: 66px;
+  padding: 3px;
+  border-radius: var(--r-3);
+  background: var(--ctl);
+}
+#nectarp .nxfound button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 6px;
+  border: 0;
+  border-radius: var(--r-2);
+  background: none;
+  font: inherit;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+#nectarp .nxfound button:hover,
+#nectarp .nxfound button[aria-selected='true'] {
+  background: var(--ctl-hi);
+}
+#nectarp :is(.nxfound, .nxcands, .nxwho) small {
+  color: var(--muted);
+}
+#nectarp .nxnone {
+  padding: 3px 6px;
+  font-size: var(--fs-xs);
+}
+#nectarp .nxgets {
+  font-size: var(--fs-xs);
+  overflow-wrap: anywhere;
+}
+#nectarp .nxgets code {
+  padding: 1px 4px;
+  border-radius: var(--r-1);
+  background: var(--ctl);
+  color: var(--ink);
+}
+#nectarp .nxgo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+#nectarp .nxgo small {
+  font-size: var(--fs-xs);
+}
+#nectarp .btn.go {
+  background: var(--accent);
+  color: var(--bg);
+  font-weight: 600;
+}
+#nectarp .btn.go:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent) 85%, white);
+}
+#nectarp .btn.go kbd {
+  font: inherit;
+  opacity: 0.7;
+}
+#nectarp .btn.sm {
+  padding: 2px 8px;
+  font-size: var(--fs-xs);
+}
+#nectarp .btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+/* who helped you: a face, a name and what they did, a Tip */
+#nectarp .nxhelped {
+  display: grid;
+  gap: 4px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+#nectarp .nxhelped h6 {
+  margin: 0 0 2px;
+  font-size: var(--fs-2xs);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.7px;
+}
+#nectarp .nxp {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+}
+#nectarp .nxp > :is(img, .face) {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+}
+#nectarp .nxp > .face {
+  display: grid;
+  place-items: center;
+  background: var(--nxtrack);
+  color: var(--ink);
+  font-size: var(--fs-2xs);
+}
+#nectarp .nxwho {
+  display: grid;
+  min-width: 0;
+  flex: 1;
+}
+#nectarp .nxwho b {
+  color: var(--ink);
+  font-weight: 600;
+}
+#nectarp .nxwho small {
+  overflow: hidden;
+  font-size: var(--fs-xs);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+#nectarp .nxwait {
+  padding: 0 8px;
+}
+#nectarp .nxcands {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-left: 30px;
+}
+#nectarp .nxcands button {
+  padding: 2px 8px;
+  border: 1px solid transparent;
+  border-radius: var(--r-2);
+  background: var(--ctl);
+  font: inherit;
+  font-size: var(--fs-xs);
+  color: var(--ink);
+  cursor: pointer;
+}
+#nectarp .nxcands button:hover {
+  background: var(--ctl-hi);
+}
+
+/* what came to you */
+#nectarp .nxgot {
+  display: grid;
+  gap: 8px;
+}
+#nectarp .nxg {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 8px;
+}
+#nectarp .nxg .nxface {
+  width: 22px;
+  height: 22px;
+  font-size: var(--fs-2xs);
+}
+#nectarp .nxg p {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 6px;
+}
+#nectarp .nxg b {
+  color: var(--ink);
+  font-weight: 600;
+}
+#nectarp .nxpt {
+  color: var(--pr-open);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+#nectarp .nxval {
+  font-size: var(--fs-xs);
+}
+#nectarp .nxg time {
+  margin-left: auto;
+  font-size: var(--fs-xs);
+  font-variant-numeric: tabular-nums;
+}
+#nectarp .nxg .nxtext {
+  display: block;
+  color: var(--ink);
+}
+#nectarp .nxfoot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+  font-size: var(--fs-xs);
+}
+#nectarp .nxfoot .btn {
+  margin-left: auto;
+}
+#nectarp .nxempty {
+  font-size: var(--fs-xs);
+}
+
+/* Settings › Nectar */
+#nectarSet .nxsess {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+#nectarSet #nectarToken {
+  width: 190px;
+  height: 26px;
+  box-sizing: border-box;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-3);
+  background: var(--bg);
+  font: inherit;
+  color: var(--ink);
+}
+#nectarSet .nxnum {
+  width: 64px;
+  height: 26px;
+  box-sizing: border-box;
+  padding: 0 6px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-3);
+  background: var(--bg);
+  font: inherit;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+#nectarSet .srow.set.nxin {
+  grid-template-columns: 24px minmax(0, 1fr) auto;
+}
+#nectarSet .nxmark {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--pr-open) 22%, transparent);
+  color: var(--pr-open);
+  font-size: var(--fs-xs);
+  font-style: normal;
+}
+#nectarSet .srow.set.nxtable {
+  display: block;
+}
+#nectarSet table.pt {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--fs-sm);
+}
+#nectarSet table.pt :is(th, td) {
+  padding: 5px 8px 5px 0;
+  text-align: left;
+  vertical-align: middle;
+}
+#nectarSet table.pt th {
+  font-size: var(--fs-2xs);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  color: var(--muted);
+}
+#nectarSet table.pt tbody tr + tr td {
+  border-top: 1px solid var(--line);
+}
+#nectarSet table.pt td small {
+  display: block;
+  color: var(--muted);
+  font-size: var(--fs-xs);
+}
+#nectarSet .nxhow {
+  color: var(--muted);
+  font-size: var(--fs-xs);
+  white-space: nowrap;
+}
+#nectarSet .nxhow[data-how='guess'] {
+  color: var(--working-ink);
+}

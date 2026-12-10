@@ -1,4 +1,4 @@
-// The setup, the user's CONFIG_FILE (2026-09-28): roots, quick, projects, jira, chat, lunch, music, car, eden, colors, loops — read, shaped
+// The setup, the user's CONFIG_FILE (2026-09-28): roots, quick, projects, jira, chat, lunch, music, car, eden, nectar, colors, loops — read, shaped
 // (cleanSetup), written, read again on a hand edit.
 import {
   chmodSync,
@@ -21,6 +21,7 @@ import { carSetupChanged, cleanCar } from './car/car.mjs';
 import { cleanEden, edenSetupChanged } from './eden.mjs';
 import { cleanLunch, lunchSetupChanged } from './lunch.mjs';
 import { cleanMusic, musicSetupChanged } from './music.mjs';
+import { cleanNectar, nectarSetupChanged } from './nectar.mjs';
 import { cleanLoops, cleanRules, DEFAULT_RULES } from './loops/model.mjs';
 import { broadcast } from './sse.mjs';
 import { pinned, projects, sessions } from './state.mjs';
@@ -211,6 +212,20 @@ export function cleanSetup(config, strict = false, toMake = new Set()) {
     } else out.eden = cleaned.eden;
   }
 
+  if ('nectar' in config) {
+    // Nectar (2026-12-10): what it does — on, drafts, alerts — and a shoutout's usual points and value; null, the defaults
+    const nectar = config.nectar;
+
+    if (nectar === null) out.nectar = null;
+    else {
+      const cleaned = cleanNectar(nectar);
+
+      if (cleaned.error) {
+        if (strict) return fail(`nectar: ${cleaned.error}`);
+      } else out.nectar = cleaned.nectar;
+    }
+  }
+
   if ('colors' in config) {
     // the board's colours (2026-12-13): an accent and a ground over Graphite's, each #rrggbb, either left out for
     // Graphite's own — or null, none
@@ -317,6 +332,7 @@ export const boardConfig = () => ({
   music: setup.music ?? null,
   car: setup.car ?? null,
   eden: setup.eden ?? null,
+  nectar: setup.nectar ?? null,
   colors: setup.colors ?? null,
   loops: setup.loops ?? null, // null: never named, the recipes' (loops/engine.mjs boardLoops)
   loopRules: { ...DEFAULT_RULES, ...(setup.loopRules || {}) },
@@ -369,6 +385,7 @@ export function saveConfig() {
   if ('music' in setup) out.music = setup.music;
   if ('car' in setup) out.car = setup.car;
   if ('eden' in setup) out.eden = setup.eden;
+  if ('nectar' in setup) out.nectar = setup.nectar;
   if ('colors' in setup) out.colors = setup.colors;
   if ('loops' in setup) out.loops = setup.loops;
   if ('loopRules' in setup) out.loopRules = setup.loopRules;
@@ -458,6 +475,7 @@ export function reloadConfig() {
   const musicWas = JSON.stringify(setup.music ?? null);
   const carWas = JSON.stringify(setup.car ?? null);
   const edenWas = JSON.stringify(setup.eden ?? null);
+  const nectarWas = JSON.stringify(setup.nectar ?? null);
   const read = readConfigFile();
 
   if (read.error) {
@@ -479,6 +497,7 @@ export function reloadConfig() {
   if (JSON.stringify(setup.music ?? null) !== musicWas) musicSetupChanged(musicWas);
   if (JSON.stringify(setup.car ?? null) !== carWas) carSetupChanged(carWas);
   if (JSON.stringify(setup.eden ?? null) !== edenWas) edenSetupChanged(edenWas);
+  if (JSON.stringify(setup.nectar ?? null) !== nectarWas) nectarSetupChanged();
 }
 
 /** Every folder the board knows: its chats', its named projects' and its pinned ones. */
