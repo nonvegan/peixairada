@@ -9,6 +9,7 @@ import { carSummary } from '../car/car.mjs';
 import { clones, cloneState } from '../folders.mjs';
 import { json, NEXT } from '../http.mjs';
 import { keyState } from '../key.mjs';
+import { edenSummary } from '../eden.mjs';
 import { lunchSummary } from '../lunch.mjs';
 import { musicSummary } from '../music.mjs';
 import { loopsSummary } from '../loops/engine.mjs';
@@ -74,6 +75,7 @@ export async function eventRoutes(req, res, url, path) {
       lunch: lunchSummary(),
       music: musicSummary(),
       car: carSummary(),
+      eden: edenSummary(),
       loops: loopsSummary(),
       about: aboutInfo(),
       awake: awakeState(),

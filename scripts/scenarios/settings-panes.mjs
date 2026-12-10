@@ -148,6 +148,7 @@ export default async function (ctx) {
       lunch: '1',
       music: '-',
       car: '4',
+      eden: '-',
       usage: '-',
       loops: '1',
       system: '-',

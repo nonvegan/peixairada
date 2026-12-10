@@ -1,4 +1,4 @@
-// The setup, the user's CONFIG_FILE (2026-09-28): roots, quick, projects, jira, chat, lunch, music, car, colors, loops — read, shaped
+// The setup, the user's CONFIG_FILE (2026-09-28): roots, quick, projects, jira, chat, lunch, music, car, eden, colors, loops — read, shaped
 // (cleanSetup), written, read again on a hand edit.
 import {
   chmodSync,
@@ -18,6 +18,7 @@ import { chatReset } from './chat.mjs';
 import { folderCache, isDir } from './folders.mjs';
 import { jiraReset } from './jira.mjs';
 import { carSetupChanged, cleanCar } from './car/car.mjs';
+import { cleanEden, edenSetupChanged } from './eden.mjs';
 import { cleanLunch, lunchSetupChanged } from './lunch.mjs';
 import { cleanMusic, musicSetupChanged } from './music.mjs';
 import { cleanLoops, cleanRules, DEFAULT_RULES } from './loops/model.mjs';
@@ -200,6 +201,16 @@ export function cleanSetup(config, strict = false, toMake = new Set()) {
     }
   }
 
+  if ('eden' in config) {
+    // your desk at the office (2026-12-10): which office, its days, when to say a day has no desk — or null, none. The
+    // session is kept apart (EDEN_FILE), never in this file.
+    const cleaned = config.eden === null ? { eden: null } : cleanEden(config.eden);
+
+    if (cleaned.error) {
+      if (strict) return fail(`eden: ${cleaned.error}`);
+    } else out.eden = cleaned.eden;
+  }
+
   if ('colors' in config) {
     // the board's colours (2026-12-13): an accent and a ground over Graphite's, each #rrggbb, either left out for
     // Graphite's own — or null, none
@@ -305,6 +316,7 @@ export const boardConfig = () => ({
   lunch: setup.lunch ?? null,
   music: setup.music ?? null,
   car: setup.car ?? null,
+  eden: setup.eden ?? null,
   colors: setup.colors ?? null,
   loops: setup.loops ?? null, // null: never named, the recipes' (loops/engine.mjs boardLoops)
   loopRules: { ...DEFAULT_RULES, ...(setup.loopRules || {}) },
@@ -356,6 +368,7 @@ export function saveConfig() {
   if ('lunch' in setup) out.lunch = setup.lunch;
   if ('music' in setup) out.music = setup.music;
   if ('car' in setup) out.car = setup.car;
+  if ('eden' in setup) out.eden = setup.eden;
   if ('colors' in setup) out.colors = setup.colors;
   if ('loops' in setup) out.loops = setup.loops;
   if ('loopRules' in setup) out.loopRules = setup.loopRules;
@@ -444,6 +457,7 @@ export function reloadConfig() {
   const lunchWas = JSON.stringify(setup.lunch ?? null);
   const musicWas = JSON.stringify(setup.music ?? null);
   const carWas = JSON.stringify(setup.car ?? null);
+  const edenWas = JSON.stringify(setup.eden ?? null);
   const read = readConfigFile();
 
   if (read.error) {
@@ -464,6 +478,7 @@ export function reloadConfig() {
   if (JSON.stringify(setup.lunch ?? null) !== lunchWas) lunchSetupChanged(lunchWas);
   if (JSON.stringify(setup.music ?? null) !== musicWas) musicSetupChanged(musicWas);
   if (JSON.stringify(setup.car ?? null) !== carWas) carSetupChanged(carWas);
+  if (JSON.stringify(setup.eden ?? null) !== edenWas) edenSetupChanged();
 }
 
 /** Every folder the board knows: its chats', its named projects' and its pinned ones. */
