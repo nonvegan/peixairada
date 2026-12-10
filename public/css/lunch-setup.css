@@ -234,6 +234,9 @@
   #edenp {
     translate: none;
   } /* the desk's card fades in where it stands (2026-12-10) */
+  #nectarp {
+    translate: none;
+  } /* Nectar's card fades in where it stands (2026-12-10) */
   :is(dialog, dialog[open], dialog:not([open])) {
     transition: none;
   } /* a dialog there and gone at once */
@@ -243,7 +246,8 @@
     .note {
       transform: none;
     }
-    #edenp {
+    #edenp,
+    #nectarp {
       translate: none;
     }
   }
