@@ -10,7 +10,7 @@ import { sweepHeads } from './drift.mjs';
 import { booted, server } from './http.mjs';
 import { sweepTickets } from './jira.mjs';
 import { KEY_FILE, keyFile, keyRequired, privateDir, requireKey, setBoardKey } from './key.mjs';
-import { EDEN_TICK_MS, edenTick } from './eden.mjs';
+import { EDEN_TICK_MS, edenRestore, edenTick } from './eden.mjs';
 import { LUNCH_DIR, LUNCH_TICK_MS, lunchTick } from './lunch.mjs';
 import { MUSIC_TICK_MS, musicHeard, musicTick } from './music.mjs';
 import { LOOPS_TICK_MS, loopsTick } from './loops/engine.mjs';
@@ -216,6 +216,8 @@ export async function main() {
   }, MUSIC_TICK_MS);
 
   setInterval(() => carTick(), CAR_TICK_MS); // the car (2026-12-07): asked when it is due, never ahead of it
+
+  edenRestore(); // the last look, so a restart shows what it showed (2026-12-10)
   setInterval(edenTick, EDEN_TICK_MS);
   setTimeout(edenTick, Math.min(4000, EDEN_TICK_MS)); // your desk (2026-12-10): the days asked, the reminder
   setInterval(loopsTick, LOOPS_TICK_MS);
