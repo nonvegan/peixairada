@@ -397,6 +397,7 @@ async function connect() {
     }
 
     if (snapshot.car) carTake(snapshot.car);
+    if (snapshot.eden) edenTake(snapshot.eden);
 
     if (snapshot.loops) loopsNews(snapshot.loops);
 
@@ -655,6 +656,7 @@ async function connect() {
   });
 
   es.addEventListener('car', event => carTake(JSON.parse(event.data)));
+  es.addEventListener('eden', event => edenTake(JSON.parse(event.data)));
 
   es.addEventListener('loops', event => loopsNews(JSON.parse(event.data))); // the loops (2026-12-14): every change
 
