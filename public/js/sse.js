@@ -358,6 +358,8 @@ async function connect() {
       lunchChanged();
     }
 
+    if (snapshot.nectar) nectarTake(snapshot.nectar);
+
     state.clones = new Map((snapshot.clones || []).map(clone => [clone.dir, clone])); // the clones under way, a reload in the middle of one
     state.editors = snapshot.editors || null;
     edSay(); // whether Zed is on this Mac, and its install
@@ -603,6 +605,8 @@ async function connect() {
     state.lunch = JSON.parse(event.data);
     lunchChanged();
   });
+
+  es.addEventListener('nectar', event => nectarTake(JSON.parse(event.data)));
 
   es.addEventListener('chatmsgs', event => chatMsgs(JSON.parse(event.data)));
 }

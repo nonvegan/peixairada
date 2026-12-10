@@ -1,4 +1,4 @@
-// The setup, the user's CONFIG_FILE (2026-09-28): roots, quick, projects, jira, chat, lunch, themes — read, shaped
+// The setup, the user's CONFIG_FILE (2026-09-28): roots, quick, projects, jira, chat, lunch, nectar, themes — read, shaped
 // (cleanSetup), written, read again on a hand edit; Peacock's colours moved into it once (2026-10-15).
 import {
   chmodSync,
@@ -18,6 +18,7 @@ import { chatReset } from './chat.mjs';
 import { folderCache, isDir } from './folders.mjs';
 import { jiraReset } from './jira.mjs';
 import { cleanLunch, lunchSetupChanged } from './lunch.mjs';
+import { cleanNectar, nectarSetupChanged } from './nectar.mjs';
 import { projectDir } from './sessions.mjs';
 import { broadcast } from './sse.mjs';
 import { pinned, projects, saveState, sessions } from './state.mjs';
@@ -167,6 +168,20 @@ export function cleanSetup(config, strict = false, toMake = new Set()) {
       if (cleaned.error) {
         if (strict) return fail(`lunch: ${cleaned.error}`);
       } else out.lunch = cleaned.lunch;
+    }
+  }
+
+  if ('nectar' in config) {
+    // Nectar (2026-12-10): what it does — on, drafts, alerts — and a shoutout's usual points and value; null, the defaults
+    const nectar = config.nectar;
+
+    if (nectar === null) out.nectar = null;
+    else {
+      const cleaned = cleanNectar(nectar);
+
+      if (cleaned.error) {
+        if (strict) return fail(`nectar: ${cleaned.error}`);
+      } else out.nectar = cleaned.nectar;
     }
   }
 
@@ -476,6 +491,7 @@ export const boardConfig = () => ({
   jira: setup.jira ?? null,
   chat: setup.chat ?? null,
   lunch: setup.lunch ?? null,
+  nectar: setup.nectar ?? null,
   themes: setup.themes ?? { custom: {}, edits: {} },
   file: CONFIG_FILE,
   error: configError,
@@ -522,6 +538,7 @@ export function saveConfig() {
   if ('jira' in setup) out.jira = setup.jira;
   if ('chat' in setup) out.chat = setup.chat;
   if ('lunch' in setup) out.lunch = setup.lunch;
+  if ('nectar' in setup) out.nectar = setup.nectar;
   const read = readConfigFile();
 
   // a file that broke since it was read (a hand edit) is never written over (2026-11-27): its keys would go with it
@@ -612,6 +629,7 @@ export function reloadConfig() {
   const jiraWas = JSON.stringify(setup.jira ?? null);
   const chatWas = setup.chat?.repo ?? null;
   const lunchWas = JSON.stringify(setup.lunch ?? null);
+  const nectarWas = JSON.stringify(setup.nectar ?? null);
   const read = readConfigFile();
 
   if (read.error) {
@@ -631,6 +649,7 @@ export function reloadConfig() {
   if (JSON.stringify(setup.jira ?? null) !== jiraWas) jiraReset(); // a root or a colour is no new site (2026-10-14)
   if ((setup.chat?.repo ?? null) !== chatWas) chatReset();
   if (JSON.stringify(setup.lunch ?? null) !== lunchWas) lunchSetupChanged(lunchWas);
+  if (JSON.stringify(setup.nectar ?? null) !== nectarWas) nectarSetupChanged();
 }
 
 // ---- Peacock's colours, moved into the setup once (2026-10-15) ------------------------------------------------------

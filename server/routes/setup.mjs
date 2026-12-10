@@ -1,4 +1,4 @@
-// Routes: the setup, Jira, the chat and lunch.
+// Routes: the setup, Jira, the chat, lunch and Nectar.
 import { existsSync, mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { homedir } from 'node:os';
@@ -9,6 +9,7 @@ import { folderCache, suggestRoots } from '../folders.mjs';
 import { json, jsonBody, NEXT } from '../http.mjs';
 import { jiraInfo, jiraReset, saveJiraToken } from '../jira.mjs';
 import { lunchRoute, lunchSetupChanged } from '../lunch.mjs';
+import { nectarRoute, nectarSetupChanged } from '../nectar.mjs';
 import {
   boardConfig,
   cleanSetup,
@@ -23,7 +24,7 @@ import {
 } from '../setup.mjs';
 import { broadcast } from '../sse.mjs';
 
-/** The setup and what hangs off it: the config, the first run's guess, Jira and its token, the chat, lunch. */
+/** The setup and what hangs off it: the config, the first run's guess, Jira and its token, the chat, lunch, Nectar. */
 export async function setupRoutes(req, res, url, path) {
   let match;
 
@@ -34,6 +35,7 @@ export async function setupRoutes(req, res, url, path) {
   if (path === '/api/chat/pic' || path === '/api/chat/upload') return chatPicRoute(req, res, url, path); // its pictures (2026-11-25): fetched for the page, yours uploaded
   if ((match = path.match(/^\/api\/chat\/(\w+)$/))) return chatRoute(req, res, match[1], url);
   if (path === '/api/lunch') return lunchRoute(req, res); // lunch (2026-10-18)
+  if (/^\/api\/nectar(\/token|\/people)?$/.test(path)) return nectarRoute(req, res, url, path); // shoutouts (2026-12-10)
 
   if ((req.method === 'PUT' || req.method === 'DELETE') && path === '/api/jira/token') {
     // the Setup's token box: into the keychain, or out of it
@@ -95,12 +97,14 @@ export async function setupRoutes(req, res, url, path) {
     const jiraWas = JSON.stringify(setup.jira ?? null);
     const chatWas = setup.chat?.repo ?? null;
     const lunchWas = JSON.stringify(setup.lunch ?? null);
+    const nectarWas = JSON.stringify(setup.nectar ?? null);
 
     setSetup({ ...setup, ...result.setup });
     folderCache.clear();
     if (JSON.stringify(setup.jira ?? null) !== jiraWas) jiraReset();
     if ((setup.chat?.repo ?? null) !== chatWas) chatReset();
     if (JSON.stringify(setup.lunch ?? null) !== lunchWas) lunchSetupChanged(lunchWas);
+    if (JSON.stringify(setup.nectar ?? null) !== nectarWas) nectarSetupChanged();
     const failed = saveConfig();
 
     broadcast('config', boardConfig());

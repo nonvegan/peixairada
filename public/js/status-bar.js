@@ -841,6 +841,7 @@ function renderBar() {
   }
 
   if (stat.length) right.push(`<span class="seg">${stat.join('')}</span>`);
+  right.push(...nectarSeg()); // your points to give (2026-12-10)
 
   if (!usage.off) {
     const ws = (usage.data?.windows || []).filter(win => !uGrant(win));

@@ -258,11 +258,17 @@
   .note.out {
     transform: none;
   }
+  #nectarp {
+    translate: none;
+  } /* Nectar's card fades in where it stands (2026-12-10) */
   @starting-style {
     dialog[open],
     .pop:not([hidden]),
     .note {
       transform: none;
+    }
+    #nectarp {
+      translate: none;
     }
   }
   .toolgroup > summary::before,

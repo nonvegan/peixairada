@@ -108,6 +108,7 @@ $('#soundsOn').addEventListener('change', event => {
 function onAlert(alert) {
   if (alert.kind === 'chat') return chatAlert(alert); // the chat's (2026-10-17): its own rules
   if (alert.kind === 'lunch') return lunchAlert(alert); // lunch's (2026-10-18)
+  if (alert.kind === 'nectar') return nectarAlert(alert); // a shoutout's, the month's end (2026-12-10)
 
   const viewing =
     alert.sessionId &&

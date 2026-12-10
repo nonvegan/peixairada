@@ -443,7 +443,7 @@ export function readerDenies({
 /** One reader: a claude -p in LUNCH_WORK, the content (text, and pictures as base64) on stdin as one stream-json
  *  message, its structured answer back. `tools`: the connector's tools it may use (the Slack read), with the user's
  *  settings — the connectors come up with them —; without, no tool and no MCP at all. */
-function runReader({ content, schema, tools = null, timeout = 120_000 }) {
+export function runReader({ content, schema, tools = null, timeout = 120_000 }) {
   return new Promise((resolve, reject) => {
     const bin = process.env.READER_BIN || claudeBin();
 

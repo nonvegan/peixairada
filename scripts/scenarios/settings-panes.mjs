@@ -133,6 +133,7 @@ export default async function (ctx) {
       jira: '-',
       chat: '-',
       lunch: '1',
+      nectar: '-',
       usage: '-',
       system: '-',
     },

@@ -1,0 +1,251 @@
+// A stand-in for Nectar's web backend (2026-12-10): the calls the board makes — you and your points, the company's values,
+// the feed, a colleague by name, a shoutout sent and deleted, a token renewed — on a loopback port, for the tests and the
+// scenarios. A request without one of its tokens in `a_nectar` is a 401, as Nectar's; one `expire()`d says `jwt expired`.
+//   import { startFakeNectar } from './fakenectar.mjs';
+//   const nectar = await startFakeNectar({ people: [{ username: 'adalopes', full_name: 'Ada Lopes' }],
+//     received: [{ from: 'adalopes', points: 5, value: 'Craft', text: 'for the review', ago: 60 }] });
+//   … env NECTAR_API = nectar.url, the token in <state dir>/nectar-token … nectar.give('adalopes', '+5 #Craft thanks') …
+// `me`: {id, username, full_name, giveable, redeemable}; `values`: the company's, without #; `company`: fields over the
+// defaults (points hidden, no approval); `suspicious`: words that make a shoutout come back with Nectar's doubts, sent
+// only with `user_warned`. `calls` holds each request as `METHOD path status`; `sent` each shoutout's body Nectar took.
+import { createServer } from 'node:http';
+
+const b64 = value => Buffer.from(JSON.stringify(value)).toString('base64url');
+
+/** A token shaped as Nectar's: a JWT, made `iat` (seconds), not signed by anyone. */
+export const fakeToken = (iat = Math.floor(Date.now() / 1000), nth = 0) =>
+  `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ email: 'me@acme.test', action: 'login', sessionID: `s${nth}`, iat })}.c2lnbmVk${nth}`;
+
+export async function startFakeNectar({
+  me = {},
+  people = [],
+  values = ['Ownership', 'Craft', 'Kindness'],
+  received = [],
+  company = {},
+  iat,
+  suspicious = null,
+} = {}) {
+  const calls = [];
+  const sent = [];
+  const tokens = new Set([fakeToken(iat)]);
+  const expired = new Set();
+  let nextId = 9000;
+  let tokenN = 1;
+
+  const user = Object.assign(
+    { id: 101, username: 'me', full_name: 'Me Myself', department: 'Platform', giveable: 50, redeemable: 120 },
+    me,
+  );
+
+  const folk = people.map((person, index) => ({ id: 201 + index, department: 'Engineering', ...person }));
+  const all = () => [user, ...folk];
+  const byName = name => all().find(person => person.username === name);
+
+  const brief = person =>
+    person && {
+      id: person.id,
+      username: person.username,
+      full_name: person.full_name,
+      email: `${person.username}@acme.test`,
+      image: null,
+    };
+
+  const feed = [];
+
+  const add = (sender, command, at = Date.now()) => {
+    const mentioned = [...command.matchAll(/(?:^|\s)@([a-zA-Z0-9_]+)/g)].map(match => byName(match[1])).filter(Boolean);
+
+    const item = {
+      id: String(nextId++),
+      user_id: sender.id,
+      type: 'Shoutout',
+      command,
+      created: Math.floor(at / 1000),
+      private: false,
+      hidden_from_leaderboard: false,
+      mentions_arr: mentioned.map(person => person.username),
+      comments: [],
+      sender: brief(sender),
+      mentioned: mentioned.map(brief),
+      recognition_activity_reactions: [],
+    };
+
+    feed.unshift(item);
+    feed.sort((left, right) => right.created - left.created);
+    return item;
+  };
+
+  for (const gift of received) {
+    add(
+      byName(gift.from),
+      [`@${user.username}`, gift.points ? `+${gift.points}` : '', `#${gift.value || values[0]}`, gift.text || '']
+        .filter(Boolean)
+        .join(' '),
+      Date.now() - (gift.ago ?? 60) * 60_000,
+    );
+  }
+
+  const server = createServer(async (req, res) => {
+    const url = new URL(req.url, 'http://x');
+    const path = url.pathname;
+    const token = req.headers.a_nectar;
+
+    const send = (status, body) => {
+      calls.push(`${req.method} ${path} ${status}`);
+      res.writeHead(status, { 'content-type': 'application/json' });
+      res.end(JSON.stringify(body));
+    };
+
+    let raw = '';
+
+    for await (const chunk of req) raw += chunk;
+
+    if (expired.has(token) && path !== '/authentication/refresh-token') return send(401, { message: 'jwt expired' });
+    if (!tokens.has(token) && !expired.has(token)) return send(401, { message: 'Unauthorized' });
+
+    if (req.method === 'GET' && path === '/user/initial') {
+      return send(200, {
+        id: user.id,
+        username: user.username,
+        full_name: user.full_name,
+        email: `${user.username}@acme.test`,
+        giveable_points: url.searchParams.get('points') === 'true' ? user.giveable : undefined,
+        redeemable_points: url.searchParams.get('points') === 'true' ? user.redeemable : undefined,
+        recognition_admin: false,
+        company: {
+          points_ratio: 10,
+          require_points: false,
+          shoutout_approval: 'DISABLED',
+          hide_activity_points: true,
+          core_values_name: 'Values',
+          ...company,
+        },
+      });
+    }
+
+    if (req.method === 'GET' && path === '/company/core-values') {
+      return send(
+        200,
+        values.map((name, index) => ({ id: 30 + index, label: `#${name}`, position: index, active: true })),
+      );
+    }
+
+    if (req.method === 'GET' && path === '/recognition-activity/filter') {
+      let users = [];
+
+      try {
+        users = JSON.parse(url.searchParams.get('filters')).users.map(String);
+      } catch {}
+
+      return send(
+        200,
+        feed
+          .filter(
+            item =>
+              !users.length ||
+              users.includes(String(item.sender.id)) ||
+              item.mentioned.some(person => users.includes(String(person.id))),
+          )
+          .slice(0, 10),
+      );
+    }
+
+    if (req.method === 'GET' && path === '/user/tribute-search') {
+      const words = (url.searchParams.get('searchString') || '').toLowerCase();
+
+      if (words.length < 3) return send(200, []);
+
+      return send(
+        200,
+        all()
+          .filter(person => `${person.full_name} ${person.username}`.toLowerCase().includes(words))
+          .slice(0, Number(url.searchParams.get('limit')) || 8)
+          .map(person => ({
+            key: person.full_name,
+            value: person.username,
+            full_name: person.full_name,
+            image: null,
+            id: person.id,
+            department: person.department,
+            job_title: null,
+            email: `${person.username}@acme.test`,
+            username: person.username,
+            uuid: `u-${person.id}`,
+          })),
+      );
+    }
+
+    if (req.method === 'POST' && path === '/recognition-activity') {
+      let body = {};
+
+      try {
+        body = JSON.parse(raw);
+      } catch {}
+
+      const command = String(body.command?.command || '');
+      const points = Number(/(?:^|\s)\+(\d+)/.exec(command)?.[1] || 0);
+      const to = [...command.matchAll(/(?:^|\s)@([a-zA-Z0-9_]+)/g)].map(match => byName(match[1]));
+
+      if (!to.length || to.some(person => !person)) return send(200, { error: 'Mention someone in your company' });
+      if (!/(?:^|\s)#[a-zA-Z0-9]+/.test(command)) return send(200, { error: 'Add a value' });
+      if (points * to.length > user.giveable) return send(200, { error: 'Not enough points' });
+
+      if (suspicious && command.includes(suspicious) && !body.user_warned) {
+        return send(200, { suspicions: [{ reason: 'This looks like a trade of points' }] });
+      }
+
+      user.giveable -= points * to.length;
+      sent.push(body);
+      const item = add(user, command);
+
+      item.points_each = points;
+      return send(200, { activityUuid: `a-${item.id}`, pendingApproval: false });
+    }
+
+    let match;
+
+    if (req.method === 'DELETE' && (match = /^\/recognition-activity\/(\d+)$/.exec(path))) {
+      const index = feed.findIndex(item => item.id === match[1] && item.sender.id === user.id);
+
+      if (index < 0) return send(404, { message: 'Not found' });
+      const [item] = feed.splice(index, 1);
+
+      user.giveable += (item.points_each || 0) * item.mentioned.length;
+      return send(200, { ok: true });
+    }
+
+    if (req.method === 'GET' && path === '/authentication/refresh-token') {
+      const fresh = fakeToken(Math.floor(Date.now() / 1000), tokenN++);
+
+      tokens.add(fresh);
+      return send(200, { newToken: fresh });
+    }
+
+    return send(404, { message: `no ${req.method} ${path} here` });
+  });
+
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+
+  return {
+    url: `http://127.0.0.1:${server.address().port}`,
+    token: [...tokens][0],
+    calls,
+    sent,
+    feed,
+    me: user,
+    /** A shoutout from someone, as their own Nectar would send it. */
+    give: (from, command) => add(byName(from), command),
+    /** Every token refused from now on, as a sign-out elsewhere. */
+    signOut: () => {
+      tokens.clear();
+      expired.clear();
+    },
+    /** This token expired: refused with `jwt expired` but traded for a new one. */
+    expire: token => {
+      tokens.delete(token);
+      expired.add(token);
+    },
+    tokens,
+    close: () => new Promise(resolve => server.close(resolve)),
+  };
+}

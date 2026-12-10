@@ -123,6 +123,7 @@ const state = {
   key: null,
   chat: { on: false, repo: null, room: null, unread: 0, invites: [] },
   lunch: /** @type {Lunch} */ ({ on: false, set: false, places: [] }),
+  nectar: null, // shoutouts (2026-12-10): the server's nectarSummary
   priority: [],
 };
 

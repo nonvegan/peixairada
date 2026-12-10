@@ -21,6 +21,7 @@ import { booted, server } from './http.mjs';
 import { sweepTickets } from './jira.mjs';
 import { KEY_FILE, keyFile, keyRequired, privateDir, requireKey, setBoardKey } from './key.mjs';
 import { LUNCH_DIR, LUNCH_TICK_MS, lunchTick } from './lunch.mjs';
+import { NECTAR_TICK_MS, nectarTick } from './nectar.mjs';
 import { initPrStore, sweepPrs } from './prs/status.mjs';
 import { loadRegistry, scanProjects } from './registry.mjs';
 import { pollRepos, REPOS_POLL_MS } from './repos.mjs';
@@ -246,6 +247,8 @@ export async function main() {
   setInterval(pollRepos, REPOS_POLL_MS);
   setInterval(reloadConfig, CONFIG_POLL_MS);
   setInterval(lunchTick, LUNCH_TICK_MS);
+  setInterval(nectarTick, NECTAR_TICK_MS);
+  setTimeout(nectarTick, Math.min(4000, NECTAR_TICK_MS)); // Nectar (2026-12-10): your points, what came to you
   setTimeout(lunchTick, Math.min(5000, LUNCH_TICK_MS)); // lunch's clock (2026-10-18): the morning's looks, the reminder   // a stat against the board's own record of it: a save-by-rename, a file not there yet, one made and gone between two looks
 
   if (VSWEB_FRESH_MS > 0) {

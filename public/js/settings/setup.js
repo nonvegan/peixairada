@@ -196,6 +196,7 @@ function configChanged() {
   loadFolders();
   welcomeSync();
   renderLunchSet();
+  renderNectarSet();
   if ($('#settings').open) loadJira();
   const session = state.sessions.get(state.current);
 

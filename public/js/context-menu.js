@@ -63,6 +63,23 @@ function prioRows(session, card) {
 }
 
 function ctxRows(event) {
+  // a face in the people row (2026-12-10): a shoutout to them on Nectar, and the list narrowed to their chats
+  const face = event.target.closest('#people button[data-login]');
+
+  if (face) {
+    const login = face.dataset.login;
+    const rows = nectarFaceRows(login);
+
+    return [
+      ...rows,
+      ...(rows.length ? [{ hr: true }] : []),
+      {
+        t: prefs.person === login ? 'Show every chat again' : 'Show only their chats',
+        fn: () => face.click(),
+      },
+    ];
+  }
+
   // the status bar: what else it says, ticked, and its settings (2026-10-16 — as the menu bar's and the Dock's are set
   // from a right-click on them)
   if (event.target.closest('#sbar')) {

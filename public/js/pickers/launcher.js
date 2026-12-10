@@ -100,6 +100,16 @@ const actionRows = () => {
     { name: 'About peixAIrada', fn: aboutOpen },
     { name: 'Zé, the Bruce Lee of Barcelos — a game', hint: '⌥⌘Z', fn: zeOpen },
     ...(state.chat.on ? [{ name: 'The chat', sub: ` — ${state.chat.repo}`, fn: () => chatOpen() }] : []),
+    ...(nectarOn() && state.nectar.me
+      ? [
+          {
+            name: 'Nectar — give a shoutout',
+            sub: ` — ${state.nectar.me.giveable} points left this month`,
+            fn: () => nectarOpen('give'),
+          },
+          { name: 'Nectar — what came to you', sub: ' — the shoutouts to you', fn: () => nectarOpen('got') },
+        ]
+      : []), // 2026-12-10
     ...(!session
       ? []
       : [
