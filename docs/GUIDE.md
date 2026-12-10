@@ -268,13 +268,14 @@ lasts while the board runs. *Sign out* forgets it.
 - **A click on it** is the card, open on today: the next five office days, each one's desk and how full the office
   is, and the day picked on a map of its floor — Eden's plan, a face at every desk taken (who sits there, under the
   pointer), a green dot at every desk free. A day with no desk of yours has your usual one picked if it is free — the
-  desk you book most; a click on another dot picks that one, *Book* books it, for the whole day, in Eden. A day with a
-  desk has *Cancel*. The arrows at the map's corner make it larger. Every booking and cancel is real.
+  desk you book most; a click on another dot picks that one, *Book* books it, for the whole day, in Eden — the day's
+  date on the button. A day with a desk has *Cancel*, which asks once more. ← → walk the days; the arrows at the map's
+  corner make it larger. Every booking and cancel is real.
 - **Settings › Eden**: the office (till you pick one, the one you book most), its days, your floor — the map opens
   on it unless your desk that day is on another, and offers your usual desks there — and *Remind me*, a notification
-  at that hour the day before an office day you have no desk for, once. Under *On the bar*, what the bar shows, ticked —
-  also from a right-click on it: the desk (today's first, or the next office day's), its day, its floor, days without
-  one in amber, and the desks left; the desk off, the icon alone.
+  at that hour the day before an office day you have no desk for, once. *On the bar* shows how the bar reads, then
+  sets it — also from a right-click on it: your desk or the icon alone, today's or the next office day's, its day and
+  its floor, a day without a desk in amber, and how many are left.
 
 An Eden session is your account for as long as it lasts: treat it as a password. Eden can change its web app at any
 time; a board that stops reading it says so on the card.
