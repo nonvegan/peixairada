@@ -4,25 +4,127 @@
 //   import { startFakeEden } from './fakeeden.mjs';
 //   const eden = await startFakeEden({ offices, taken, past });
 //   … EDEN_API = eden.url, `<state dir>/eden-session` = eden.cookie … await eden.close();
-// `offices`: [{id, name, days?, desks: [{id, title, floor}]}] — HQ and Harbour by default. `taken`: {date: [desk id]},
-// the desks others have that day. `past`: [{desk: title, date, office?}], bookings of yours for the history.
+// `offices`: [{id, name, days?, desks: [{id, title, floor, x?, y?, assignee?}], plans?: {floor: {ppm, width, height}}}]
+// — HQ and Harbour by default; BIG_HQ a floor of ten desks and one of four, for the map. A desk with `x`, `y` (metres
+// from its floor plan's middle, y up, as Eden's) is on the map; a floor in `plans` has a plan, a palette PNG drawn
+// here (walls, a box per desk) and served at /plan/…, as Eden's CDN serves its own. `taken`: {date: [desk id]}, the
+// desks others have that day: each its stand-in (PEOPLE, by the desk's place in the office), every other one with a
+// picture at /pic/…. `past`: [{desk: title, date, office?}], bookings of yours for the history.
 // A request whose cookie is not one the fake handed out gets Eden's public schema (`me` no field); `signOut()` forgets
 // them all. Every answer sets a fresh cookie, as Eden's: the old ones still work. `calls` counts each operation,
 // `made` holds every booking and cancel asked, `cookies` the cookie each request came with.
 import { createServer } from 'node:http';
+import { pngWrite } from '../../lib/png.mjs';
 
 const HQ = {
   id: 'loc-hq',
   name: 'HQ',
   desks: [
-    { id: 'desk-hq-1', title: 'Spot 1', floor: '2nd Floor' },
-    { id: 'desk-hq-2', title: 'Spot 2 ', floor: '2nd Floor' }, // Eden's titles carry spaces now and then
-    { id: 'desk-hq-3', title: 'Spot 3', floor: '3rd Floor' },
-    { id: 'desk-hq-4', title: 'Spot 4', floor: '3rd Floor' },
+    { id: 'desk-hq-1', title: 'Spot 1', floor: '2nd Floor', x: -1, y: 0.8 },
+    { id: 'desk-hq-2', title: 'Spot 2 ', floor: '2nd Floor', x: 1, y: 0.8 }, // Eden's titles carry spaces now and then
+    { id: 'desk-hq-3', title: 'Spot 3', floor: '3rd Floor', x: -1, y: 0.8 },
+    { id: 'desk-hq-4', title: 'Spot 4', floor: '3rd Floor', x: 1, y: 0.8 },
   ],
+  plans: { '2nd Floor': { ppm: 50, width: 400, height: 300 }, '3rd Floor': { ppm: 50, width: 400, height: 300 } },
 };
 
 const HARBOUR = { id: 'loc-harbour', name: 'Harbour', desks: [{ id: 'desk-hb-1', title: 'Desk A', floor: 'Ground' }] };
+
+/** HQ with a floor of ten desks round a long table and one of four: Spot 1–10, 11–14; Spot 14 is Kim Poe's for good. */
+export const BIG_HQ = {
+  id: 'loc-hq',
+  name: 'HQ',
+  desks: [
+    ...Array.from({ length: 10 }, (_, at) => ({
+      id: `desk-hq-${at + 1}`,
+      title: `Spot ${at + 1}${at === 1 ? ' ' : ''}`,
+      floor: '2nd Floor',
+      x: -4.8 + (at % 5) * 2.4,
+      y: at < 5 ? 1.5 : -1.5,
+    })),
+    ...Array.from({ length: 4 }, (_, at) => ({
+      id: `desk-hq-${at + 11}`,
+      title: `Spot ${at + 11}`,
+      floor: '3rd Floor',
+      x: -1.2 + (at % 2) * 2.4,
+      y: at < 2 ? 1.4 : -1.4,
+      ...(at === 3 && { assignee: 2 }),
+    })),
+  ],
+  plans: { '2nd Floor': { ppm: 60, width: 1080, height: 600 }, '3rd Floor': { ppm: 60, width: 600, height: 480 } },
+};
+
+/** The people at the desks of others: stand-ins, never anyone's name. */
+export const PEOPLE = [
+  'Alex Doe',
+  'Sam Roe',
+  'Kim Poe',
+  'Lee Moe',
+  'Ana Coe',
+  'Rui Loe',
+  'Eva Noe',
+  'Tom Hoe',
+  'Ida Zoe',
+];
+
+/** A floor's plan, as Eden's are: a palette PNG, white, the walls dark, a box drawn round each desk's place. */
+function planPng(desks, { ppm, width, height }) {
+  const rows = Array.from({ length: height }, () => new Uint8Array(width));
+  const put = (px, py, ink) => px >= 0 && py >= 0 && px < width && py < height && (rows[py][px] = ink);
+
+  const frame = (left, top, right, bottom, thick, ink) => {
+    for (let py = top; py <= bottom; py++) {
+      for (let px = left; px <= right; px++) {
+        if (px - left < thick || right - px < thick || py - top < thick || bottom - py < thick) put(px, py, ink);
+      }
+    }
+  };
+
+  frame(0, 0, width - 1, height - 1, 8, 1);
+
+  for (const desk of desks) {
+    const across = Math.round(width / 2 + desk.x * ppm);
+    const down = Math.round(height / 2 - desk.y * ppm);
+    const half = Math.round(0.35 * ppm);
+
+    frame(across - half, down - half, across + half, down + half, 2, 2);
+  }
+
+  const raw = Buffer.alloc(height * (width + 1));
+
+  rows.forEach((row, at) => raw.set(row, at * (width + 1) + 1));
+
+  return pngWrite({
+    width,
+    height,
+    type: 3,
+    raw,
+    palette: [
+      [255, 255, 255],
+      [68, 68, 68],
+      [96, 96, 96],
+    ],
+  });
+}
+
+/** A face: a square of one colour, its hue the person's. */
+function picPng(index) {
+  const hue = (index * 67) % 360;
+
+  const [red, green, blue] = [0, 8, 4].map(shift => {
+    const at = (shift + hue / 30) % 12;
+
+    return Math.round(255 * (0.55 - 0.3 * Math.max(-1, Math.min(at - 3, 9 - at, 1))));
+  });
+
+  const raw = Buffer.alloc(48 * (1 + 48 * 3));
+
+  for (let py = 0; py < 48; py++) {
+    for (let px = 0; px < 48; px++) raw.set([red, green, blue], py * (1 + 48 * 3) + 1 + px * 3);
+  }
+
+  return pngWrite({ width: 48, height: 48, type: 2, raw });
+}
 
 export async function startFakeEden({
   offices = [HQ, HARBOUR],
@@ -64,13 +166,31 @@ export async function startFakeEden({
   }));
 
   const floorOf = desk => ({ id: `floor-${desk.floor}`, title: desk.floor });
+  let base = '';
+
+  // someone else's: a stand-in by the desk's place in its office, a picture for every other one
+  const personAt = id => {
+    const found = deskOf(id);
+    const index = found ? found.office.desks.indexOf(found.desk) : 0;
+
+    return personNamed(index % PEOPLE.length);
+  };
+
+  const personNamed = index => ({
+    id: `cust-${index}`,
+    name: PEOPLE[index],
+    profile_image_url: index % 2 ? null : `${base}/pic/${index}.png`,
+  });
 
   const mineOn = (officeId, date) =>
     bookings.filter(row => !row.cancelled && row.date === date && deskOf(row.deskId)?.office.id === officeId);
 
   const freeOn = (office, date) =>
     office.desks.filter(
-      desk => !(taken[date] || []).includes(desk.id) && !mineOn(office.id, date).some(row => row.deskId === desk.id),
+      desk =>
+        desk.assignee == null &&
+        !(taken[date] || []).includes(desk.id) &&
+        !mineOn(office.id, date).some(row => row.deskId === desk.id),
     );
 
   const answer = (op, vars) => {
@@ -142,6 +262,62 @@ export async function startFakeEden({
                 total_capacity: office.desks.length,
               },
             },
+          },
+        };
+      }
+
+      case 'CustomerColaBrowseFloorsQuery': {
+        const office = offices.find(entry => entry.id === vars.locationId);
+        const floors = [...new Set((office?.desks || []).map(desk => desk.floor))];
+
+        return {
+          location: office && {
+            id: office.id,
+            floors: floors.map(floor => ({
+              id: `floor-${floor}`,
+              title: floor,
+              cola_floor_plan: office.plans?.[floor]
+                ? {
+                    id: `plan-${floor}`,
+                    pixels_per_m: office.plans[floor].ppm,
+                    rotation: 0,
+                    image: {
+                      id: `img-${floor}`,
+                      image_url: `${base}/plan/${office.id}/${encodeURIComponent(floor)}.png`,
+                    },
+                  }
+                : null,
+            })),
+            desks: office.desks.map(desk => ({
+              id: desk.id,
+              title: desk.title,
+              parent_floor_location: { id: `floor-${desk.floor}` },
+              cola_floor_plan_element:
+                desk.x == null ? null : { id: `el-${desk.id}`, position_x: desk.x, position_y: desk.y },
+              cola_seat_assignment:
+                desk.assignee == null ? null : { id: `seat-${desk.id}`, assignee: personNamed(desk.assignee) },
+            })),
+          },
+        };
+      }
+
+      case 'CustomerColaBrowseMapQuery': {
+        const office = offices.find(entry => entry.id === vars.locationId);
+
+        return {
+          cola: {
+            desk_reservations: office
+              ? [
+                  ...(taken[vars.date] || [])
+                    .filter(id => deskOf(id)?.office === office)
+                    .map(id => ({ id: `theirs-${id}`, owner: personAt(id), location: { id } })),
+                  ...mineOn(office.id, vars.date).map(row => ({
+                    id: row.id,
+                    owner: { ...me, profile_image_url: `${base}/pic/me.png` },
+                    location: { id: row.deskId },
+                  })),
+                ]
+              : [],
           },
         };
       }
@@ -231,6 +407,31 @@ export async function startFakeEden({
   };
 
   const server = createServer((req, res) => {
+    // the CDN's: a plan, a face — public, no cookie
+    const image = req.method === 'GET' && req.url.match(/^\/(plan|pic)\/(.+)\.png$/);
+
+    if (image) {
+      calls[`GET /${image[1]}`] = (calls[`GET /${image[1]}`] || 0) + 1;
+      let body = null;
+
+      if (image[1] === 'pic') {
+        body = image[2] === 'me' ? picPng(5) : /^\d+$/.test(image[2]) ? picPng(Number(image[2])) : null;
+      } else {
+        const [officeId, floor] = image[2].split('/').map(decodeURIComponent);
+        const office = offices.find(entry => entry.id === officeId);
+
+        if (office?.plans?.[floor]) {
+          body = planPng(
+            office.desks.filter(desk => desk.floor === floor && desk.x != null),
+            office.plans[floor],
+          );
+        }
+      }
+
+      res.writeHead(body ? 200 : 404, { 'content-type': body ? 'image/png' : 'text/plain' });
+      return res.end(body || 'not found');
+    }
+
     let raw = '';
 
     req.on('data', chunk => {
@@ -287,6 +488,7 @@ export async function startFakeEden({
   });
 
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  base = `http://127.0.0.1:${server.address().port}`;
   return {
     url: `http://127.0.0.1:${server.address().port}/customer`,
     cookie,

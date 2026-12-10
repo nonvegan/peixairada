@@ -1,13 +1,16 @@
 // Your desk at the office (2026-12-10): the setup's eden (cleanSetup), the parts read off Eden's answers, and end to end
 // against a fake Eden (scripts/fakes/fakeeden.mjs) — the next office days, your usual desks, a desk booked and
 // cancelled as Eden's client does it, the session renewed into its file and never handed to the page, a signed-out
-// session said, the reminder once.
+// session said, the reminder once; the map — each floor's desks placed, who sits where, the plans made small and the
+// faces fetched by the server, never an address of Eden's handed to the page.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { inflateSync } from 'node:zlib';
+import { pngChunks, pngHeader } from '../lib/png.mjs';
 import { startTestServer, tmpDir, waitFor } from '../lib/testserver.mjs';
-import { startFakeEden } from '../scripts/fakes/fakeeden.mjs';
+import { BIG_HQ, startFakeEden } from '../scripts/fakes/fakeeden.mjs';
 
 const tmp = tmpDir('peix-test-');
 
@@ -15,7 +18,7 @@ process.env.STATE_FILE = join(tmp, 'state.json');
 process.env.CLAUDE_DIR = join(tmp, 'claude');
 process.env.USAGE = 'off';
 process.env.NOTIFY = 'off';
-const { cleanSetup, cookieFrom, dayKey, officeDays, signedOutIn, usualDesks } = await import('../server.mjs');
+const { cleanSetup, cookieFrom, dayKey, floorOf, officeDays, signedOutIn, usualDesks } = await import('../server.mjs');
 
 test('cleanSetup: an office by name, its days, a reminder at a time of day — or none', () => {
   assert.deepEqual(cleanSetup({ eden: { office: ' HQ ', days: [5, 1, 1, 3], remind: '17:30' } }, true).setup.eden, {
@@ -105,6 +108,169 @@ test('usualDesks: the desks of your bookings in that office, most booked first, 
     'a tie goes to the newest',
   );
 });
+
+test('floorOf: the box round a floor’s desks, each one’s place in it, turned as the plan is', () => {
+  const desk = (id, east, north) => ({
+    id,
+    title: `Spot ${id} `,
+    cola_floor_plan_element: { position_x: east, position_y: north },
+  });
+
+  const floor = {
+    id: 'f',
+    title: ' 2nd Floor ',
+    cola_floor_plan: { pixels_per_m: 100, rotation: 0, image: { image_url: 'https://cdn.example/plan.png' } },
+  };
+
+  let out = floorOf(floor, [desk(10, 4, 1), desk(2, -4, -1)]);
+
+  assert.equal(out.name, '2nd Floor');
+  assert.equal(out.ar, 12 / 6, 'eight metres by two, and two to spare all round');
+
+  assert.deepEqual(
+    out.seats,
+    [
+      { id: 2, desk: 'Spot 2', x: Number((2 / 12).toFixed(4)), y: Number((4 / 6).toFixed(4)) },
+      { id: 10, desk: 'Spot 10', x: Number((10 / 12).toFixed(4)), y: Number((2 / 6).toFixed(4)) },
+    ],
+    'in the order of their numbers; north is up',
+  );
+
+  assert.match(out.source.key, /^[0-9a-f]{24}$/);
+  assert.deepEqual(out.source.box, { x0: -6, y0: -3, x1: 6, y1: 3 });
+
+  // a plan Eden turns a quarter: a desk east of the middle sits north of it on the image as drawn
+  out = floorOf({ ...floor, cola_floor_plan: { ...floor.cola_floor_plan, rotation: 90 } }, [
+    desk(1, 4, 0),
+    desk(3, 0, 0),
+  ]);
+
+  assert.ok(
+    out.seats[0].y < out.seats[1].y && Math.abs(out.seats[0].x - out.seats[1].x) < 1e-3,
+    JSON.stringify(out.seats),
+  );
+
+  out = floorOf({ id: 'g', title: '', cola_floor_plan: null }, [desk(1, 0, 0)]);
+  assert.deepEqual([out.name, out.source, out.ar], ['Floor', null, 1], 'no plan: the desks alone');
+});
+
+test(
+  'the map: each floor’s seats, who sits where, the plans made small and the faces, all through the board',
+  { timeout: 40_000 },
+  async () => {
+    const days = officeDays([1, 2, 3, 4, 5]);
+    const next = days.find(date => date > dayKey(Date.now()));
+    const eden = await startFakeEden({ offices: [BIG_HQ], taken: { [next]: ['desk-hq-1', 'desk-hq-3', 'desk-hq-4'] } });
+    const srv = await startTestServer({ env: { EDEN_API: eden.url } });
+
+    const image = async path => {
+      const response = await fetch(`${srv.url}${path.slice(1)}`, { headers: { 'x-peix-key': srv.key } });
+
+      return {
+        status: response.status,
+        type: response.headers.get('content-type'),
+        body: Buffer.from(await response.arrayBuffer()),
+      };
+    };
+
+    try {
+      writeFileSync(join(srv.dir, 'eden-session'), eden.cookie, { mode: 0o600 });
+
+      let summary = await waitFor(
+        async () => {
+          const body = (await srv.api('api/eden')).body;
+
+          return body.days?.length === 5 && body.floors?.length === 2 && body.floors.every(floor => floor.plan) && body;
+        },
+        { what: 'the floors, their plans made' },
+      );
+
+      const [second, third] = summary.floors;
+
+      assert.deepEqual(
+        [second.name, second.seats.length, third.name, third.seats.length],
+        ['2nd Floor', 10, '3rd Floor', 4],
+      );
+
+      assert.deepEqual(
+        second.seats.slice(0, 3).map(seat => seat.desk),
+        ['Spot 1', 'Spot 2', 'Spot 3'],
+      );
+
+      assert.ok(
+        second.seats.every(seat => seat.x > 0 && seat.x < 1 && seat.y > 0 && seat.y < 1),
+        'inside the box',
+      );
+
+      assert.equal(second.ar, Number((13.6 / 7).toFixed(4)), 'ten desks across 9.6 m and 3 m, 2 m to spare');
+      assert.equal(third.seats.find(seat => seat.desk === 'Spot 14').owner, 'cust-2', 'Spot 14: Kim Poe’s for good');
+
+      const day = summary.days.find(entry => entry.date === next);
+
+      assert.deepEqual(day.taken, { 'desk-hq-1': 'cust-0', 'desk-hq-3': 'cust-2', 'desk-hq-4': 'cust-3' });
+      assert.equal(summary.people['cust-0'].name, 'Alex Doe');
+      assert.match(summary.people['cust-0'].pic, /^[0-9a-f]{16}$/, 'a picture, by a hash of its address');
+      assert.equal(summary.people['cust-3'].pic, null, 'none: initials');
+
+      assert.ok(
+        !JSON.stringify(summary).includes(eden.url.replace('/customer', '')),
+        'no address of Eden’s goes to the page',
+      );
+
+      // the plan: the box round the desks, its walls and desks in its ink, from the server
+      let got = await image(`/api/eden/plan/${second.plan}`);
+
+      assert.deepEqual([got.status, got.type], [200, 'image/png']);
+      const { width, height } = pngHeader(got.body);
+
+      assert.deepEqual([width, height], [816, 420], '13.6 m by 7 m at 60 px a metre');
+
+      const raw = inflateSync(
+        Buffer.concat(
+          pngChunks(got.body)
+            .filter(chunk => chunk.type === 'IDAT')
+            .map(chunk => chunk.data),
+        ),
+      );
+
+      const alpha = (px, py) => raw[py * (1 + width * 2) + 1 + px * 2 + 1];
+      const seat = second.seats[0];
+      const [cx, cy] = [Math.round(seat.x * width), Math.round(seat.y * height)];
+
+      assert.equal(alpha(cx, cy), 0, 'inside the desk’s box: clear');
+      assert.ok(alpha(cx + 21, cy) > 100 || alpha(cx - 21, cy) > 100, 'its box drawn round it, where the seat is');
+
+      const files = readdirSync(join(srv.dir, 'eden-plans'));
+
+      assert.deepEqual(files.sort(), [`${second.plan}.png`, `${third.plan}.png`].sort());
+      assert.equal(statSync(join(srv.dir, 'eden-plans', files[0])).mode & 0o777, 0o600);
+
+      // a face, fetched by the server; one it was not told of, nothing
+      got = await image(`/api/eden/pic/${summary.people['cust-0'].pic}`);
+      assert.deepEqual([got.status, got.type, got.body.length > 50], [200, 'image/png', true]);
+      assert.equal((await image(`/api/eden/pic/0123456789abcdef`)).status, 404);
+      assert.equal((await image(`/api/eden/plan/../eden-session`)).status, 404);
+      assert.equal((await fetch(`${srv.url}api/eden/plan/${second.plan}`)).status, 401, 'the key, as every route');
+      await image(`/api/eden/pic/${summary.people['cust-0'].pic}`);
+      assert.equal(eden.calls['GET /pic'], 1, 'fetched once');
+
+      // booked: your seat, and your face on it
+      const res = await srv.post('api/eden', { act: 'book', date: next, desk: 'desk-hq-2' });
+
+      assert.equal(res.status, 200, JSON.stringify(res.body));
+      summary = res.body;
+      const booked = summary.days.find(entry => entry.date === next);
+
+      assert.equal(booked.mine.seat, 'desk-hq-2');
+      assert.equal(booked.taken['desk-hq-2'], 'cust-me');
+      assert.match(summary.people['cust-me'].pic, /^[0-9a-f]{16}$/);
+      assert.equal(eden.calls['GET /plan'], 2, 'each plan made once');
+    } finally {
+      await srv.stop();
+      await eden.close();
+    }
+  },
+);
 
 test(
   'end to end: the days, a desk booked and cancelled, the session renewed and kept from the page',

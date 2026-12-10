@@ -267,6 +267,7 @@ const prefs = {
   edgeDrops: true, // a tab held at a pane's edge splits it there (2026-12-14; Settings › Terminal)
   mornings: 9,
   usageView: {}, // a usage graph's view per window kind (2026-12-02): { span: 'far' | 'whole', fit: true | false }
+  edenBig: false, // the desk's map large (2026-12-10)
 };
 
 // Only what the literal above declares is kept (2026-12-13): a pref gone, or a key a one-time move once left, is dropped as
