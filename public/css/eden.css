@@ -176,6 +176,11 @@
   font-style: normal;
   font-size: var(--fs-2xs);
 }
+#edenp .edday i b {
+  color: var(--ink);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
 #edenp .edday span {
   max-width: 100%;
   overflow: hidden;
@@ -478,11 +483,41 @@
   font-style: normal;
   font-weight: 650;
 }
-#edenSet #edenPartsRow .schecks {
-  display: grid;
-  grid-template-columns: repeat(3, auto);
-  justify-content: start;
-  gap: 6px 28px;
+/* what the bar shows, as it reads now: the segment's look, out of the bar */
+#edenSet .edprev {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 22px;
+  padding: 0 8px;
+  border-radius: var(--r-3);
+  background: var(--ctl);
+  color: var(--muted);
+  font-size: var(--fs-xs);
+  white-space: nowrap;
+}
+#edenSet .edprev .ic {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+#edenSet .edprev b {
+  color: var(--ink);
+  font-weight: 650;
+}
+#edenSet .edprev.lacks:not(:has(b)) {
+  color: var(--working-ink);
+}
+#edenSet .edprev .ddot {
+  width: 6px;
+  height: 6px;
+  margin-left: -2px;
+  border-radius: 50%;
+  background: var(--working);
 }
 #edenSet code {
   font-size: 0.95em;
