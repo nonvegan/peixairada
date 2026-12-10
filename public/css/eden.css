@@ -35,10 +35,10 @@
   position: fixed;
   z-index: 40;
   display: grid;
-  gap: 10px;
+  gap: 6px;
   width: 340px;
   box-sizing: border-box;
-  padding: 10px 12px 10px;
+  padding: 8px 10px;
   overflow: auto;
   overscroll-behavior: contain;
   border-radius: var(--r-4);
@@ -143,21 +143,21 @@
 #edenp .edline {
   margin: 0;
   color: var(--ink);
-  font-size: var(--fs-md);
+  font-size: var(--fs-sm);
   font-weight: 600;
 }
 /* the days: a button each, its desk under it, and how full the office is that day as a line at its foot */
 #edenp .eddays {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 4px;
+  gap: 3px;
 }
 #edenp .edday {
   display: grid;
   justify-items: center;
-  gap: 3px;
+  gap: 2px;
   min-width: 0;
-  padding: 6px 2px 5px;
+  padding: 4px 2px 3px;
   border: 1px solid transparent;
   border-radius: var(--r-3);
   background: none;
@@ -200,8 +200,8 @@
 /* the day picked */
 #edenp .edsel {
   display: grid;
-  gap: 8px;
-  padding-top: 8px;
+  gap: 6px;
+  padding-top: 6px;
   border-top: 1px solid var(--line);
 }
 #edenp .edmine {
@@ -269,9 +269,10 @@
 }
 #edenp .edfoot {
   display: flex;
-  justify-content: flex-end;
+  align-items: baseline;
 }
 #edenp .edfoot button {
+  margin-left: auto;
   padding: 0;
   border: 0;
   background: none;
@@ -318,7 +319,7 @@
   display: flex;
   align-items: baseline;
   gap: 6px;
-  padding: 3px 8px;
+  padding: 2px 7px;
   border: 1px solid transparent;
   border-radius: var(--r-3);
   background: none;
@@ -430,7 +431,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  min-height: 26px;
+  min-height: 24px;
 }
 #edenp .edsay {
   flex: 1;
