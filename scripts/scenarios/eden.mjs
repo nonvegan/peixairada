@@ -1,12 +1,12 @@
 // Your desk at the office (2026-12-10). Eden is the fake (scripts/fakes/fakeeden.mjs): HQ with ten desks on its 2nd
 // floor and four on its 3rd (BIG_HQ), each on its floor's plan, Spot 14 someone's for good; your bookings of Spot 3 and
 // Spot 2 before; and on the next office day everyone in but at Spots 2, 12 and 13. What this checks: nothing on the bar
-// before a session; Settings › Eden takes one pasted and says who Eden says you are; the bar then says the next office
-// day has no desk, in amber; its card opens over it on that day, on the map: the 2nd floor's plan, a face at each desk
-// taken (a picture, else initials), Spot 2 — yours, free — picked; larger and back; the pointer on a face names who
-// sits there; the 3rd
-// floor's tab, Spot 13 picked there and booked, as Eden is asked, your face on it then, and cancelled; an office with no
-// map is its desks as chips; a click elsewhere puts the card away; the reminder's switch lands in the setup.
+// before a session; Settings › Eden, its switch first, takes one pasted and says who Eden says you are; the bar then
+// says the next office day has no desk, in amber; its card opens over it on today, then that day on the map: the 2nd
+// floor's plan, a face at each desk taken (a picture, else initials), Spot 2 — yours, free — picked; larger and back;
+// the pointer on a face names who sits there; the 3rd floor's tab, Spot 13 picked there and booked, as Eden is asked,
+// your face on it then, and cancelled; an office with no map is its desks as chips; a click elsewhere puts the card
+// away; the reminder's switch lands in the setup.
 import { BIG_HQ, startFakeEden } from '../fakes/fakeeden.mjs';
 
 const HARBOUR = { id: 'loc-harbour', name: 'Harbour', desks: [{ id: 'desk-hb-1', title: 'Desk A', floor: 'Ground' }] };
@@ -64,6 +64,12 @@ export default async function (ctx) {
     ctx.assert.match(out.usual, /Spot 3 3×.*Spot 2 2×/, 'your usual desks, most booked first');
     ctx.assert.equal(await ctx.evaluate(`document.querySelector('#edenCookie').value`), '', 'the box empties');
 
+    ctx.assert.deepEqual(
+      await ctx.evaluate(`[...document.querySelectorAll('#edenSet .srow')].slice(0, 2).map(row => row.id)`),
+      ['edenOnRow', 'edenSessionRow'],
+      'the switch first, then the session',
+    );
+
     await ctx.shot(
       '1-settings',
       await ctx.evaluate(
@@ -97,11 +103,20 @@ export default async function (ctx) {
 
     ctx.assert.ok(out.seg.lacks, 'amber');
 
-    // the card, on that day, on the map: the 2nd floor, where Spot 2 is — yours, free, picked
+    // the card opens on today (the first office day from today); then the next one, on the map: the 2nd floor, where
+    // Spot 2 is — yours, free, picked
     await click('#sbDesk');
 
     await ctx.waitFor(`!document.querySelector('#edenp').hidden && !!document.querySelector('#edenp .edmap')`, {
       what: 'the card, its map',
+    });
+
+    out.opened = await ctx.evaluate(`document.querySelector('#edenp .edday[aria-pressed="true"]')?.dataset.date`);
+    ctx.assert.equal(out.opened, days[0], 'on today');
+    await click(`#edenp .edday[data-date="${next}"]`);
+
+    await ctx.waitFor(`document.querySelector('#edenp .edday[aria-pressed="true"]')?.dataset.date === '${next}'`, {
+      what: 'the next office day',
     });
 
     // the plan and the faces come from the server after the card: drawn once they are in
@@ -134,7 +149,7 @@ export default async function (ctx) {
     ctx.assert.deepEqual(
       [out.card.sel, out.card.days, out.card.above, out.card.wide],
       [next, 5, true, 500],
-      'over the bar, on the day that wants a desk',
+      'over the bar, on the day clicked',
     );
 
     ctx.assert.deepEqual(out.card.floors, [
