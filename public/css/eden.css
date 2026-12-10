@@ -462,19 +462,6 @@
   font-size: var(--fs-sm);
   color: var(--ink);
 }
-#edenSet .edus {
-  display: grid;
-  justify-items: end;
-  gap: 2px;
-  font-size: var(--fs-xs);
-}
-#edenSet .edu b {
-  color: var(--ink);
-}
-#edenSet .edu i {
-  font-style: normal;
-  font-variant-numeric: tabular-nums;
-}
 /* logged in (2026-12-10): a green mark, as Settings › Tesla's, who as under it, Sign out in red */
 #edenSet .srow.set.edin {
   grid-template-columns: 24px minmax(0, 1fr) auto;
@@ -491,21 +478,11 @@
   font-style: normal;
   font-weight: 650;
 }
-#edenSet .edbarnow {
-  color: var(--ink);
-  font-weight: 600;
-}
-#edenSet .edbarnow b {
-  font-weight: 700;
-}
-#edenSet .edbarnow .ddot {
-  display: inline-block;
-  width: 6px;
-  height: 6px;
-  margin-left: 4px;
-  border-radius: 50%;
-  background: var(--working);
-  vertical-align: middle;
+#edenSet #edenPartsRow .schecks {
+  display: grid;
+  grid-template-columns: repeat(3, auto);
+  justify-content: start;
+  gap: 6px 28px;
 }
 #edenSet code {
   font-size: 0.95em;

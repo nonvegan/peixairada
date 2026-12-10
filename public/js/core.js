@@ -221,14 +221,7 @@ const prefs = {
   focusSince: 0,
   usageView: {}, // a usage graph's view per window kind (2026-12-02): { span: 'far' | 'whole', fit: true | false }
   edenBig: false, // the desk's map large (2026-12-10)
-  // the desk on the bar (2026-12-10): today's then the next ('today'), the next ('next') or the icon alone ('icon'); its
-  // day's name 'other' than today, 'always', 'never'; its floor; the desks left 'few' (five or fewer), 'always', 'never';
-  // a day with no desk in amber
-  edenShow: 'today',
-  edenDay: 'other',
-  edenFloorOn: false,
-  edenLeft: 'few',
-  edenWarn: true,
+  edenParts: ['desk', 'today', 'day', 'lack', 'left'], // what the desk on the bar shows (2026-12-10; EDEN_PARTS)
 };
 
 try {
