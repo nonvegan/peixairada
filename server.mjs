@@ -37,7 +37,7 @@ export { handoffText } from './server/links.mjs';
 export { cleanCar } from './server/car/car.mjs';
 export { cleanLunch, closedOn, dayKey, dishesOn, lunchPhase, readerArgs, readerDenies } from './server/lunch.mjs';
 export { cleanMusic } from './server/music.mjs';
-export { cleanEden, cookieFrom, officeDays, signedOutIn, usualDesks } from './server/eden.mjs';
+export { cleanEden, cookieFrom, floorOf, officeDays, signedOutIn, usualDesks } from './server/eden.mjs';
 export { away, idleMs } from './server/loops/away.mjs';
 export { loopRules, loopsSummary, loopsTick, startRun } from './server/loops/engine.mjs';
 export { cleanLoop, cleanLoops, cleanRules, cronWords, inQuiet, quietEnd } from './server/loops/model.mjs';

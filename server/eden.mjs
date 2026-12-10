@@ -1,9 +1,12 @@
 // Eden (2026-12-10): your desk at the office, from Eden Workplace — the next office days, the desk you have on each, how
 // full the office is, and a desk booked or cancelled from the board.
-import { readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { existsSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { planInk, pngHeader } from '../lib/png.mjs';
 import { STATE_FILE } from './env.mjs';
 import { json, jsonBody } from './http.mjs';
+import { privateDir } from './key.mjs';
 import { nativeNotify } from './notify.mjs';
 import { dayKey } from './lunch.mjs';
 import { setup } from './setup.mjs';
@@ -19,12 +22,19 @@ import { edenAlerted, notificationsOn, saveState, setEdenAlerted } from './state
 // (`signedOutIn`) — then nothing more is asked until a new cookie comes. The operations carry the names Eden's client
 // gives them, their fields trimmed to what the board reads. What the page gets has no cookie in it: names, desks,
 // counts. The cookie goes to EDEN_API alone (the tests' stand-in, scripts/fakes/fakeeden.mjs).
+//
+// The map (2026-12-10): each floor's plan, where its desks are on it, and who sits at each that day. A plan is a PNG on
+// Eden's CDN, public, up to 16384 px wide; the board fetches it once, crops it round the desks and shrinks it
+// (lib/png.mjs) into PLANS_DIR, and the page paints it in its own ink. People's pictures are fetched by the server too,
+// asked by a hash of their address (only addresses Eden's answers gave): the page loads nothing from elsewhere.
 const API = process.env.EDEN_API || 'https://gapi.eden.io/customer';
 const ORIGIN = 'https://customers.eden.io'; // the web app's, as its requests carry it
 const COOKIE = '_eden_session_production';
 const COOKIE_RE = /^[\w%+/=.-]{16,4096}$/;
 
 export const EDEN_FILE = join(dirname(STATE_FILE), 'eden-session');
+const PLANS_DIR = join(dirname(STATE_FILE), 'eden-plans');
+
 export const EDEN_TICK_MS = Number(process.env.EDEN_TICK_MS || 60_000);
 
 const LOOK_MS = 30 * 60_000; // the days asked again
@@ -32,6 +42,12 @@ const HISTORY_MS = 6 * 3_600_000; // your bookings, for the usual desks and the 
 const RENEW_MS = 15 * 60_000; // a renewed cookie written back at most this often
 const DAYS_SHOWN = 5;
 const USUAL_MAX = 5;
+const MARGIN_M = 2; // round a floor's desks, metres: the walls and the rooms beside them
+const PLAN_MAX = 1400; // a plan's long side, pixels, made small
+const PLAN_BYTES = 64 * 1024 * 1024;
+const PIC_BYTES = 2 * 1024 * 1024;
+const PICS_KEPT = 400;
+const PIC_TYPES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
 
 const OPS = {
   locations: `query CustomerColaBrowseLocationsQuery {
@@ -44,6 +60,16 @@ const OPS = {
     id can_cancel start_at location { id title parent_floor_location { id title } } } } }`,
   full: `query ColaDayInfoQuery($locationId: ID!, $date: Date!) {
   location: node(id: $locationId) { ... on Location { id address { id team_safety_metrics(date: $date) { reserved total_capacity } } } } }`,
+  floors: `query CustomerColaBrowseFloorsQuery($locationId: ID!) {
+  location: node(id: $locationId) { ... on Location { id
+    floors: all_sublocations(type: "floor", sublocation_types: ["room", "desk"]) {
+      id title cola_floor_plan { id pixels_per_m rotation image { id image_url } } }
+    desks: all_sublocations(type: "desk", reservable: true, mapped: true) {
+      id title parent_floor_location { id } cola_floor_plan_element { id position_x position_y }
+      cola_seat_assignment { id assignee { id name profile_image_url(size: 96) } } } } } }`,
+  people: `query CustomerColaBrowseMapQuery($locationId: ID!, $date: Date!) {
+  cola { desk_reservations: all_reservations(location_id: $locationId, date: $date, type: "desk", skip_checked_out: false) {
+    id owner { id name profile_image_url(size: 96) } location { id } } } }`,
   free: `query AvailableDesksQuery($locationId: ID!, $date: Date!) {
   cola { available_desks(location_id: $locationId, date: $date, ignore_assigned: true) {
     id title parent_floor_location { id title } } } }`,
@@ -66,6 +92,10 @@ const eden = {
   rules: null, // {checkIn, release, hourly}
   days: [], // the next office days, as dayLook made them
   usual: [], // [{desk, count}], most booked first
+  floors: [], // the office's, as floorOf made them
+  floorsOf: null, // whose
+  people: new Map(), // id → {name, pic}: whoever sits on a desk shown, you too
+  pics: new Map(), // a picture's hash → its address, as Eden gave it
   signedOut: false,
   error: null,
   at: 0, // the last look that went through
@@ -201,6 +231,10 @@ function writeCookie(value) {
 
 function forget() {
   Object.assign(eden, { me: null, offices: [], home: null, rules: null, days: [], usual: [], error: null, at: 0 });
+  Object.assign(eden, { floors: [], floorsOf: null });
+  eden.people.clear();
+  eden.pics.clear();
+  pics.clear();
   Object.assign(eden, { lookedAt: 0, lookedOn: null, historyAt: 0 });
 }
 
@@ -274,11 +308,24 @@ async function freeOn(office, date) {
 async function dayLook(office, date) {
   const vars = { locationId: office.id, date };
 
-  const [mine, full, free] = await Promise.all([
+  const [mine, full, free, seated] = await Promise.all([
     edenAsk('CustomerColaBrowseMyDesksQuery', OPS.mine, { ...vars, customerId: eden.me.id }),
     edenAsk('ColaDayInfoQuery', OPS.full, vars),
     freeOn(office, date),
+    // who sits where: the map's faces, and nothing else hangs on it
+    edenAsk('CustomerColaBrowseMapQuery', OPS.people, vars).catch(error => {
+      if (error.signedOut) throw error;
+      return null;
+    }),
   ]);
+
+  const taken = {};
+
+  for (const row of seated?.cola?.desk_reservations || []) {
+    const person = personOf(row.owner);
+
+    if (row.location?.id && person) taken[row.location.id] = person;
+  }
 
   const booking = mine.cola?.my_reservations?.[0];
   const metrics = full.location?.address?.team_safety_metrics;
@@ -290,6 +337,7 @@ async function dayLook(office, date) {
     mine: booking
       ? {
           id: booking.id,
+          seat: booking.location?.id || null,
           desk: String(booking.location?.title || '').trim(),
           floor: booking.location?.parent_floor_location?.title || null,
           canCancel: booking.can_cancel !== false,
@@ -299,7 +347,217 @@ async function dayLook(office, date) {
     total: metrics?.total_capacity ?? null,
     free: free.map(({ id, desk, floor }) => ({ id, desk, floor })),
     pick: pick && { id: pick.id, desk: pick.desk, floor: pick.floor },
+    taken, // desk id → the person on it
   };
+}
+
+// ---- the map --------------------------------------------------------------------------------------------------------
+
+const hashOf = (text, size) => createHash('sha1').update(text).digest('hex').slice(0, size);
+
+/** Someone on a desk, kept by id: their name, and their picture by a hash of its address — the id, or null. */
+function personOf(owner) {
+  if (!owner?.id) return null;
+  const url = typeof owner.profile_image_url === 'string' ? owner.profile_image_url : '';
+  const pic = /^https?:\/\//.test(url) ? hashOf(url, 16) : null;
+
+  if (pic) eden.pics.set(pic, url);
+  eden.people.set(owner.id, { name: String(owner.name || '').trim(), pic });
+  return owner.id;
+}
+
+/**
+ * A floor as the page draws it: the box round its desks, MARGIN_M to spare, its width over its height (`ar`); each desk
+ * a seat at its place in that box, 0–1 from the top left, and whose it is if it is someone's for good. Eden keeps a desk's
+ * place in metres from the plan's middle, y up, and turns the plan's image by −rotation: so a place is turned back by
+ * it, into the image's own frame, y down.
+ */
+export function floorOf(floor, desks) {
+  const plan = floor?.cola_floor_plan;
+  const turn = ((Number(plan?.rotation) || 0) * Math.PI) / 180;
+
+  const places = desks.map(desk => {
+    const east = Number(desk.cola_floor_plan_element?.position_x) || 0;
+    const north = Number(desk.cola_floor_plan_element?.position_y) || 0;
+
+    return {
+      desk,
+      x: east * Math.cos(turn) - north * Math.sin(turn),
+      y: -(east * Math.sin(turn) + north * Math.cos(turn)),
+    };
+  });
+
+  const box = {
+    x0: Math.min(...places.map(place => place.x)) - MARGIN_M,
+    y0: Math.min(...places.map(place => place.y)) - MARGIN_M,
+    x1: Math.max(...places.map(place => place.x)) + MARGIN_M,
+    y1: Math.max(...places.map(place => place.y)) + MARGIN_M,
+  };
+
+  const width = box.x1 - box.x0;
+  const height = box.y1 - box.y0;
+  const url = plan?.image?.image_url;
+  const ppm = Number(plan?.pixels_per_m);
+
+  return {
+    id: floor.id,
+    name: String(floor.title || '').trim() || 'Floor',
+    ar: Number((width / height).toFixed(4)),
+    seats: places
+      .map(({ desk, x, y }) => {
+        const owner = personOf(desk.cola_seat_assignment?.assignee);
+
+        return {
+          id: desk.id,
+          desk: String(desk.title || '').trim(),
+          x: Number(((x - box.x0) / width).toFixed(4)),
+          y: Number(((y - box.y0) / height).toFixed(4)),
+          ...(owner && { owner }),
+        };
+      })
+      .sort((left, right) => left.desk.localeCompare(right.desk, 'en', { numeric: true })),
+    plan: null, // its key once made
+    source:
+      typeof url === 'string' && /^https?:\/\//.test(url) && ppm > 0
+        ? { url, ppm, box, key: hashOf(`${url}|${ppm}|${Object.values(box).map(value => value.toFixed(2))}|1`, 24) }
+        : null,
+  };
+}
+
+const planFile = key => join(PLANS_DIR, `${key}.png`);
+let planChain = Promise.resolve();
+
+/** The office's floors, and each one's plan made small in the background, one at a time — a plan made once, ever. */
+async function mapLook(office) {
+  const data = await edenAsk('CustomerColaBrowseFloorsQuery', OPS.floors, { locationId: office.id });
+  const desks = (data.location?.desks || []).filter(desk => desk.cola_floor_plan_element);
+
+  eden.floors = (data.location?.floors || [])
+    .map(floor => [floor, desks.filter(desk => desk.parent_floor_location?.id === floor.id)])
+    .filter(([, here]) => here.length)
+    .map(([floor, here]) => floorOf(floor, here));
+
+  eden.floorsOf = office.id;
+
+  for (const floor of eden.floors) {
+    const { source } = floor;
+
+    if (!source) continue;
+
+    if (existsSync(planFile(source.key))) {
+      floor.plan = source.key;
+      continue;
+    }
+
+    planChain = planChain
+      .then(() => makePlan(source))
+      .then(
+        () => {
+          for (const each of eden.floors) if (each.source?.key === source.key) each.plan = source.key;
+          edenSay();
+        },
+        error => console.error(`[peixairada] eden: the plan of ${floor.name} — ${error.message}`),
+      );
+  }
+
+  const keep = new Set(eden.floors.map(floor => floor.source?.key).filter(Boolean));
+
+  planChain = planChain.then(() => {
+    for (const name of existsSync(PLANS_DIR) ? readdirSync(PLANS_DIR) : []) {
+      if (!keep.has(name.replace(/\.png(\.tmp)?$/, ''))) rmSync(join(PLANS_DIR, name), { force: true });
+    }
+  });
+}
+
+async function fetchCapped(url, cap, ms) {
+  const response = await fetch(url, { signal: AbortSignal.timeout(ms) });
+
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  if (Number(response.headers.get('content-length')) > cap) throw new Error('too large');
+  const body = Buffer.from(await response.arrayBuffer());
+
+  if (body.length > cap) throw new Error('too large');
+  return {
+    body,
+    type: String(response.headers.get('content-type') || '')
+      .split(';')[0]
+      .trim(),
+  };
+}
+
+/** A plan fetched, cropped to its box (metres from its middle, so pixels from the image's) and shrunk, into its file. */
+async function makePlan({ url, ppm, box, key }) {
+  const { body } = await fetchCapped(url, PLAN_BYTES, 120_000);
+  const head = pngHeader(body);
+
+  if (!head) throw new Error('not a PNG');
+
+  const { png } = await planInk(
+    body,
+    {
+      x0: head.width / 2 + box.x0 * ppm,
+      y0: head.height / 2 + box.y0 * ppm,
+      x1: head.width / 2 + box.x1 * ppm,
+      y1: head.height / 2 + box.y1 * ppm,
+    },
+    PLAN_MAX,
+  );
+
+  privateDir(PLANS_DIR);
+  writeFileSync(`${planFile(key)}.tmp`, png, { mode: 0o600 });
+  renameSync(`${planFile(key)}.tmp`, planFile(key));
+}
+
+const pics = new Map(); // hash → a promise of {type, body}, the newest last
+
+/** A picture's bytes, fetched once and kept in memory (PICS_KEPT): an image, never an SVG nor anything else. */
+function picOf(hash) {
+  let got = pics.get(hash);
+
+  if (got) {
+    pics.delete(hash);
+    pics.set(hash, got);
+    return got;
+  }
+
+  got = fetchCapped(eden.pics.get(hash), PIC_BYTES, 20_000).then(({ body, type }) => {
+    if (!PIC_TYPES.includes(type)) throw new Error(`not a picture: ${type || 'no type'}`);
+    return { body, type };
+  });
+
+  got.catch(() => pics.delete(hash));
+  pics.set(hash, got);
+  if (pics.size > PICS_KEPT) pics.delete(pics.keys().next().value);
+  return got;
+}
+
+/** `/api/eden/pic/<hash>` and `/api/eden/plan/<key>`: a face, a floor's plan. */
+async function imageRoute(res, path) {
+  const [, kind, name] = path.match(/^\/api\/eden\/(pic|plan)\/([0-9a-f]+)$/) || [];
+  let image = null;
+
+  if (kind === 'plan' && name.length === 24 && existsSync(planFile(name))) {
+    image = { type: 'image/png', body: readFileSync(planFile(name)) };
+  }
+
+  if (kind === 'pic' && eden.pics.has(name)) {
+    try {
+      image = await picOf(name);
+    } catch (error) {
+      return json(res, 502, { error: `Eden's picture: ${error.message}` });
+    }
+  }
+
+  if (!image) return json(res, 404, { error: 'no such picture' });
+
+  res.writeHead(200, {
+    'content-type': image.type,
+    'content-length': image.body.length,
+    'cache-control': 'private, max-age=86400',
+    'x-content-type-options': 'nosniff',
+  });
+
+  res.end(image.body);
 }
 
 /** Everything again: you, your offices and the rules, your usual desks (now and then), the next office days. */
@@ -359,6 +617,13 @@ export function edenLook({ history = false } = {}) {
 
       const office = edenOffice();
 
+      if (office && (history || eden.floorsOf !== office.id)) {
+        await mapLook(office).catch(error => {
+          if (error.signedOut) throw error;
+          console.error('[peixairada] eden: the floors —', error.message);
+        });
+      }
+
       eden.days = office ? await Promise.all(officeDays(officeDaysOf(office)).map(date => dayLook(office, date))) : [];
       eden.error = null;
       eden.at = Date.now();
@@ -381,6 +646,12 @@ export function edenLook({ history = false } = {}) {
 
 export function edenSummary() {
   const office = edenOffice();
+  const floors = office && eden.floorsOf === office.id ? eden.floors : [];
+
+  const who = new Set([
+    ...eden.days.flatMap(day => Object.values(day.taken || {})),
+    ...floors.flatMap(floor => floor.seats.map(seat => seat.owner).filter(Boolean)),
+  ]);
 
   return {
     set: !!readCookie(),
@@ -392,6 +663,8 @@ export function edenSummary() {
     rules: eden.rules,
     usual: eden.usual,
     days: eden.days,
+    floors: floors.map(({ id, name, ar, seats, plan }) => ({ id, name, ar, seats, plan })),
+    people: Object.fromEntries([...who].filter(id => eden.people.has(id)).map(id => [id, eden.people.get(id)])),
     error: eden.error,
     at: eden.at,
     busy: !!eden.busy,
@@ -537,8 +810,12 @@ async function cancel(res, body) {
 }
 
 /** `/api/eden`: GET the summary; POST {act: look | book {date, desk} | cancel {id}}. `/api/eden/session`: PUT {cookie},
- *  write-only; DELETE signs the board out. */
+ *  write-only; DELETE signs the board out. `/api/eden/pic/<hash>`, `/api/eden/plan/<key>`: the map's pictures. */
 export async function edenRoute(req, res, url, path) {
+  if (/^\/api\/eden\/(pic|plan)\//.test(path)) {
+    return req.method === 'GET' ? imageRoute(res, path) : json(res, 405, { error: 'GET' });
+  }
+
   if (path === '/api/eden/session') {
     if (req.method === 'DELETE') {
       rmSync(EDEN_FILE, { force: true });
@@ -566,6 +843,7 @@ export async function edenRoute(req, res, url, path) {
     });
   }
 
+  if (path !== '/api/eden') return json(res, 404, { error: 'no such route' });
   if (req.method === 'GET') return json(res, 200, edenSummary());
   if (req.method !== 'POST') return json(res, 405, { error: 'GET or POST' });
   const body = await jsonBody(req);

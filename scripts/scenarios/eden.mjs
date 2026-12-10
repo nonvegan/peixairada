@@ -1,12 +1,18 @@
-// Your desk at the office (2026-12-10). Eden is the fake (scripts/fakes/fakeeden.mjs): HQ with four desks on two floors,
-// your bookings of Spot 3 and Spot 2 before, and Spot 3 taken by someone else on the next office day. What this checks:
-// nothing on the bar before a session; Settings › Eden takes one pasted and says who Eden says you are; the bar then
-// says the next office day has no desk, in amber; its card opens over it on that day, offers Spot 2 (yours, free), books
-// it with a click and cancels it with another, as Eden is asked; a click elsewhere puts the card away; the reminder's
-// switch lands in the setup.
-import { startFakeEden } from '../fakes/fakeeden.mjs';
+// Your desk at the office (2026-12-10). Eden is the fake (scripts/fakes/fakeeden.mjs): HQ with ten desks on its 2nd
+// floor and four on its 3rd (BIG_HQ), each on its floor's plan, Spot 14 someone's for good; your bookings of Spot 3 and
+// Spot 2 before; and on the next office day everyone in but at Spots 2, 12 and 13. What this checks: nothing on the bar
+// before a session; Settings › Eden takes one pasted and says who Eden says you are; the bar then says the next office
+// day has no desk, in amber; its card opens over it on that day, on the map: the 2nd floor's plan, a face at each desk
+// taken (a picture, else initials), Spot 2 — yours, free — picked; larger and back; the pointer on a face names who
+// sits there; the 3rd
+// floor's tab, Spot 13 picked there and booked, as Eden is asked, your face on it then, and cancelled; an office with no
+// map is its desks as chips; a click elsewhere puts the card away; the reminder's switch lands in the setup.
+import { BIG_HQ, startFakeEden } from '../fakes/fakeeden.mjs';
+
+const HARBOUR = { id: 'loc-harbour', name: 'Harbour', desks: [{ id: 'desk-hb-1', title: 'Desk A', floor: 'Ground' }] };
 
 const eden = await startFakeEden({
+  offices: [BIG_HQ, HARBOUR],
   past: [
     { desk: 'Spot 3', date: '2026-11-02' },
     { desk: 'Spot 3', date: '2026-11-03' },
@@ -74,7 +80,7 @@ export default async function (ctx) {
     const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
     const next = days.find(date => date > today);
 
-    eden.taken[next] = ['desk-hq-3'];
+    eden.taken[next] = ['desk-hq-1', ...[3, 4, 5, 6, 7, 8, 9, 10, 11].map(at => `desk-hq-${at}`)];
     await ctx.evaluate(`document.querySelector('#settings').close()`);
 
     await ctx.evaluate(
@@ -91,32 +97,60 @@ export default async function (ctx) {
 
     ctx.assert.ok(out.seg.lacks, 'amber');
 
-    // the card, on that day: Spot 2 offered — yours, free — and booked with a click
+    // the card, on that day, on the map: the 2nd floor, where Spot 2 is — yours, free, picked
     await click('#sbDesk');
 
-    await ctx.waitFor(`!document.querySelector('#edenp').hidden && !!document.querySelector('#edenp .eddays')`, {
-      what: 'the card',
+    await ctx.waitFor(`!document.querySelector('#edenp').hidden && !!document.querySelector('#edenp .edmap')`, {
+      what: 'the card, its map',
     });
+
+    // the plan and the faces come from the server after the card: drawn once they are in
+    await ctx.waitFor(
+      `!!document.querySelector('#edenp .edplan') && document.querySelectorAll('#edenp .seat.who img').length === 6`,
+      { what: 'the plan and the faces' },
+    );
 
     await ctx.settle();
 
-    out.card = await ctx.evaluate(`({
+    const map = `({
       sel: document.querySelector('#edenp .edday[aria-pressed="true"]')?.dataset.date,
       line: document.querySelector('#edenp .edline').textContent,
-      pick: document.querySelector('#edenp .edpick')?.textContent,
-      chips: [...document.querySelectorAll('#edenp .edchip')].map(c => c.textContent),
+      floors: [...document.querySelectorAll('#edenp .edfloors > span button')].map(b => [b.textContent, b.getAttribute('aria-pressed')]),
+      seats: document.querySelectorAll('#edenp .edmap .seat').length,
+      who: document.querySelectorAll('#edenp .seat.who').length,
+      faces: document.querySelectorAll('#edenp .seat.who img').length,
+      initials: [...document.querySelectorAll('#edenp .seat.who b')].map(b => b.textContent),
+      free: [...document.querySelectorAll('#edenp .seat.free')].map(b => [b.getAttribute('aria-label'), b.getAttribute('aria-pressed')]),
+      say: document.querySelector('#edenp .edsay').textContent,
+      act: document.querySelector('#edenp .edseat .btn')?.textContent,
+      wide: document.querySelector('#edenp').getBoundingClientRect().width,
       above: document.querySelector('#edenp').getBoundingClientRect().bottom <= document.querySelector('#sbar').getBoundingClientRect().top,
+      mask: getComputedStyle(document.querySelector('#edenp .edplan')).maskImage.slice(0, 9),
       days: document.querySelectorAll('#edenp .edday').length,
-    })`);
+    })`;
+
+    out.card = await ctx.evaluate(map);
 
     ctx.assert.deepEqual(
-      [out.card.sel, out.card.days, out.card.above],
-      [next, 5, true],
+      [out.card.sel, out.card.days, out.card.above, out.card.wide],
+      [next, 5, true, 500],
       'over the bar, on the day that wants a desk',
     );
 
-    ctx.assert.match(out.card.pick, /^Book Spot 2one of yours, free · 2nd Floor$/);
-    ctx.assert.deepEqual(out.card.chips, ['Spot 1', 'Spot 2', 'Spot 4']);
+    ctx.assert.deepEqual(out.card.floors, [
+      ['2nd Floor1 free', 'true'],
+      ['3rd Floor2 free', 'false'],
+    ]);
+
+    ctx.assert.deepEqual(
+      [out.card.seats, out.card.who, out.card.faces, out.card.initials],
+      [10, 9, 6, ['LM', 'RL', 'TH']],
+      'a face at each desk taken: a picture, else initials',
+    );
+
+    ctx.assert.deepEqual(out.card.free, [['Spot 2 · free · one of yours', 'true']]);
+    ctx.assert.deepEqual([out.card.say, out.card.act], ['Spot 2 · free · one of yours', 'Book Spot 2']);
+    ctx.assert.equal(out.card.mask, 'url("blob', 'the plan, painted in the ink through its mask');
 
     await ctx.shot(
       '2-card',
@@ -125,18 +159,85 @@ export default async function (ctx) {
       ),
     );
 
-    await click('#edenp .edpick .btn');
+    // larger, and back: kept in the prefs
+    await click('#edenp [data-big]');
+    await ctx.waitFor(`document.querySelector('#edenp').classList.contains('big')`, { what: 'the larger map' });
+    await ctx.settle();
 
-    await ctx.waitFor(`document.querySelector('#edenp .edmine b')?.textContent === 'Spot 2'`, {
-      what: 'Spot 2 booked',
+    out.big = await ctx.evaluate(`({
+      card: document.querySelector('#edenp').getBoundingClientRect().width,
+      want: Math.min(940, innerWidth - 16),
+      face: document.querySelector('#edenp .seat.who').getBoundingClientRect().width,
+      kept: window.peix.prefs().edenBig,
+    })`);
+
+    ctx.assert.deepEqual(
+      [out.big.card, out.big.face, out.big.kept],
+      [out.big.want, 28, true],
+      'the card as wide as it may be',
+    );
+
+    await click('#edenp [data-big]');
+    await ctx.waitFor(`!document.querySelector('#edenp').classList.contains('big')`, { what: 'the map as it was' });
+    await ctx.settle();
+
+    // the pointer on a face: who sits there; off the map, the desk picked again
+    const hover = async selector => {
+      const at = await ctx.evaluate(
+        `(r => ({ x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) }))(document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect())`,
+      );
+
+      await ctx.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: at.x, y: at.y });
+    };
+
+    await hover('#edenp .seat[data-seat="desk-hq-3"]');
+    out.hovered = await ctx.evaluate(`document.querySelector('#edenp .edsay').textContent`);
+    ctx.assert.equal(out.hovered, 'Spot 3 · Kim Poe');
+    await hover('#edenp .edhd');
+
+    ctx.assert.equal(
+      await ctx.evaluate(`document.querySelector('#edenp .edsay').textContent`),
+      'Spot 2 · free · one of yours',
+    );
+
+    // the 3rd floor: Spot 13 picked, and booked
+    await click('#edenp .edfloors > span button:nth-child(2)');
+    await ctx.waitFor(`document.querySelectorAll('#edenp .edmap .seat').length === 4`, { what: 'the 3rd floor' });
+
+    out.third = await ctx.evaluate(`({
+      own: document.querySelector('#edenp .seat.own')?.getAttribute('aria-label'),
+      say: document.querySelector('#edenp .edsay').textContent,
+    })`);
+
+    ctx.assert.deepEqual(out.third, { own: "Spot 14 · Kim Poe's, assigned", say: 'Spot 2 · free · 2nd Floor' });
+
+    await click('#edenp .seat[data-seat="desk-hq-13"]');
+
+    await ctx.waitFor(`document.querySelector('#edenp .edseat .btn')?.textContent === 'Book Spot 13'`, {
+      what: 'Spot 13 picked',
+    });
+
+    ctx.assert.equal(await ctx.evaluate(`document.querySelector('#edenp .edsay').textContent`), 'Spot 13 · free');
+    await click('#edenp .edseat .btn.go');
+
+    await ctx.waitFor(`document.querySelector('#edenp .seat.me')?.dataset.seat === 'desk-hq-13'`, {
+      what: 'Spot 13 booked: your face on it',
     });
 
     ctx.assert.deepEqual(
-      [eden.made.length, eden.made[0].op, eden.made[0].input.title, eden.made[0].input.start_at_parts],
-      [1, 'book', 'Spot 2 ', { date: next, time: '00:00' }],
+      [
+        eden.made.length,
+        eden.made[0].op,
+        eden.made[0].input.location_id,
+        eden.made[0].input.title,
+        eden.made[0].input.start_at_parts,
+      ],
+      [1, 'book', 'desk-hq-13', 'Spot 13', { date: next, time: '00:00' }],
       'booked as Eden’s client books a day ahead',
     );
 
+    await ctx.waitFor(`!!document.querySelector('#edenp .seat.me img')`, { what: 'your picture' });
+    ctx.assert.equal(await ctx.evaluate(`document.querySelector('#edenp .edsay').textContent`), 'Spot 13 · yours');
     await ctx.settle();
 
     await ctx.shot(
@@ -151,6 +252,7 @@ export default async function (ctx) {
     // the board's own dark, as the app has it
     await ctx.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'dark' }] });
     await ctx.waitFor(`document.documentElement.dataset.theme === 'dark'`, { what: 'the dark theme' });
+    await click('#edenp .edfloors > span button:nth-child(1)');
     await ctx.settle();
 
     await ctx.shot(
@@ -161,8 +263,29 @@ export default async function (ctx) {
     );
 
     await click('#edenp .edcancel');
-    await ctx.waitFor(`!!document.querySelector('#edenp .edpick')`, { what: 'the booking cancelled' });
+
+    await ctx.waitFor(`!document.querySelector('#edenp .seat.me') && !!document.querySelector('#edenp .btn.go')`, {
+      what: 'the booking cancelled',
+    });
+
     ctx.assert.equal(eden.made.at(-1).op, 'cancel');
+
+    // an office with no map: its desks free, as chips
+    await ctx.evaluate(
+      `(s => { s.value = 'Harbour'; s.dispatchEvent(new Event('change', { bubbles: true })); })(document.querySelector('#edenp [data-office]'))`,
+    );
+
+    await ctx.waitFor(`!document.querySelector('#edenp .edmap') && !!document.querySelector('#edenp .edchip')`, {
+      what: 'Harbour, chips',
+    });
+
+    ctx.assert.deepEqual(
+      [
+        await ctx.evaluate(`document.querySelector('#edenp').getBoundingClientRect().width`),
+        await ctx.evaluate(`[...document.querySelectorAll('#edenp .edchip')].map(c => c.textContent)`),
+      ],
+      [340, ['Desk A']],
+    );
 
     // a click elsewhere puts it away
     await click('#sbRight .clock');
@@ -185,7 +308,7 @@ export default async function (ctx) {
       `fetch('/api/config', { headers: { 'x-peix-key': window.PEIX_KEY } }).then(r => r.json()).then(c => c.eden)`,
     );
 
-    ctx.assert.deepEqual(out.config, { remind: '17:00' });
+    ctx.assert.deepEqual(out.config, { office: 'Harbour', remind: '17:00' });
     ctx.assert.deepEqual(ctx.exceptions, [], 'no exceptions');
   } finally {
     await eden.close();

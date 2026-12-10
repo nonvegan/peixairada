@@ -268,6 +268,7 @@ const prefs = {
   mornings: 9,
   focusSince: 0,
   usageView: {}, // a usage graph's view per window kind (2026-12-02): { span: 'far' | 'whole', fit: true | false }
+  edenBig: false, // the desk's map large (2026-12-10)
 };
 
 // Only what the literal above declares is kept (2026-12-13): a pref gone, or a key a one-time move once left, is dropped as
