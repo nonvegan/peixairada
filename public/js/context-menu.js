@@ -69,6 +69,8 @@ function ctxRows(event) {
 
   // the status bar: what else it says, ticked, and its settings (2026-10-16 — as the menu bar's and the Dock's are set
   // from a right-click on them)
+  if (event.target.closest('#sbDesk')) return edenPartRows(); // the desk's own (2026-12-10)
+
   if (event.target.closest('#sbar')) {
     const has = key => (prefs.barStats || []).includes(key);
 
