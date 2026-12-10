@@ -208,7 +208,7 @@ export default async function (ctx) {
 
     ctx.assert.deepEqual(
       [out.card.say, out.card.act, out.card.dayNumber],
-      ['Spot 2 · free · one of yours', `Book Spot 2 · ${dateOf(next)}`, String(Number(next.slice(8)))],
+      ['Spot 2 · free · one of yours', `Book Spot 2 · ${dateOf(next)}`, dateOf(next).replace(/^\S+ /, '')],
       'the day booked on its button, its date on its own',
     );
 

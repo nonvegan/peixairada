@@ -44,6 +44,9 @@ function edenDayName(date, long = false) {
 const edenDate = date =>
   new Date(`${date}T12:00:00`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
 
+/** A day's date of the month and its month, short: 11 Dec (2026-12-10). */
+const edenDayOf = date => new Date(`${date}T12:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+
 /** The day the bar and the card start from: the first office day after today without a desk of yours, else none. */
 const edenWanting = said => (said.days || []).find(day => day.date > edenToday() && !day.mine) || null;
 
@@ -168,7 +171,7 @@ function edenDayHtml(day) {
   const full = day.total ? Math.min(1, (day.booked || 0) / day.total) : 0;
   const words = day.mine ? esc(day.mine.desk) : 'no desk';
 
-  return `<button type="button" class="edday${day.mine ? ' mine' : day.date === edenToday() ? ' today' : ''}" data-date="${day.date}" aria-pressed="${sel}" title="${esc(`${edenDayName(day.date, true)}: ${day.mine ? `${day.mine.desk} is yours` : 'no desk of yours'}${day.total ? ` — ${day.booked} of ${day.total} booked` : ''}`)}"><i>${esc(edenDayName(day.date))} <b>${Number(day.date.slice(8))}</b></i><span>${words}</span><s style="--p:${full.toFixed(2)}"></s></button>`;
+  return `<button type="button" class="edday${day.mine ? ' mine' : day.date === edenToday() ? ' today' : ''}" data-date="${day.date}" aria-pressed="${sel}" title="${esc(`${edenDayName(day.date, true)}: ${day.mine ? `${day.mine.desk} is yours` : 'no desk of yours'}${day.total ? ` — ${day.booked} of ${day.total} booked` : ''}`)}"><i>${esc(edenDayName(day.date))} <b>${esc(edenDayOf(day.date))}</b></i><span>${words}</span><s style="--p:${full.toFixed(2)}"></s></button>`;
 }
 
 // ---- the map --------------------------------------------------------------------------------------------------------
@@ -407,8 +410,9 @@ function edenCard() {
   const said = edenSaid();
   const days = said.days || [];
 
-  // today, else the first office day ahead (2026-12-10: it opened on the first day wanting a desk before)
-  if (!days.some(day => day.date === edenUi.sel)) edenUi.sel = days[0]?.date || null;
+  // today, else the first office day ahead (2026-12-10: it opened on the first day wanting a desk before); no days yet
+  // keeps the one picked, for when they are back
+  if (days.length && !days.some(day => day.date === edenUi.sel)) edenUi.sel = days[0].date;
   const day = days.find(entry => entry.date === edenUi.sel);
   const office = said.office;
 

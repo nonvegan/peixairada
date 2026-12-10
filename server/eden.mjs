@@ -34,6 +34,7 @@ const COOKIE_RE = /^[\w%+/=.-]{16,4096}$/;
 
 export const EDEN_FILE = join(dirname(STATE_FILE), 'eden-session');
 const PLANS_DIR = join(dirname(STATE_FILE), 'eden-plans');
+const LOOK_FILE = join(dirname(STATE_FILE), 'eden-look.json'); // the last look, for the next start (`keepLook`)
 
 export const EDEN_TICK_MS = Number(process.env.EDEN_TICK_MS || 60_000);
 
@@ -240,6 +241,72 @@ function forget() {
   eden.pics.clear();
   pics.clear();
   Object.assign(eden, { lookedAt: 0, lookedOn: null, historyAt: 0 });
+  rmSync(LOOK_FILE, { force: true });
+}
+
+/** The last look, kept beside the state (2026-12-10): a restart starts from it, not from nothing — the card and the bar
+ *  stay as they were till the first look after it is in. Who you are, the offices, the days, the floors, the faces;
+ *  never the cookie. */
+function keepLook() {
+  const look = {
+    me: eden.me,
+    offices: eden.offices,
+    home: eden.home,
+    rules: eden.rules,
+    usual: eden.usual,
+    days: eden.days,
+    floors: eden.floors,
+    floorsOf: eden.floorsOf,
+    people: [...eden.people],
+    pics: [...eden.pics],
+    at: eden.at,
+    historyAt: eden.historyAt,
+  };
+
+  try {
+    privateDir(dirname(LOOK_FILE));
+    writeFileSync(`${LOOK_FILE}.tmp`, JSON.stringify(look), { mode: 0o600 });
+    renameSync(`${LOOK_FILE}.tmp`, LOOK_FILE);
+  } catch (error) {
+    console.error('[peixairada] eden: the look not kept —', error.message);
+  }
+}
+
+/** At boot, before the first page asks: the look kept, its days past dropped. The first tick asks Eden again all the
+ *  same (`lookedAt` 0); your bookings and the floors only when they are due, as before the restart. */
+export function edenRestore(now = Date.now()) {
+  if (eden.at || !readCookie()) return;
+  let look = null;
+
+  try {
+    look = JSON.parse(readFileSync(LOOK_FILE, 'utf8'));
+  } catch {}
+
+  if (!look || typeof look !== 'object' || !Array.isArray(look.days)) return;
+  const list = value => (Array.isArray(value) ? value : []);
+  const today = dayKey(now);
+
+  Object.assign(eden, {
+    me: look.me || null,
+    offices: list(look.offices),
+    home: look.home || null,
+    rules: look.rules || null,
+    usual: list(look.usual),
+    days: look.days.filter(day => typeof day?.date === 'string' && day.date >= today),
+    floors: list(look.floors),
+    floorsOf: look.floorsOf || null,
+    at: Number(look.at) || 0,
+    historyAt: Number(look.historyAt) || 0,
+  });
+
+  for (const [id, person] of list(look.people)) eden.people.set(id, person);
+  for (const [hash, url] of list(look.pics)) eden.pics.set(hash, url);
+
+  // a plan gone from its folder is made again by the first look
+  for (const floor of eden.floors) {
+    floor.plan = floor.source && existsSync(planFile(floor.source.key)) ? floor.source.key : null;
+    if (floor.source && !floor.plan) eden.floorsOf = null;
+  }
 }
 
 async function edenAsk(op, query, variables = {}) {
@@ -653,6 +720,7 @@ export function edenLook({ history = false } = {}) {
       eden.error = null;
       eden.at = Date.now();
       eden.lookedOn = dayKey(eden.at);
+      keepLook();
     } catch (error) {
       eden.error = error.signedOut || error.quiet ? null : error.message;
       if (!error.quiet && !error.signedOut) console.error('[peixairada] eden:', error.message);
@@ -792,6 +860,7 @@ async function dayAgain(date) {
   const fresh = await dayLook(office, date);
 
   eden.days = eden.days.map(day => (day.date === date ? fresh : day));
+  keepLook();
   edenSay();
 }
 
