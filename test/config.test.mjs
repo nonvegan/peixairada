@@ -53,6 +53,7 @@ test(
           music: null,
           car: null,
           eden: null,
+          nectar: null,
           colors: null,
           loops: null, // never named: the recipes' (2026-12-14)
           loopRules: { paused: false, usageLine: 85, quiet: { from: '22:00', to: '08:00' }, perDay: 20 },
@@ -103,6 +104,7 @@ test(
           music: null,
           car: null,
           eden: null,
+          nectar: null,
           colors: null,
           loops: null,
           loopRules: { paused: false, usageLine: 85, quiet: { from: '22:00', to: '08:00' }, perDay: 20 },
