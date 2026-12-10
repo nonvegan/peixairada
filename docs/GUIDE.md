@@ -256,6 +256,24 @@ turns it on. Give it a time (the reminder's), the days, and each place with its 
 Most places post the day's menu only as a story, and Instagram shows a story to no one logged out: the board never logs
 in, so a story reaches it through the Slack channel, as a colleague's screenshot. A place whose story went up says so.
 
+## Your desk
+
+If your office books its desks in Eden, the board can book yours. Eden has no way in for an app like this one, so the
+board signs in as its own web app does — with your session from it. Settings › Eden: sign in at customers.eden.io, open
+the browser's developer tools › Application › Cookies, and paste the value of `_eden_session_production` there. It is
+kept in the board's state folder, readable by you alone, and goes to Eden only; Eden renews it as the board asks, so it
+lasts while the board runs. *Sign out* forgets it.
+
+- **The status bar** says your desk today, or the next office day you have none for, in amber, with how few are left.
+- **A click on it** is the card: the next five office days, each one's desk and how full the office is. A day with no
+  desk of yours offers your usual one if it is free — the desk you book most — and every other free desk by floor; a
+  click books it, for the whole day, in Eden. A day with a desk has *Cancel*. Every booking and cancel is real.
+- **Settings › Eden**: the office (the one you book most, unless you pick one), its days, and *Remind me* — a
+  notification at that hour the day before an office day you have no desk for, once.
+
+An Eden session is your account for as long as it lasts: treat it as a password. Eden can change its web app at any
+time; a board that stops reading it says so on the card.
+
 ## Zé's game
 
 **⌥⌘Z** is a break: Zé, the Bruce Lee of Barcelos, eats the meat that falls and gets buff; every vegetable makes him

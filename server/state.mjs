@@ -240,6 +240,13 @@ export function setLunchDay(value) {
   lunchDay = value;
 }
 
+// Eden (2026-12-10; see edenRemind): the office day the last *no desk* reminder was for — one a day, a restart or not.
+export let edenAlerted = null;
+
+export function setEdenAlerted(value) {
+  edenAlerted = value;
+}
+
 // The state file is read once the port is ours (2026-10-14; at import before): a server that waited behind another for
 // the port — the agent behind the app's own, an `npm start` beside the agent — booted on the copy it had read at its
 // start and saved it over everything the live one had kept meanwhile. Imported (the tests), the module reads nothing and
@@ -317,6 +324,7 @@ export function loadState() {
     jiraTokenSite = typeof st.jiraTokenSite === 'string' ? st.jiraTokenSite : null;
     chatSeen = st.chatSeen && typeof st.chatSeen === 'object' ? st.chatSeen : {};
     chatQuiet = Array.isArray(st.chatQuiet) ? st.chatQuiet.filter(repo => typeof repo === 'string') : [];
+    edenAlerted = typeof st.edenAlerted === 'string' ? st.edenAlerted : null;
 
     chatLinks = Array.isArray(st.links)
       ? st.links.filter(link => LINK_KINDS.has(link?.k) && typeof link.from === 'string' && typeof link.to === 'string')
@@ -405,6 +413,7 @@ export function saveState() {
         chatQuiet,
         links: chatLinks,
         lunch: lunchDay,
+        edenAlerted,
       },
       null,
       1,

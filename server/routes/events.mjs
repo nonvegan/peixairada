@@ -8,6 +8,7 @@ import { chatSummary } from '../chat.mjs';
 import { clones, cloneState } from '../folders.mjs';
 import { json, NEXT } from '../http.mjs';
 import { keyState } from '../key.mjs';
+import { edenSummary } from '../eden.mjs';
 import { lunchSummary } from '../lunch.mjs';
 import { nativeNotify } from '../notify.mjs';
 import { repoUrls } from '../repos.mjs';
@@ -68,6 +69,7 @@ export async function eventRoutes(req, res, url, path) {
       config: boardConfig(),
       chat: chatSummary(),
       lunch: lunchSummary(),
+      eden: edenSummary(),
       about: aboutInfo(),
       awake: awakeState(),
       clones: [...clones.values()].map(cloneState),

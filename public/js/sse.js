@@ -353,6 +353,8 @@ async function connect() {
       chatChanged();
     }
 
+    if (snapshot.eden) edenTake(snapshot.eden);
+
     if (snapshot.lunch) {
       state.lunch = snapshot.lunch;
       lunchChanged();
@@ -598,6 +600,8 @@ async function connect() {
     state.chat = JSON.parse(event.data);
     chatChanged();
   });
+
+  es.addEventListener('eden', event => edenTake(JSON.parse(event.data)));
 
   es.addEventListener('lunch', event => {
     state.lunch = JSON.parse(event.data);

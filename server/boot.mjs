@@ -20,6 +20,7 @@ import { sweepHeads } from './drift.mjs';
 import { booted, server } from './http.mjs';
 import { sweepTickets } from './jira.mjs';
 import { KEY_FILE, keyFile, keyRequired, privateDir, requireKey, setBoardKey } from './key.mjs';
+import { EDEN_TICK_MS, edenTick } from './eden.mjs';
 import { LUNCH_DIR, LUNCH_TICK_MS, lunchTick } from './lunch.mjs';
 import { initPrStore, sweepPrs } from './prs/status.mjs';
 import { loadRegistry, scanProjects } from './registry.mjs';
@@ -246,6 +247,8 @@ export async function main() {
   setInterval(pollRepos, REPOS_POLL_MS);
   setInterval(reloadConfig, CONFIG_POLL_MS);
   setInterval(lunchTick, LUNCH_TICK_MS);
+  setInterval(edenTick, EDEN_TICK_MS);
+  setTimeout(edenTick, Math.min(4000, EDEN_TICK_MS)); // your desk (2026-12-10): the days asked, the reminder
   setTimeout(lunchTick, Math.min(5000, LUNCH_TICK_MS)); // lunch's clock (2026-10-18): the morning's looks, the reminder   // a stat against the board's own record of it: a save-by-rename, a file not there yet, one made and gone between two looks
 
   if (VSWEB_FRESH_MS > 0) {

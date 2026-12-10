@@ -198,6 +198,8 @@ export const BOARD_ENV = new Set([
   'CHAT_GAP_MS',
   'CHAT_INVITES_MS',
   'LUNCH_TICK_MS',
+  'EDEN_API',
+  'EDEN_TICK_MS',
   'INSTAGRAM_BIN',
   'READER_BIN',
   'VIM_BIN',

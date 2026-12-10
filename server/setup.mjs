@@ -1,4 +1,4 @@
-// The setup, the user's CONFIG_FILE (2026-09-28): roots, quick, projects, jira, chat, lunch, themes — read, shaped
+// The setup, the user's CONFIG_FILE (2026-09-28): roots, quick, projects, jira, chat, lunch, eden, themes — read, shaped
 // (cleanSetup), written, read again on a hand edit; Peacock's colours moved into it once (2026-10-15).
 import {
   chmodSync,
@@ -17,6 +17,7 @@ import { CONFIG_FILE } from './env.mjs';
 import { chatReset } from './chat.mjs';
 import { folderCache, isDir } from './folders.mjs';
 import { jiraReset } from './jira.mjs';
+import { cleanEden, edenSetupChanged } from './eden.mjs';
 import { cleanLunch, lunchSetupChanged } from './lunch.mjs';
 import { projectDir } from './sessions.mjs';
 import { broadcast } from './sse.mjs';
@@ -168,6 +169,16 @@ export function cleanSetup(config, strict = false, toMake = new Set()) {
         if (strict) return fail(`lunch: ${cleaned.error}`);
       } else out.lunch = cleaned.lunch;
     }
+  }
+
+  if ('eden' in config) {
+    // your desk at the office (2026-12-10): which office, its days, when to say a day has no desk — or null, none. The
+    // session is kept apart (EDEN_FILE), never in this file.
+    const cleaned = config.eden === null ? { eden: null } : cleanEden(config.eden);
+
+    if (cleaned.error) {
+      if (strict) return fail(`eden: ${cleaned.error}`);
+    } else out.eden = cleaned.eden;
   }
 
   if ('themes' in config) {
@@ -476,6 +487,7 @@ export const boardConfig = () => ({
   jira: setup.jira ?? null,
   chat: setup.chat ?? null,
   lunch: setup.lunch ?? null,
+  eden: setup.eden ?? null,
   themes: setup.themes ?? { custom: {}, edits: {} },
   file: CONFIG_FILE,
   error: configError,
@@ -522,6 +534,7 @@ export function saveConfig() {
   if ('jira' in setup) out.jira = setup.jira;
   if ('chat' in setup) out.chat = setup.chat;
   if ('lunch' in setup) out.lunch = setup.lunch;
+  if ('eden' in setup) out.eden = setup.eden;
   const read = readConfigFile();
 
   // a file that broke since it was read (a hand edit) is never written over (2026-11-27): its keys would go with it
@@ -612,6 +625,7 @@ export function reloadConfig() {
   const jiraWas = JSON.stringify(setup.jira ?? null);
   const chatWas = setup.chat?.repo ?? null;
   const lunchWas = JSON.stringify(setup.lunch ?? null);
+  const edenWas = JSON.stringify(setup.eden ?? null);
   const read = readConfigFile();
 
   if (read.error) {
@@ -631,6 +645,7 @@ export function reloadConfig() {
   if (JSON.stringify(setup.jira ?? null) !== jiraWas) jiraReset(); // a root or a colour is no new site (2026-10-14)
   if ((setup.chat?.repo ?? null) !== chatWas) chatReset();
   if (JSON.stringify(setup.lunch ?? null) !== lunchWas) lunchSetupChanged(lunchWas);
+  if (JSON.stringify(setup.eden ?? null) !== edenWas) edenSetupChanged();
 }
 
 // ---- Peacock's colours, moved into the setup once (2026-10-15) ------------------------------------------------------
