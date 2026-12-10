@@ -41,52 +41,68 @@ function edenDayName(date, long = false) {
 /** The day the bar and the card start from: the first office day after today without a desk of yours, else none. */
 const edenWanting = said => (said.days || []).find(day => day.date > edenToday() && !day.mine) || null;
 
-/** The bar's segment: today's desk, else the next office day's, else that it has none — and how few are left. */
+/** The bar's segment: today's desk, else the next office day's, else that it has none — and how few are left. What it
+ *  says is Settings › Eden's (2026-12-10; `prefs.edenShow`, `edenDay`, `edenFloorOn`, `edenLeft`, `edenWarn`). */
 function edenSeg() {
   const said = edenSaid();
 
   if (!said.set || !said.on) return [];
   const on = edenUi.open ? ' on' : '';
+  const says = edenBarSays(said);
 
-  const seg = (cls, words, tip) =>
-    `<button class="seg desk${cls}${on}" id="sbDesk" title="${esc(tip)}">${DESK_SVG}<span>${words}</span></button>`;
+  return [
+    `<button class="seg desk${says.cls}${on}" id="sbDesk" title="${esc(says.tip)}"${says.words ? '' : ` aria-label="${esc(says.tip)}"`}>${DESK_SVG}${says.words ? `<span>${says.words}</span>` : ''}</button>`,
+  ];
+}
+
+/** What the segment says: `{cls, words (markup, '' for the icon alone), tip}`. */
+function edenBarSays(said) {
+  const seg = (cls, words, tip) => ({ cls, words, tip });
 
   if (said.signedOut) {
-    return [seg(' quiet', 'Eden: sign in', 'Eden signed the board out — a click goes to Settings › Eden')];
+    return seg(' quiet', 'Eden: sign in', 'Eden signed the board out — a click goes to Settings › Eden');
   }
 
-  if (!said.days?.length) return [seg(' quiet', said.error ? 'Desk: not read' : 'Desk…', said.error || 'Asking Eden…')];
+  if (!said.days?.length) return seg(' quiet', said.error ? 'Desk: not read' : 'Desk…', said.error || 'Asking Eden…');
 
   const today = said.days.find(day => day.date === edenToday());
-  const want = edenWanting(said);
-  const few = want && edenFree(want) <= 5 ? ` · ${edenFree(want)} left` : '';
-  const lack = want && `${edenDayName(want.date)}: no desk${few}`;
-
-  if (today?.mine) {
-    return [
-      seg(
-        want ? ' lacks' : '',
-        `<b>${esc(today.mine.desk)}</b>${want ? '<i class="ddot"></i>' : ''}`,
-        `Your desk today: ${today.mine.desk}${today.mine.floor ? `, ${today.mine.floor}` : ''}${want ? `\n${lack}` : ''}`,
-      ),
-    ];
-  }
-
   const next = said.days.find(day => day.date > edenToday());
+  const want = prefs.edenWarn ? edenWanting(said) : null;
+  const count = day => edenFree(day);
 
-  if (next?.mine) {
-    return [
-      seg(
-        '',
-        `${esc(edenDayName(next.date))}: <b>${esc(next.mine.desk)}</b>`,
-        `Your desk ${edenDayName(next.date, true).toLowerCase()}: ${next.mine.desk}`,
-      ),
-    ];
+  const left = day =>
+    prefs.edenLeft === 'always' || (prefs.edenLeft === 'few' && count(day) <= 5) ? ` · ${count(day)} left` : '';
+
+  const lack = want && `${edenDayName(want.date)}: no desk${left(want)}`;
+  const named = day => prefs.edenDay === 'always' || (prefs.edenDay === 'other' && day.date !== edenToday());
+  const yours = day => `${day.mine.desk}${day.mine.floor ? `, ${day.mine.floor}` : ''}`;
+
+  const tip = [
+    today?.mine && `Your desk today: ${yours(today)}`,
+    next?.mine && `Your desk ${edenDayName(next.date, true).toLowerCase()}: ${yours(next)}`,
+    want ? `No desk for ${edenDayName(want.date, true)} yet — a click to book one` : 'A click for the next days',
+  ]
+    .filter(Boolean)
+    .join('\n');
+
+  const shown =
+    prefs.edenShow === 'icon' ? null : prefs.edenShow !== 'next' && today?.mine ? today : next?.mine ? next : null;
+
+  if (shown) {
+    const floor = prefs.edenFloorOn && shown.mine.floor ? ` · ${esc(shown.mine.floor)}` : '';
+    const day = named(shown) ? `${esc(edenDayName(shown.date))}: ` : '';
+
+    return seg(
+      want ? ' lacks' : '',
+      `${day}<b>${esc(shown.mine.desk)}</b>${floor}${want ? '<i class="ddot"></i>' : ''}`,
+      tip,
+    );
   }
 
-  return want
-    ? [seg(' lacks', esc(lack), `No desk for ${edenDayName(want.date, true)} yet — a click to book one`)]
-    : [];
+  if (want && prefs.edenShow !== 'icon') return seg(' lacks', esc(lack), tip);
+
+  // the icon alone: amber while a day wants a desk
+  return seg(want ? ' lacks' : '', '', tip);
 }
 
 // ---- the card -------------------------------------------------------------------------------------------------------
@@ -176,9 +192,11 @@ function edenFloor(day, said) {
   const holding = id => id && floors.find(floor => floor.seats.some(seat => seat.id === id));
   const freeOn = floor => floor.seats.filter(seat => free.has(seat.id)).length;
 
+  // the one clicked, the one with your desk that day, your floor (Settings › Eden, 2026-12-10), the desk picked's…
   return (
     floors.find(floor => floor.id === edenUi.floor) ||
     holding(day.mine?.seat) ||
+    floors.find(floor => floor.name === said.office?.floor) ||
     holding(edenUi.seat) ||
     holding(day.pick?.id) ||
     [...floors].sort((left, right) => freeOn(right) - freeOn(left))[0]
@@ -191,7 +209,7 @@ function edenMapHtml(day, said) {
   const floors = said.floors;
   const floor = edenFloor(day, said);
   const free = new Set((day.free || []).map(desk => desk.id));
-  const usual = (said.usual || []).map(entry => entry.desk);
+  const usual = (said.usual || []).map(entry => entry.id); // by id: each floor has its own Spot 2
   const busy = !!edenUi.busy;
   const name = edenDayName(day.date, true);
 
@@ -219,7 +237,7 @@ function edenMapHtml(day, said) {
       }
 
       if (free.has(seat.id)) {
-        const mine = usual.indexOf(seat.desk);
+        const mine = usual.indexOf(seat.id);
         const how = `free${mine === 0 ? ' · your most booked' : mine > 0 ? ' · one of yours' : ''}`;
 
         return `<button type="button" class="seat free${mine >= 0 ? ' usual' : ''}" ${at} aria-pressed="${picked === seat.id}" aria-label="${esc(say(seat, how))}"${day.mine ? ' disabled' : ''}></button>`;
@@ -256,7 +274,9 @@ function edenMapHtml(day, said) {
 
   const rest = chosen
     ? `${edenUi.says.get(chosen.id) || `${chosen.desk} · ${day.mine ? 'yours' : 'free'}`}${elsewhere}`
-    : 'Nothing free here — another floor?';
+    : floor.seats.some(seat => free.has(seat.id))
+      ? 'Pick a free desk'
+      : 'Nothing free here — another floor?';
 
   const act = day.mine
     ? day.mine.canCancel
@@ -292,19 +312,20 @@ function edenSelHtml(day, said) {
   }
 
   const chips = [...floors.entries()]
+    .sort(([left], [right]) => (right === said.office?.floor) - (left === said.office?.floor))
     .map(
       ([floor, desks]) =>
         `<div class="edfloor">${floor ? `<span>${esc(floor)}</span>` : ''}${desks
           .map(
             desk =>
-              `<button type="button" class="edchip${said.usual?.some(entry => entry.desk === desk.desk) ? ' usual' : ''}" data-book="${esc(desk.id)}"${busy ? ' disabled' : ''} title="Book ${esc(desk.desk)} for ${esc(name)}">${esc(edenUi.busy === desk.id ? 'Booking…' : desk.desk)}</button>`,
+              `<button type="button" class="edchip${said.usual?.some(entry => entry.id === desk.id) ? ' usual' : ''}" data-book="${esc(desk.id)}"${busy ? ' disabled' : ''} title="Book ${esc(desk.desk)} for ${esc(name)}">${esc(edenUi.busy === desk.id ? 'Booking…' : desk.desk)}</button>`,
           )
           .join('')}</div>`,
     )
     .join('');
 
   const pick = day.pick
-    ? `<div class="edpick"><button type="button" class="btn go" data-book="${esc(day.pick.id)}"${busy ? ' disabled' : ''}>${edenUi.busy === day.pick.id ? 'Booking…' : `Book ${esc(day.pick.desk)}`}</button><span>${said.usual?.[0]?.desk === day.pick.desk ? 'your most booked' : 'one of yours'}, free${day.pick.floor ? ` · ${esc(day.pick.floor)}` : ''}</span></div>`
+    ? `<div class="edpick"><button type="button" class="btn go" data-book="${esc(day.pick.id)}"${busy ? ' disabled' : ''}>${edenUi.busy === day.pick.id ? 'Booking…' : `Book ${esc(day.pick.desk)}`}</button><span>${said.usual?.[0]?.id === day.pick.id ? 'your most booked' : 'one of yours'}, free${day.pick.floor ? ` · ${esc(day.pick.floor)}` : ''}</span></div>`
     : '';
 
   return `<div class="edsel">${pick}${chips ? `<div class="edfree">${chips}</div>` : '<p class="ednone">Nothing free that day.</p>'}</div>`;
@@ -315,9 +336,9 @@ function edenLine(said) {
   const want = edenWanting(said);
 
   if (!want) return 'A desk on every office day ahead.';
-  const usual = said.usual?.[0]?.desk;
+  const usual = said.usual?.[0];
   const free = edenFree(want);
-  const pick = want.pick && want.pick.desk === usual ? `, and ${usual}, your most booked, is one` : '';
+  const pick = want.pick && want.pick.id === usual?.id ? `, and ${usual.desk}, your most booked, is one` : '';
 
   return `No desk for ${edenDayName(want.date, true).replace(/^T/, 't')} — ${free} left${pick}.`;
 }
@@ -396,6 +417,7 @@ function edenOpen(date = null) {
   edenUi.open = true;
   edenUi.err = null;
   edenUi.sel = date;
+  edenUi.floor = edenUi.seat = null; // it opens on your floor, as every time (2026-12-10)
   edenUi.opener = document.activeElement !== document.body ? document.activeElement : null;
   $('#edenp').hidden = false;
   renderBar();
@@ -420,6 +442,7 @@ function edenClose(back = false) {
 
 /** The server's word: the bar, the card, the settings. */
 function edenTake(said) {
+  if (said?.n < state.eden?.n) return; // asked before what the stream has since said
   state.eden = said;
   if (edenUi.open && (!said?.set || said.signedOut)) edenClose();
   renderBar();
@@ -507,7 +530,8 @@ $('#edenp').addEventListener('mouseleave', () => edenSayAt(null));
 $('#edenp').addEventListener('focusin', event => edenSayAt(event.target));
 
 $('#edenp').addEventListener('change', event => {
-  if (event.target.matches('[data-office]')) edenPut({ office: event.target.value }, event.target);
+  // a floor is an office's: another office, none of yours (2026-12-10)
+  if (event.target.matches('[data-office]')) edenPut({ office: event.target.value, floor: undefined }, event.target);
 });
 
 // the card put away by a click anywhere else, or esc — before the board's own esc (window's capture runs first). By id:
@@ -590,23 +614,22 @@ function edenSetHtml() {
   const group = (title, kw, rows, foot) =>
     `<section class="sgrp" data-kw="${kw}">${title ? `<h6 class="sgh">${title}</h6>` : ''}<div class="slist">${rows}</div>${foot ? `<p class="sgf">${foot}</p>` : ''}</section>`;
 
-  const who = said.signedOut
-    ? '<span class="serr">Eden signed the board out: paste a new session</span>'
-    : said.set
-      ? said.name
-        ? `Signed in as ${esc(said.name)}`
-        : 'Signed in — asking Eden…'
-      : 'Not signed in';
+  const off = config.on === false;
 
-  // on or off first (2026-12-10), then the session
+  // on or off first (2026-12-10), then the session: logged in, a mark and who as, else the box to paste one into
+  const onRow = `<div class="srow set" id="edenOnRow" data-kw="eden desk bar show"><label class="sl" for="edenOn"><b>On the bar</b><small>Your desk today, or the next office day without one</small></label><input type="checkbox" class="sw" role="switch" id="edenOn"${off ? '' : ' checked'}></div>`;
+  const outBtn = '<button type="button" class="btn danger" data-eden="out">Sign out</button>';
+
   const session =
-    `<div class="srow set" id="edenOnRow" data-kw="eden desk bar show"><label class="sl" for="edenOn"><b>On the bar</b><small>Your desk today, or the next office day without one</small></label><input type="checkbox" class="sw" role="switch" id="edenOn"${config.on === false ? '' : ' checked'}></div>` +
-    `<div class="srow set" id="edenSessionRow" data-kw="eden session cookie sign in login token"><label class="sl" for="edenCookie"><b>Session</b><small>${who}</small></label><span class="edsess"><input type="password" id="edenCookie" autocomplete="off" spellcheck="false" placeholder="${said.set ? 'paste a new one' : '_eden_session_production'}" aria-label="Your Eden session"><button type="button" class="btn" data-eden="save">Save</button>${said.set ? '<button type="button" class="btn" data-eden="out">Sign out</button>' : ''}</span></div>`;
+    onRow +
+    (said.set && !said.signedOut
+      ? `<div class="srow set edin" id="edenSessionRow" data-kw="eden session cookie sign in login logged out token"><i class="edmark" role="img" aria-label="done">✓</i><span class="sl"><b>Logged in</b><small>${said.name ? `as ${esc(said.name)}` : 'asking Eden who you are…'}</small></span>${outBtn}</div>`
+      : `<div class="srow set" id="edenSessionRow" data-kw="eden session cookie sign in login token"><label class="sl" for="edenCookie"><b>Session</b><small>${said.signedOut ? '<span class="serr">Eden signed the board out: paste a new session</span>' : 'Not signed in'}</small></label><span class="edsess"><input type="password" id="edenCookie" autocomplete="off" spellcheck="false" placeholder="_eden_session_production" aria-label="Your Eden session"><button type="button" class="btn" data-eden="save">Save</button>${said.set ? outBtn : ''}</span></div>`);
 
   const how =
     "Signed in at customers.eden.io, the browser's developer tools › Application › Cookies › <code>_eden_session_production</code>: its value. It is kept in the board's state folder, readable by you alone, and goes to Eden only; Eden renews it as the board asks, for 62 days at a time.";
 
-  if (!said.set) return group('', 'eden desk office', session, how);
+  if (!said.set || said.signedOut) return group('', 'eden desk office', session, how);
 
   const offices = (said.offices || [])
     .map(
@@ -622,23 +645,104 @@ function edenSetHtml() {
   ).join('');
 
   const usual = (said.usual || []).length
-    ? said.usual.map(entry => `<span class="edu"><b>${esc(entry.desk)}</b> ${entry.count}×</span>`).join('')
+    ? said.usual
+        .map(
+          entry =>
+            `<span class="edu"><b>${esc(entry.desk)}</b>${entry.floor ? ` · ${esc(entry.floor)}` : ''} <i>${entry.count}×</i></span>`,
+        )
+        .join('')
     : '<span class="edu">none yet</span>';
 
+  // your floor (2026-12-10): the map opens on it, unless your desk that day is on another
+  const floors = said.office?.floors || [];
+  const floorOff = floors.length < 2;
+
+  const floorRow = `<div class="srow set${floorOff ? ' off' : ''}" id="edenFloorRow" data-kw="floor level storey map plan"><label class="sl" for="edenFloor"><b>Floor</b><small>${floorOff ? 'The office has one floor' : 'The map opens on it — on another only for your desk there that day'}</small></label><span class="ssel"><select id="edenFloor"${floorOff ? ' disabled' : ''}><option value=""${said.office?.floor ? '' : ' selected'}>Your usual desk’s</option>${floors
+    .map(name => `<option value="${esc(name)}"${name === said.office?.floor ? ' selected' : ''}>${esc(name)}</option>`)
+    .join('')}</select></span></div>`;
+
+  // the words on the bar (2026-12-10): the page's own, per browser, as the bar's other parts are
+  const icon = prefs.edenShow === 'icon';
+  const why = off ? 'The desk is off the bar' : icon ? 'Only the icon shows' : '';
+
+  const pick = (key, label, small, kw, options, dim = why) =>
+    `<div class="srow set${dim ? ' off' : ''}" data-kw="${kw}"><label class="sl" for="eb-${key}"><b>${label}</b><small>${dim || small}</small></label><span class="ssel"><select id="eb-${key}" data-pref="${key}"${dim ? ' disabled' : ''}>${options
+      .map(([value, words]) => `<option value="${value}"${prefs[key] === value ? ' selected' : ''}>${words}</option>`)
+      .join('')}</select></span></div>`;
+
+  const flip = (key, label, small, kw, dim = why) =>
+    `<div class="srow set${dim ? ' off' : ''}" data-kw="${kw}"><label class="sl" for="eb-${key}"><b>${label}</b><small>${dim || small}</small></label><input type="checkbox" class="sw" role="switch" id="eb-${key}" data-pref="${key}"${prefs[key] ? ' checked' : ''}${dim ? ' disabled' : ''}></div>`;
+
+  const says = edenBarSays(said);
+
+  const bar = group(
+    'On the bar',
+    'eden bar status words text show',
+    pick(
+      'edenShow',
+      'Shows',
+      'What the desk’s place on the bar says',
+      'show what text words icon',
+      [
+        ['today', 'Today’s desk, else the next'],
+        ['next', 'The next office day’s'],
+        ['icon', 'The icon alone'],
+      ],
+      off ? why : '',
+    ) +
+      pick('edenDay', 'The day', 'Its name before the desk: Tomorrow: Spot 2', 'day name weekday tomorrow', [
+        ['other', 'Unless it is today'],
+        ['always', 'Always'],
+        ['never', 'Never'],
+      ]) +
+      flip('edenFloorOn', 'The floor', 'After the desk: Spot 2 · 2nd Floor', 'floor level after desk') +
+      flip(
+        'edenWarn',
+        'A day with no desk',
+        'In amber, with its day; off, only your desks',
+        'warn amber lacks no desk missing',
+        off ? why : '',
+      ) +
+      pick(
+        'edenLeft',
+        'Desks left',
+        'With a day that has no desk: · 3 left',
+        'left free count how many',
+        [
+          ['few', 'When five or fewer'],
+          ['always', 'Always'],
+          ['never', 'Never'],
+        ],
+        why || (prefs.edenWarn ? '' : 'Only with a day that has no desk'),
+      ),
+    off ? '' : `As it reads now: ${says.words ? `<b class="edbarnow">${says.words}</b>` : 'the icon alone'}.`,
+  );
+
   return (
-    group('', 'eden desk office', session, how) +
+    group('', 'eden desk office', session) + // logged in: how to is not needed
     group(
       'Office',
       'eden office days reminder',
       `<div class="srow set" data-kw="office building location"><label class="sl" for="edenOffice"><b>Office</b><small>The one the bar and the card show</small></label><span class="ssel"><select id="edenOffice"><option value=""${config.office ? '' : ' selected'}>The one you book most</option>${offices}</select></span></div>` +
         `<div class="srow set" data-kw="days weekdays week office"><span class="sl" id="slEdenDays"><b>Office days</b><small>The days shown, and the ones the reminder looks at</small></span><span class="sseg ldays" role="group" aria-labelledby="slEdenDays">${dayButtons}</span></div>` +
-        `<div class="srow set" data-kw="reminder notification remind evening"><label class="sl" for="edenRemind"><b>Remind me</b><small>The day before an office day you have no desk for — a notification, once</small></label><span class="edrem"><input type="checkbox" class="sw" role="switch" id="edenRemindOn"${config.remind ? ' checked' : ''} aria-label="Remind me"><input type="time" id="edenRemind" value="${esc(config.remind || '17:00')}"${config.remind ? '' : ' disabled'}></span></div>` +
-        `<div class="srow set" data-kw="usual desks most booked history"><span class="sl"><b>Your usual desks</b><small>From your bookings: the card offers the first one free</small></span><span class="edus">${usual}</span></div>`,
+        `<div class="srow set" data-kw="reminder notification remind evening"><label class="sl" for="edenRemind"><b>Remind me</b><small>The day before an office day you have no desk for — a notification, once</small></label><span class="edrem"><input type="checkbox" class="sw" role="switch" id="edenRemindOn"${config.remind ? ' checked' : ''} aria-label="Remind me"><input type="time" id="edenRemind" value="${esc(config.remind || '17:00')}"${config.remind ? '' : ' disabled'}></span></div>${
+          floorRow
+        }<div class="srow set" data-kw="usual desks most booked history"><span class="sl"><b>Your usual desks</b><small>From your bookings: the card offers the first one free${said.office?.floor ? ` on ${esc(said.office.floor)}` : ''}</small></span><span class="edus">${usual}</span></div>`,
       said.rules
         ? `Your office books whole days${said.rules.checkIn ? ' and asks for a check-in' : ', with no check-in'}${said.office?.ahead ? `, up to ${Math.round(said.office.ahead / 24)} days ahead` : ''}.`
         : '',
-    )
+    ) +
+    bar
   );
+}
+
+/** A choice of the bar's words: kept in the prefs, the bar and the pane drawn again, the keys where they were. */
+function edenBarPref(field) {
+  prefs[field.dataset.pref] = field.type === 'checkbox' ? field.checked : field.value;
+  savePrefs();
+  renderBar();
+  renderEdenSet(true);
+  $(`#${field.id}`)?.focus();
 }
 
 function renderEdenSet(force = false) {
@@ -664,7 +768,9 @@ $('#edenSet').addEventListener('change', event => {
   const field = event.target;
 
   if (field.id === 'edenOn') return edenPut({ on: field.checked ? undefined : false }, field);
-  if (field.id === 'edenOffice') return edenPut({ office: field.value || undefined }, field);
+  if (field.id === 'edenOffice') return edenPut({ office: field.value || undefined, floor: undefined }, field);
+  if (field.id === 'edenFloor') return edenPut({ floor: field.value || undefined }, field);
+  if (field.dataset.pref) return edenBarPref(field);
 
   if (field.id === 'edenRemindOn') {
     return edenPut({ remind: field.checked ? $('#edenRemind').value || '17:00' : undefined }, field);

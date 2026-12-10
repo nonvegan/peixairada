@@ -20,12 +20,14 @@ process.env.USAGE = 'off';
 process.env.NOTIFY = 'off';
 const { cleanSetup, cookieFrom, dayKey, floorOf, officeDays, signedOutIn, usualDesks } = await import('../server.mjs');
 
-test('cleanSetup: an office by name, its days, a reminder at a time of day — or none', () => {
-  assert.deepEqual(cleanSetup({ eden: { office: ' HQ ', days: [5, 1, 1, 3], remind: '17:30' } }, true).setup.eden, {
-    office: 'HQ',
-    days: [1, 3, 5],
-    remind: '17:30',
-  });
+test('cleanSetup: an office by name, your floor, its days, a reminder at a time of day — or none', () => {
+  assert.deepEqual(
+    cleanSetup({ eden: { office: ' HQ ', floor: ' 3rd Floor ', days: [5, 1, 1, 3], remind: '17:30' } }, true).setup
+      .eden,
+    { office: 'HQ', floor: '3rd Floor', days: [1, 3, 5], remind: '17:30' },
+  );
+
+  assert.deepEqual(cleanSetup({ eden: { floor: 3 } }, true).setup.eden, {}, 'a floor is a name');
 
   assert.deepEqual(cleanSetup({ eden: {} }, true).setup.eden, {}, 'nothing set: the office your bookings are in');
   assert.equal(cleanSetup({ eden: null }, true).setup.eden, null);
@@ -78,10 +80,18 @@ test("cookieFrom and signedOutIn: Eden's renewed session, and its public schema'
   assert.ok(!signedOutIn({ data: { me: { id: 'x' } } }));
 });
 
-test('usualDesks: the desks of your bookings in that office, most booked first, cancelled ones not', () => {
+test('usualDesks: the desks of your bookings in that office, most booked first, cancelled ones not — by id', () => {
+  const floorOfDesk = { 'Spot 2': '2nd Floor', 'Spot 3': '2nd Floor', 'Spot 4': '3rd Floor' };
+
   const row = (title, start, office = 'loc-hq', extra = {}) => ({
     start_at: start,
-    location: { title, location_type: 'desk', root_location: { id: office } },
+    location: {
+      id: `id-${title.trim()}`,
+      title,
+      location_type: 'desk',
+      root_location: { id: office },
+      parent_floor_location: floorOfDesk[title.trim()] ? { title: floorOfDesk[title.trim()] } : null,
+    },
     ...extra,
   });
 
@@ -101,11 +111,38 @@ test('usualDesks: the desks of your bookings in that office, most booked first, 
       'loc-hq',
     ),
     [
-      { desk: 'Spot 2', count: 2 },
-      { desk: 'Spot 4', count: 1 },
-      { desk: 'Spot 3', count: 1 },
+      { id: 'id-Spot 2', desk: 'Spot 2', floor: '2nd Floor', count: 2 },
+      { id: 'id-Spot 4', desk: 'Spot 4', floor: '3rd Floor', count: 1 },
+      { id: 'id-Spot 3', desk: 'Spot 3', floor: '2nd Floor', count: 1 },
     ],
     'a tie goes to the newest',
+  );
+
+  // every floor has its own Spot 23: two desks, not one
+  const at = (id, floor, start) => ({
+    start_at: start,
+    location: {
+      id,
+      title: 'Spot 23',
+      location_type: 'desk',
+      root_location: { id: 'loc-hq' },
+      parent_floor_location: { title: floor },
+    },
+  });
+
+  assert.deepEqual(
+    usualDesks(
+      [
+        at('d-2', '2nd Floor', '2026-11-02'),
+        at('d-3', '3rd Floor', '2026-11-03'),
+        at('d-2', '2nd Floor', '2026-11-04'),
+      ],
+      'loc-hq',
+    ),
+    [
+      { id: 'd-2', desk: 'Spot 23', floor: '2nd Floor', count: 2 },
+      { id: 'd-3', desk: 'Spot 23', floor: '3rd Floor', count: 1 },
+    ],
   );
 });
 
@@ -317,9 +354,11 @@ test(
       assert.deepEqual(summary.rules, { checkIn: false, release: true, hourly: false });
 
       assert.deepEqual(summary.usual, [
-        { desk: 'Spot 3', count: 3 },
-        { desk: 'Spot 2', count: 2 },
+        { id: 'desk-hq-3', desk: 'Spot 3', floor: '3rd Floor', count: 3 },
+        { id: 'desk-hq-2', desk: 'Spot 2', floor: '2nd Floor', count: 2 },
       ]);
+
+      assert.deepEqual([summary.office.floors, summary.office.floor], [['2nd Floor', '3rd Floor'], null]);
 
       assert.deepEqual(
         summary.days.map(day => day.date),
@@ -339,6 +378,46 @@ test(
 
       assert.equal(day.pick.desk, 'Spot 2', 'your most booked is taken: the next of yours that is free');
       assert.equal(summary.days[2].pick.desk, 'Spot 3');
+
+      // your floor: the pick one of yours on it, or none — and Eden not asked again for it
+      const asked = JSON.stringify(eden.calls);
+
+      const setFloor = async floor => {
+        const put = await srv.api('api/config', {
+          method: 'PUT',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ eden: floor ? { floor } : {} }),
+        });
+
+        assert.equal(put.status, 200, JSON.stringify(put.body));
+
+        return waitFor(
+          async () => {
+            const body = (await srv.api('api/eden')).body;
+
+            return body.office.floor === (floor && floor !== 'Roof' ? floor : null) && body;
+          },
+          { what: `the floor: ${floor}` },
+        );
+      };
+
+      const saidBefore = summary.n;
+
+      summary = await setFloor('2nd Floor');
+      assert.ok(summary.n > saidBefore, 'each summary numbered past the one before: an answer in flight is not taken');
+      assert.deepEqual([summary.days[1].pick?.desk, summary.days[2].pick?.desk], ['Spot 2', 'Spot 2']);
+      summary = await setFloor('3rd Floor');
+
+      assert.deepEqual(
+        [summary.days[1].pick, summary.days[2].pick?.desk],
+        [null, 'Spot 3'],
+        'none of yours free on it',
+      );
+
+      summary = await setFloor('Roof');
+      assert.equal(summary.days[2].pick.desk, 'Spot 3', 'a floor the office lacks is none');
+      await setFloor(null);
+      assert.equal(JSON.stringify(eden.calls), asked, 'nothing asked of Eden');
 
       // the page never sees the session, nor any cookie
       const text = JSON.stringify(summary);

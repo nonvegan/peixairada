@@ -685,7 +685,7 @@ export function reloadConfig() {
   if (JSON.stringify(setup.lunch ?? null) !== lunchWas) lunchSetupChanged(lunchWas);
   if (JSON.stringify(setup.music ?? null) !== musicWas) musicSetupChanged(musicWas);
   if (JSON.stringify(setup.car ?? null) !== carWas) carSetupChanged(carWas);
-  if (JSON.stringify(setup.eden ?? null) !== edenWas) edenSetupChanged();
+  if (JSON.stringify(setup.eden ?? null) !== edenWas) edenSetupChanged(edenWas);
 }
 
 // ---- Peacock's colours, moved into the setup once (2026-10-15) ------------------------------------------------------

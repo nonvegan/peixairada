@@ -75,7 +75,7 @@ const OPS = {
     id title parent_floor_location { id title } } } }`,
   history: `query CustomerColaReservationsHistoryQuery($offset: Int, $limit: Int, $past: Boolean!, $upcoming: Boolean!) {
   cola { reservation_history(offset: $offset, limit: $limit, past: $past, upcoming: $upcoming) {
-    edges { node { id start_at is_cancelled location { id title location_type root_location { id } } } } } } }`,
+    edges { node { id start_at is_cancelled location { id title location_type root_location { id } parent_floor_location { id title } } } } } } }`,
   book: `mutation CustomerColaReservationsBookDeskMutation($input: ColaReservations_CreateInput!) {
   cola_reservations_create(input: $input) { message failure returns { reservation { id title } } } }`,
   cancel: `mutation CustomerColaReservationsCancelDeskMutation($input: ColaReservations_CancelInput!) {
@@ -104,6 +104,7 @@ const eden = {
   historyAt: 0,
   busy: null, // the look in flight
   said: '',
+  saidN: Date.now(), // each summary said a number past the one before — past a restart's too (2026-12-10)
 };
 
 /** The next `count` office days from `from` (today counts), as dates: `days` the weekdays, 0 Sunday. */
@@ -138,7 +139,8 @@ export const signedOutIn = data =>
       /doesn't exist on type 'CustomerPublic/.test(error?.message || ''),
   );
 
-/** Your usual desks in an office: the desks your bookings there name, most booked first, the newest breaking a tie. */
+/** Your usual desks in an office: the desks your bookings there name, most booked first, the newest breaking a tie —
+ *  each by its id, with its floor: every floor of an office can have its own Spot 2 (2026-12-10). */
 export function usualDesks(rows, officeId) {
   const desks = new Map();
 
@@ -147,30 +149,32 @@ export function usualDesks(rows, officeId) {
     if (officeId && row.location.root_location?.id !== officeId) continue;
     const desk = String(row.location.title || '').trim();
 
-    if (!desk) continue;
-    const seen = desks.get(desk) || { desk, count: 0, last: '' };
+    if (!desk || !row.location.id) continue;
+    const floor = row.location.parent_floor_location?.title || null;
+    const seen = desks.get(row.location.id) || { id: row.location.id, desk, floor, count: 0, last: '' };
 
     seen.count++;
     if (String(row.start_at || '') > seen.last) seen.last = String(row.start_at);
-    desks.set(desk, seen);
+    desks.set(row.location.id, seen);
   }
 
   return [...desks.values()]
     .sort((left, right) => right.count - left.count || right.last.localeCompare(left.last))
     .slice(0, USUAL_MAX)
-    .map(({ desk, count }) => ({ desk, count }));
+    .map(({ id, desk, floor, count }) => ({ id, desk, floor, count }));
 }
 
-/** The setup's eden, shaped: {on?: false, office?: name, days?: [0–6], remind?: 'HH:MM'} — or why not. */
+/** The setup's eden, shaped: {on?: false, office?: name, floor?: name, days?: [0–6], remind?: 'HH:MM'} — or why not. */
 export function cleanEden(input) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) {
-    return { error: 'expected {office?, days?, remind?}' };
+    return { error: 'expected {office?, floor?, days?, remind?}' };
   }
 
   const out = {};
 
   if (input.on === false) out.on = false;
   if (typeof input.office === 'string' && input.office.trim()) out.office = input.office.trim().slice(0, 120);
+  if (typeof input.floor === 'string' && input.floor.trim()) out.floor = input.floor.trim().slice(0, 120);
 
   if (Array.isArray(input.days)) {
     const days = [...new Set(input.days.filter(day => Number.isInteger(day) && day >= 0 && day <= 6))].sort();
@@ -293,6 +297,30 @@ function edenOffice() {
 
 const officeDaysOf = office => setup.eden?.days || office?.days || [1, 2, 3, 4, 5];
 
+/** The office's floors by name: its plans' when the map is read, else the floors of the desks seen free or yours. */
+function floorNames(office) {
+  if (office && eden.floorsOf === office.id && eden.floors.length) return eden.floors.map(floor => floor.name);
+
+  const names = eden.days.flatMap(day => [...day.free.map(desk => desk.floor), day.mine?.floor]);
+
+  return [...new Set(names.filter(Boolean))].sort((left, right) => left.localeCompare(right, 'en', { numeric: true }));
+}
+
+/** Your floor (2026-12-10): the setup's, while the office has one by that name. */
+function yourFloor(office) {
+  const named = setup.eden?.floor;
+
+  return named && floorNames(office).includes(named) ? named : null;
+}
+
+/** The desk a day offers: the first of your usual ones free — on your floor, when you have one. */
+function pickOf(day, floor) {
+  const free = floor ? day.free.filter(desk => desk.floor === floor) : day.free;
+  const pick = eden.usual.map(entry => free.find(desk => desk.id === entry.id)).find(Boolean);
+
+  return pick ? { id: pick.id, desk: pick.desk, floor: pick.floor } : null;
+}
+
 async function freeOn(office, date) {
   const data = await edenAsk('AvailableDesksQuery', OPS.free, { locationId: office.id, date });
 
@@ -304,7 +332,7 @@ async function freeOn(office, date) {
   }));
 }
 
-/** One day: your desk on it, how full the office is, the desks free — and the first of your usual ones among them. */
+/** One day: your desk on it, how full the office is, the desks free, who sits where. */
 async function dayLook(office, date) {
   const vars = { locationId: office.id, date };
 
@@ -329,8 +357,6 @@ async function dayLook(office, date) {
 
   const booking = mine.cola?.my_reservations?.[0];
   const metrics = full.location?.address?.team_safety_metrics;
-  const usual = eden.usual.map(entry => entry.desk);
-  const pick = usual.map(desk => free.find(entry => entry.desk === desk)).find(Boolean) || null;
 
   return {
     date,
@@ -346,7 +372,6 @@ async function dayLook(office, date) {
     booked: metrics?.reserved ?? null,
     total: metrics?.total_capacity ?? null,
     free: free.map(({ id, desk, floor }) => ({ id, desk, floor })),
-    pick: pick && { id: pick.id, desk: pick.desk, floor: pick.floor },
     taken, // desk id → the person on it
   };
 }
@@ -647,6 +672,7 @@ export function edenLook({ history = false } = {}) {
 export function edenSummary() {
   const office = edenOffice();
   const floors = office && eden.floorsOf === office.id ? eden.floors : [];
+  const floor = yourFloor(office);
 
   const who = new Set([
     ...eden.days.flatMap(day => Object.values(day.taken || {})),
@@ -658,32 +684,50 @@ export function edenSummary() {
     on: setup.eden?.on !== false,
     signedOut: eden.signedOut,
     name: eden.me?.name || null,
-    office: office && { id: office.id, name: office.name, days: officeDaysOf(office), ahead: office.ahead },
+    office: office && {
+      id: office.id,
+      name: office.name,
+      days: officeDaysOf(office),
+      ahead: office.ahead,
+      floors: floorNames(office),
+      floor, // yours: the map opens on it, unless your desk that day is on another
+    },
     offices: eden.offices.map(({ id, name }) => ({ id, name })),
     rules: eden.rules,
     usual: eden.usual,
-    days: eden.days,
+    days: eden.days.map(day => ({ ...day, pick: pickOf(day, floor) })),
     floors: floors.map(({ id, name, ar, seats, plan }) => ({ id, name, ar, seats, plan })),
     people: Object.fromEntries([...who].filter(id => eden.people.has(id)).map(id => [id, eden.people.get(id)])),
     error: eden.error,
     at: eden.at,
     busy: !!eden.busy,
     remind: setup.eden?.remind || null,
+    n: eden.saidN, // the page takes no answer older than what it has: a GET in flight across a change (2026-12-10)
   };
 }
 
 /** Every page told, when what it would draw changed. */
 function edenSay() {
-  const summary = edenSummary();
+  const { n, ...summary } = edenSummary();
   const text = JSON.stringify(summary);
 
   if (text === eden.said) return;
   eden.said = text;
-  broadcast('eden', summary);
+  eden.saidN = Math.max(n + 1, Date.now());
+  broadcast('eden', { ...summary, n: eden.saidN });
 }
 
-/** The setup moved: another office, other days — the days asked again. */
-export function edenSetupChanged() {
+/** The setup moved: another office, other days, on again — the days asked again; your floor or the reminder, only
+ *  said (`was`: the setup's eden before, as JSON). */
+export function edenSetupChanged(was = 'null') {
+  const before = JSON.parse(was) || {};
+  const now = setup.eden || {};
+
+  if (['on', 'office', 'days'].every(key => JSON.stringify(before[key]) === JSON.stringify(now[key]))) {
+    edenSay();
+    return;
+  }
+
   eden.lookedAt = 0;
   if (setup.eden?.on !== false && readCookie()) edenLook({ history: true });
   else edenSay();
@@ -711,6 +755,7 @@ function edenRemind(now) {
   due.setHours(Number(at.slice(0, 2)), Number(at.slice(3, 5)), 0, 0);
   if (now < due.getTime()) return;
   const next = eden.days.find(day => day.date > dayKey(now));
+  const pick = next && pickOf(next, yourFloor(edenOffice()));
 
   if (!next || next.mine || edenAlerted === next.date) return;
   setEdenAlerted(next.date);
@@ -724,7 +769,7 @@ function edenRemind(now) {
     sessionId: null,
     heading: 'Desk',
     title: `No desk for ${weekday}`,
-    snippet: [left, next.pick && `${next.pick.desk}, one of yours, is free`].filter(Boolean).join(' — '),
+    snippet: [left, pick && `${pick.desk}, one of yours, is free`].filter(Boolean).join(' — '),
     ts: new Date(now).toISOString(),
     quiet: !notificationsOn,
     date: next.date,
