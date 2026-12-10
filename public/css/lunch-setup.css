@@ -177,9 +177,10 @@
   #prs :is(.ppspin, .ppbones i) {
     animation: none;
   } /* PRs: Claude at one, GitHub being read — their words say it, the ring and the grey lines stand */
-  #sbar .upg.run .ic {
+  #sbar .upg.run .ic,
+  #sbar .uref.busy .ic {
     animation: none;
-  } /* the update under way: its words and its bar say it */
+  } /* the update under way: its words and its bar say it; the usage asked now, its "asking…" */
   #sbar .goat .ic {
     transition: none;
   } /* the goat lowers its horns at once (a goal's hop: goatHop reads REDUCED) */
