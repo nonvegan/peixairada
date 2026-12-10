@@ -93,7 +93,8 @@ setup file, and how the pictures are made.
   faces on your PRs, your plan's limits, a meter each (5H the session, W the week, F Fable's own week on a Max plan, $
   usage credits) — or, on a plan with spend caps alone, the fullest one's `$` meter —, keeping the
   Mac awake (with the lid closed too, by Touch ID where sudo takes it), CPU and memory, and the time. A click on the
-  usage opens its panel (a page on a tab steps aside for it): what is so (a limit reached and when it is back, else
+  usage opens its panel (a page on a tab steps aside for it; its ↻ asks for the numbers now, past any wait): what is
+  so (a limit reached and when it is back, else
   the window furthest ahead of its clock), each window's use against an even pace (where it would be by now, spent
   evenly) — in dollars for a cap in money; usage credits by the calendar month, from 00:00 UTC on the 1st, with what
   is left of those you bought (Pro and Max, once Settings › Usage asks for it), and there till the month is over once
