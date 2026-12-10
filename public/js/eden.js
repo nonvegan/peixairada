@@ -273,16 +273,15 @@ function edenMapHtml(day, said) {
 function edenSelHtml(day, said) {
   const name = edenDayName(day.date, true);
   const busy = !!edenUi.busy;
-  const left = day.total != null ? `<span class="edfull">${day.booked} of ${day.total} booked</span>` : '';
 
-  if (said.floors?.length) return `<div class="edsel">${edenMapHtml(day, said)}${left}</div>`;
+  if (said.floors?.length) return `<div class="edsel">${edenMapHtml(day, said)}</div>`;
 
   if (day.mine) {
     return `<div class="edsel"><div class="edmine"><b>${esc(day.mine.desk)}</b><span>${esc(day.mine.floor || '')}</span>${
       day.mine.canCancel
         ? `<button type="button" class="btn edcancel" data-cancel="${esc(day.mine.id)}"${busy ? ' disabled' : ''} title="Cancel your booking of ${esc(day.mine.desk)} ${esc(name.toLowerCase() === 'today' ? 'today' : `on ${name}`)}">${edenUi.busy === day.mine.id ? 'Cancelling…' : 'Cancel'}</button>`
         : ''
-    }</div>${left}</div>`;
+    }</div></div>`;
   }
 
   const floors = new Map();
@@ -308,7 +307,7 @@ function edenSelHtml(day, said) {
     ? `<div class="edpick"><button type="button" class="btn go" data-book="${esc(day.pick.id)}"${busy ? ' disabled' : ''}>${edenUi.busy === day.pick.id ? 'Booking…' : `Book ${esc(day.pick.desk)}`}</button><span>${said.usual?.[0]?.desk === day.pick.desk ? 'your most booked' : 'one of yours'}, free${day.pick.floor ? ` · ${esc(day.pick.floor)}` : ''}</span></div>`
     : '';
 
-  return `<div class="edsel">${pick}${chips ? `<div class="edfree">${chips}</div>` : '<p class="ednone">Nothing free that day.</p>'}${left}</div>`;
+  return `<div class="edsel">${pick}${chips ? `<div class="edfree">${chips}</div>` : '<p class="ednone">Nothing free that day.</p>'}</div>`;
 }
 
 /** The card's first line: what the days add up to. */
@@ -327,7 +326,8 @@ function edenCard() {
   const said = edenSaid();
   const days = said.days || [];
 
-  if (!days.some(day => day.date === edenUi.sel)) edenUi.sel = (edenWanting(said) || days[0])?.date || null;
+  // today, else the first office day ahead (2026-12-10: it opened on the first day wanting a desk before)
+  if (!days.some(day => day.date === edenUi.sel)) edenUi.sel = days[0]?.date || null;
   const day = days.find(entry => entry.date === edenUi.sel);
   const office = said.office;
 
@@ -349,7 +349,9 @@ function edenCard() {
     days.length
       ? `<p class="edline">${esc(edenLine(said))}</p><div class="eddays">${days.map(edenDayHtml).join('')}</div>${day ? edenSelHtml(day, said) : ''}`
       : `<p class="ednone">${said.busy ? 'Asking Eden…' : 'Eden has said nothing yet.'}</p>`
-  }<div class="edfoot"><button type="button" data-set>Settings › Eden</button></div>`;
+  }<div class="edfoot">${
+    day?.total != null ? `<span class="edfull">${day.booked} of ${day.total} booked</span>` : '' // the foot, a row saved
+  }<button type="button" data-set>Settings › Eden</button></div>`;
 }
 
 function edenDraw() {
@@ -385,7 +387,7 @@ function edenPlace() {
   panel.style.maxHeight = `${Math.round(barTop - 14)}px`;
 }
 
-/** `date`: the day picked as it opens — else the first one wanting a desk. */
+/** `date`: the day picked as it opens (the reminder's) — else today. */
 function edenOpen(date = null) {
   const said = edenSaid();
 
@@ -596,9 +598,10 @@ function edenSetHtml() {
         : 'Signed in — asking Eden…'
       : 'Not signed in';
 
+  // on or off first (2026-12-10), then the session
   const session =
-    `<div class="srow set" id="edenSessionRow" data-kw="eden session cookie sign in login token"><label class="sl" for="edenCookie"><b>Session</b><small>${who}</small></label><span class="edsess"><input type="password" id="edenCookie" autocomplete="off" spellcheck="false" placeholder="${said.set ? 'paste a new one' : '_eden_session_production'}" aria-label="Your Eden session"><button type="button" class="btn" data-eden="save">Save</button>${said.set ? '<button type="button" class="btn" data-eden="out">Sign out</button>' : ''}</span></div>` +
-    `<div class="srow set" id="edenOnRow" data-kw="eden desk bar show"><label class="sl" for="edenOn"><b>On the bar</b><small>Your desk today, or the next office day without one</small></label><input type="checkbox" class="sw" role="switch" id="edenOn"${config.on === false ? '' : ' checked'}></div>`;
+    `<div class="srow set" id="edenOnRow" data-kw="eden desk bar show"><label class="sl" for="edenOn"><b>On the bar</b><small>Your desk today, or the next office day without one</small></label><input type="checkbox" class="sw" role="switch" id="edenOn"${config.on === false ? '' : ' checked'}></div>` +
+    `<div class="srow set" id="edenSessionRow" data-kw="eden session cookie sign in login token"><label class="sl" for="edenCookie"><b>Session</b><small>${who}</small></label><span class="edsess"><input type="password" id="edenCookie" autocomplete="off" spellcheck="false" placeholder="${said.set ? 'paste a new one' : '_eden_session_production'}" aria-label="Your Eden session"><button type="button" class="btn" data-eden="save">Save</button>${said.set ? '<button type="button" class="btn" data-eden="out">Sign out</button>' : ''}</span></div>`;
 
   const how =
     "Signed in at customers.eden.io, the browser's developer tools › Application › Cookies › <code>_eden_session_production</code>: its value. It is kept in the board's state folder, readable by you alone, and goes to Eden only; Eden renews it as the board asks, for 62 days at a time.";
