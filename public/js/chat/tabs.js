@@ -959,12 +959,12 @@ const groupRect = half => {
 // dialog belongs — the middle of the window, over a dimmed board — and hands the keyboard back on the way down.
 // Nothing reloads: the shell only hides the web view, and the tab comes back with the dialog's close — the settings
 // are a dialog too since 2026-09-28; the status bar's usage panel, which rises into the column, too (2026-12-03), and the
-// music player (2026-12-06), the car's card and the desk's (2026-12-10).
+// music player (2026-12-06), the car's card, the desk's and Nectar's (2026-12-10).
 function postPane(session, place = placeOf(session)) {
   if (!inApp) return;
 
   const shut = !!document.querySelector(
-    'dialog[open], #sbPanel > *, #musicp:not([hidden]), #carp:not([hidden]), #edenp:not([hidden])',
+    'dialog[open], #sbPanel > *, #musicp:not([hidden]), #carp:not([hidden]), #edenp:not([hidden]), #nectarp:not([hidden])',
   );
 
   const panes = shut

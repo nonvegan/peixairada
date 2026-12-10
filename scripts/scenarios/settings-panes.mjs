@@ -147,6 +147,7 @@ export default async function (ctx) {
       music: '-',
       car: '4',
       eden: '-',
+      nectar: '-',
       usage: '-',
       system: '-',
     },

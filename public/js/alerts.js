@@ -110,6 +110,7 @@ function onAlert(alert) {
   if (alert.kind === 'lunch') return lunchAlert(alert); // lunch's (2026-10-18)
   if (alert.kind === 'car') return carAlert(alert); // the car's (2026-12-07)
   if (alert.kind === 'desk') return edenAlert(alert); // your desk's (2026-12-10)
+  if (alert.kind === 'nectar') return nectarAlert(alert); // a shoutout's, the month's end (2026-12-10)
 
   const viewing =
     alert.sessionId &&

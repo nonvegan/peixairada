@@ -102,6 +102,16 @@ const actionRows = () => {
     ...musicRows(),
     ...carRows(),
     ...(state.chat.on ? [{ name: 'The chat', sub: ` — ${state.chat.repo}`, fn: () => chatOpen() }] : []),
+    ...(nectarOn() && state.nectar.me
+      ? [
+          {
+            name: 'Nectar — give a shoutout',
+            sub: ` — ${state.nectar.me.giveable} points left this month`,
+            fn: () => nectarOpen('give'),
+          },
+          { name: 'Nectar — what came to you', sub: ' — the shoutouts to you', fn: () => nectarOpen('got') },
+        ]
+      : []), // 2026-12-10
     ...(!session
       ? []
       : [

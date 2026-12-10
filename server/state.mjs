@@ -254,6 +254,14 @@ export function setEdenAlerted(value) {
   edenAlerted = value;
 }
 
+// Nectar (2026-12-10; server/nectar.mjs): the month the *points about to go* alert was for, the newest shoutout to you
+// already told, and the GitHub people matched to Nectar colleagues — {login: {id, username, name, how, cands?, at}}.
+export let nectarKept = { alerted: null, seen: 0, people: {} };
+
+export function setNectarKept(value) {
+  nectarKept = value;
+}
+
 // The state file is read once the port is ours (2026-10-14; at import before): a server that waited behind another for
 // the port — the agent behind the app's own, an `npm start` beside the agent — booted on the copy it had read at its
 // start and saved it over everything the live one had kept meanwhile. Imported (the tests), the module reads nothing and
@@ -332,6 +340,14 @@ export function loadState() {
     chatSeen = st.chatSeen && typeof st.chatSeen === 'object' ? st.chatSeen : {};
     chatQuiet = Array.isArray(st.chatQuiet) ? st.chatQuiet.filter(repo => typeof repo === 'string') : [];
     edenAlerted = typeof st.edenAlerted === 'string' ? st.edenAlerted : null;
+
+    if (st.nectar && typeof st.nectar === 'object') {
+      nectarKept = {
+        alerted: typeof st.nectar.alerted === 'string' ? st.nectar.alerted : null,
+        seen: Number(st.nectar.seen) || 0,
+        people: st.nectar.people && typeof st.nectar.people === 'object' ? st.nectar.people : {},
+      };
+    }
 
     chatLinks = Array.isArray(st.links)
       ? st.links.filter(link => LINK_KINDS.has(link?.k) && typeof link.from === 'string' && typeof link.to === 'string')
@@ -432,6 +448,7 @@ export function saveState() {
         lunch: lunchDay,
         car: carKept,
         edenAlerted,
+        nectar: nectarKept,
       },
       null,
       1,

@@ -212,6 +212,8 @@ export const BOARD_ENV = new Set([
   'TESLA_REDIRECT_PORT',
   'EDEN_API',
   'EDEN_TICK_MS',
+  'NECTAR_API',
+  'NECTAR_TICK_MS',
   'INSTAGRAM_BIN',
   'READER_BIN',
   'VIM_BIN',

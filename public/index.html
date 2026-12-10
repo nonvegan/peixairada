@@ -70,6 +70,7 @@
 <!--#include file="css/car.css" -->
 <!--#include file="css/ze.css" -->
 <!--#include file="css/eden.css" -->
+<!--#include file="css/nectar.css" -->
 <!--#include file="css/lunch-setup.css" -->
 <!--#include file="css/highlight.css" -->
 </style>
@@ -137,6 +138,7 @@
 </div>
 <div id="carp" role="dialog" aria-label="The car" tabindex="-1" hidden></div>
 <div id="edenp" role="dialog" aria-label="Your desk" tabindex="-1" hidden></div>
+<div id="nectarp" role="dialog" aria-label="Nectar" tabindex="-1" hidden></div>
 <dialog id="settings" class="pop" aria-labelledby="spTitle" tabindex="-1">
   <aside class="snav">
     <label class="sfind"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.5 1.5a5 5 0 1 0 3.03 8.97l3.5 3.5 1.06-1.06-3.5-3.5A5 5 0 0 0 6.5 1.5Zm0 1.5a3.5 3.5 0 1 1 0 7 3.5 3.5 0 0 1 0-7Z"/></svg><input type="search" id="sq" placeholder="Search" aria-label="Search the settings" aria-controls="sbody" autocomplete="off" spellcheck="false"></label>
@@ -153,6 +155,7 @@
       <button role="tab" data-tab="music" aria-selected="false" aria-controls="spMusic" id="stMusic" tabindex="-1" style="--sic: var(--accent)"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M5.25 3.6 13.75 1.8v8.4h-1.5V4.95L6.75 6.2v5.7h-1.5Z"/><ellipse cx="4.3" cy="11.9" rx="2.05" ry="1.6"/><ellipse cx="11.3" cy="10.3" rx="2.05" ry="1.6"/></svg><span>Music</span><b class="sn"></b></button>
       <button role="tab" data-tab="car" aria-selected="false" aria-controls="spCar" id="stCar" tabindex="-1" style="--sic: var(--needs)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5.362l2.475-3.026s4.245.09 8.471 2.054c-1.082 1.636-3.231 2.438-3.231 2.438-.146-1.439-1.154-1.79-4.354-1.79L12 24 8.619 5.034c-3.18 0-4.188.354-4.335 1.792 0 0-2.146-.795-3.229-2.43C5.28 2.431 9.525 2.34 9.525 2.34L12 5.362l-.004.002H12v-.002zm0-3.899c3.415-.03 7.326.528 11.328 2.28.535-.968.672-1.395.672-1.395C19.625.612 15.528.015 12 0 8.472.015 4.375.61 0 2.349c0 0 .195.525.672 1.396C4.674 1.989 8.585 1.435 12 1.46v.003z"/></svg><span>Tesla</span><b class="sn"></b></button>
       <button role="tab" data-tab="eden" aria-selected="false" aria-controls="spEden" id="stEden" tabindex="-1" style="--sic: var(--idle)"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M1 6h14v1.5h-1.25V14h-1.5V7.5h-8.5V14h-1.5V7.5H1Zm4.5-3.5A1.5 1.5 0 0 1 7 1h2a1.5 1.5 0 0 1 1.5 1.5V5H9V2.5H7V5H5.5Z"/></svg><span>Eden</span><b class="sn"></b></button>
+      <button role="tab" data-tab="nectar" aria-selected="false" aria-controls="spNectar" id="stNectar" tabindex="-1" style="--sic: var(--pr-open)"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.2c2.9 3.4 4.8 5.9 4.8 8.4a4.8 4.8 0 0 1-9.6 0c0-2.5 1.9-5 4.8-8.4Zm-2 8.3H4.6a3.4 3.4 0 0 0 3.4 3.4v-1.4a2 2 0 0 1-2-2Z"/></svg><span>Nectar</span><b class="sn"></b></button>
       <button role="tab" data-tab="usage" aria-selected="false" aria-controls="spUsage" id="stUsage" tabindex="-1" style="--sic: var(--spend)"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 13.5h12V15H2Zm1-4h2.4V12H3Zm3.8-3h2.4V12H6.8Zm3.8-4H13V12h-2.4Z"/></svg><span>Usage</span><b class="sn"></b></button>
       <button role="tab" data-tab="system" aria-selected="false" aria-controls="spSystem" id="stSystem" tabindex="-1" style="--sic: var(--idle)"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path fill-rule="evenodd" d="M8 .8 14 3v4.6c0 3.5-2.5 6.1-6 7.6-3.5-1.5-6-4.1-6-7.6V3Zm2.7 4.6L7.2 9 5.4 7.2 4.3 8.3l2.9 2.9 4.6-4.7Z"/></svg><span>Updates &amp; access</span><b class="sn"></b></button>
     </nav>
@@ -369,6 +372,10 @@
       <div class="spane" data-tab="eden" hidden role="tabpanel" id="spEden" aria-labelledby="stEden">
         <h5 class="sph">Eden</h5>
         <div id="edenSet" class="setup"></div>
+      </div>
+      <div class="spane" data-tab="nectar" hidden role="tabpanel" id="spNectar" aria-labelledby="stNectar">
+        <h5 class="sph">Nectar</h5>
+        <div id="nectarSet" class="setup"></div>
       </div>
       <div class="spane" data-tab="usage" hidden role="tabpanel" id="spUsage" aria-labelledby="stUsage">
         <h5 class="sph">Usage</h5>
@@ -625,6 +632,7 @@
 <!--#include file="js/car.js" -->
 <!--#include file="js/car-settings.js" -->
 <!--#include file="js/eden.js" -->
+<!--#include file="js/nectar.js" -->
 <!--#include file="js/ze/game.js" -->
 <!--#include file="js/ze/round.js" -->
 <!--#include file="js/ze/draw.js" -->

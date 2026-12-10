@@ -12,6 +12,7 @@ import { keyState } from '../key.mjs';
 import { edenSummary } from '../eden.mjs';
 import { lunchSummary } from '../lunch.mjs';
 import { musicSummary } from '../music.mjs';
+import { nectarSummary } from '../nectar.mjs';
 import { nativeNotify } from '../notify.mjs';
 import { repoUrls } from '../repos.mjs';
 import { pageStamp } from './page.mjs';
@@ -74,6 +75,7 @@ export async function eventRoutes(req, res, url, path) {
       music: musicSummary(),
       car: carSummary(),
       eden: edenSummary(),
+      nectar: nectarSummary(),
       about: aboutInfo(),
       awake: awakeState(),
       clones: [...clones.values()].map(cloneState),

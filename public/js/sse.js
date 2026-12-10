@@ -364,6 +364,7 @@ async function connect() {
     musicTake(snapshot.music || null);
     musicChanged();
     if (state.paneMusic) post({ type: 'music', do: 'say' }); // what its tab plays, for a server or a page that is new
+    if (snapshot.nectar) nectarTake(snapshot.nectar);
 
     state.clones = new Map((snapshot.clones || []).map(clone => [clone.dir, clone])); // the clones under way, a reload in the middle of one
     state.editors = snapshot.editors || null;
@@ -613,6 +614,8 @@ async function connect() {
     state.lunch = JSON.parse(event.data);
     lunchChanged();
   });
+
+  es.addEventListener('nectar', event => nectarTake(JSON.parse(event.data)));
 
   es.addEventListener('chatmsgs', event => chatMsgs(JSON.parse(event.data)));
 

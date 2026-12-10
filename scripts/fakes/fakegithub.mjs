@@ -32,6 +32,7 @@ const REACTIONS = ['+1', '-1', 'laugh', 'confused', 'heart', 'hooray', 'rocket',
 
 export async function startFakeGitHub({
   users = ['me'],
+  names = {},
   orgs = {},
   members = {},
   repos = {},
@@ -60,6 +61,7 @@ export async function startFakeGitHub({
         id: people.size + 1,
         type: /\[bot\]$/.test(login) ? 'Bot' : 'User',
         avatar_url: face(login),
+        ...(names[login] && { name: names[login] }), // a profile's name (2026-12-10: Nectar finds them by it)
       });
     }
 

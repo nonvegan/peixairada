@@ -271,13 +271,17 @@
   #edenp {
     translate: none;
   } /* the desk's card fades in where it stands (2026-12-10) */
+  #nectarp {
+    translate: none;
+  } /* Nectar's card fades in where it stands (2026-12-10) */
   @starting-style {
     dialog[open],
     .pop:not([hidden]),
     .note {
       transform: none;
     }
-    #edenp {
+    #edenp,
+    #nectarp {
       translate: none;
     }
   }

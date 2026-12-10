@@ -1,0 +1,297 @@
+// Nectar's shoutouts (2026-12-10). Nectar is the fake (scripts/fakes/fakenectar.mjs): you with 50 points to give, Ada
+// Lopes and Rui Santos at work, a shoutout Rui sent you an hour and a half ago. GitHub is the fakes: ana wrote acme/app#1
+// and rui approved it; on GitHub ana's profile says Ada Lopes, rui's Rui Santos, eva's nothing (she pushed to #2). Claude
+// is the fake reader, its draft for Ada. What this checks: nothing on the bar before a token; Settings › Nectar takes one
+// pasted and says who Nectar says you are; the bar then says 50; its card opens over it on Give, the people on your PRs
+// under it matched to Nectar by their GitHub names — ana and rui with a Tip, eva Find…; Tip on Ada brings her in and
+// Claude's draft into the why, what Nectar will read under it; +10 and #Craft picked, the cost said; Send, Nectar given
+// exactly that, the bar 40, the card saying so with Undo; Undo, the bar 50 again; Received lists Rui's; a new one from
+// Rui comes as an alert, the bar green with it; a face in the people row, right-clicked, offers a shoutout to them; esc
+// puts the card away.
+import { writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { tmpDir } from '../../lib/testserver.mjs';
+import { makeFixture } from '../fixture.mjs';
+import { startFakeGitHub } from '../fakes/fakegithub.mjs';
+import { startFakeNectar } from '../fakes/fakenectar.mjs';
+
+const dir = tmpDir('peix-nectar-');
+const prsFile = join(dir, 'prs.json');
+const readerFile = join(dir, 'reader.json');
+
+const ago = min => new Date(Date.now() - min * 60_000).toISOString().replace(/\.\d+Z$/, 'Z');
+
+const face = (login, fill) => ({
+  login,
+  __typename: 'User',
+  avatarUrl: `data:image/svg+xml,${encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><rect width="16" height="16" fill="${fill}"/></svg>`,
+  )}`,
+});
+
+const [ana, rui, eva, me] = [
+  face('ana', '#4fb8a8'),
+  face('rui', '#ae81ff'),
+  face('eva', '#d9a82a'),
+  face('me', '#888'),
+];
+
+const pr = (title, author, extra = {}) => ({
+  state: 'OPEN',
+  title,
+  createdAt: ago(300),
+  headRefOid: title,
+  author,
+  reviews: { nodes: [] },
+  comments: { nodes: [] },
+  pushes: { nodes: [] },
+  asks: { nodes: [] },
+  reviewRequests: { nodes: [] },
+  ...extra,
+});
+
+writeFileSync(
+  prsFile,
+  JSON.stringify({
+    'acme/app#1': pr('Ledger rounding', ana, {
+      reviews: { nodes: [{ author: rui, state: 'APPROVED', submittedAt: ago(30) }] },
+    }),
+    'acme/app#2': pr('Retry with jitter', me, {
+      pushes: { nodes: [{ __typename: 'HeadRefForcePushedEvent', createdAt: ago(50), actor: eva }] },
+    }),
+  }),
+);
+
+writeFileSync(
+  readerFile,
+  JSON.stringify({ reads: { 'Ada Lopes': { why: 'Thanks for the careful ledger rounding on app#1' } } }),
+);
+
+const nectar = await startFakeNectar({
+  people: [
+    { username: 'adalopes', full_name: 'Ada Lopes' },
+    { username: 'ruisantos', full_name: 'Rui Santos' },
+  ],
+  received: [{ from: 'ruisantos', points: 5, value: 'Kindness', text: 'for pairing on the flaky test', ago: 90 }],
+});
+
+const gh = await startFakeGitHub({
+  users: ['me', 'ana', 'rui', 'eva'],
+  names: { ana: 'Ada Lopes', rui: 'Rui Santos' },
+});
+
+export const meta = {
+  server: true,
+  fixture: 'auto',
+  prefs: { peopleCompact: false },
+  env: {
+    NECTAR_API: nectar.url,
+    GITHUB_API: gh.url,
+    GH_BIN: fileURLToPath(new URL('../fakes/fakegh.mjs', import.meta.url)),
+    FAKEGH_PRS: prsFile,
+    FAKEGH_VIEWER: 'me',
+    FAKEREADER_FILE: readerFile,
+  },
+};
+
+export default async function (ctx) {
+  const out = {};
+  const cwd = join(tmpdir(), 'peix-nectar', 'nectar-repo');
+
+  const click = async selector => {
+    const at = await ctx.evaluate(
+      `(r => r && ({ x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) }))(document.querySelector(${JSON.stringify(selector)})?.getBoundingClientRect())`,
+    );
+
+    if (!at) throw new Error(`nothing to click at ${selector}`);
+
+    for (const type of ['mousePressed', 'mouseReleased']) {
+      await ctx.send('Input.dispatchMouseEvent', { type, x: at.x, y: at.y, button: 'left', buttons: 1, clickCount: 1 });
+    }
+  };
+
+  const card = () =>
+    ctx
+      .evaluate(
+        `JSON.stringify({
+          open: !document.querySelector('#nectarp').hidden,
+          line: document.querySelector('#nectarp .nxline')?.textContent || '',
+          to: [...document.querySelectorAll('#nectarp .nxto')].map(chip => chip.firstChild.nextSibling.textContent),
+          helped: [...document.querySelectorAll('#nectarp .nxp')].map(row => row.querySelector('.nxwho b').textContent + ': ' + (row.querySelector('button')?.textContent || row.querySelector('.nxwait')?.textContent)),
+          why: document.querySelector('#nxWhy')?.value ?? null,
+          gets: document.querySelector('#nectarp .nxgets code')?.textContent || '',
+          cost: document.querySelector('#nectarp .nxcost')?.textContent || '',
+          send: document.querySelector('#nectarp [data-nx="send"]')?.textContent.trim() || '',
+          sendOff: !!document.querySelector('#nectarp [data-nx="send"]')?.disabled,
+          sent: document.querySelector('#nectarp .nxsent')?.textContent || '',
+        })`,
+      )
+      .then(JSON.parse);
+
+  const bar = () =>
+    ctx.evaluate(
+      `(b => b && ({ words: b.querySelector('span').textContent, cls: [...b.classList].filter(c => ['got', 'lacks', 'quiet'].includes(c)).join(' '), dot: !!b.querySelector('.ndot') }))(document.querySelector('#sbNectar'))`,
+    );
+
+  makeFixture(ctx.fixture.dir, [
+    {
+      cwd,
+      title: 'On one',
+      prompt: 'look at https://github.com/acme/app/pull/1',
+      reply: 'looked',
+      at: new Date(Date.now() - 60_000),
+    },
+    {
+      cwd,
+      title: 'On two',
+      prompt: 'look at https://github.com/acme/app/pull/2',
+      reply: 'looked',
+      at: new Date(Date.now() - 120_000),
+    },
+  ]);
+
+  try {
+    await ctx.waitFor(`!!document.querySelector('#sbRight .clock')`, { what: 'the bar' });
+    ctx.assert.equal(await bar(), null, 'no token, nothing on the bar');
+
+    // Settings › Nectar: the token pasted, then who you are
+    await ctx.cmd('Comma');
+    await ctx.waitFor(`document.querySelector('#settings').open`, { what: 'the settings' });
+    await ctx.evaluate(`document.querySelector('#settings .stabs [data-tab="nectar"]').click()`);
+    await ctx.waitFor(`!!document.querySelector('#nectarToken')`, { what: 'the Nectar pane' });
+    await ctx.fill('#nectarToken', nectar.token);
+    await ctx.evaluate(`document.querySelector('#nectarSet [data-nxs="save"]').click()`);
+
+    await ctx.waitFor(`/as Me Myself/.test(document.querySelector('#nectarTokenRow')?.textContent || '')`, {
+      what: 'who Nectar says you are',
+    });
+
+    out.signedIn = await ctx.evaluate(`({
+      words: [...document.querySelectorAll('#nectarTokenRow .sl > *')].map(el => el.textContent),
+      box: !!document.querySelector('#nectarToken'),
+      groups: [...document.querySelectorAll('#nectarSet .sgh')].map(el => el.textContent),
+    })`);
+
+    ctx.assert.deepEqual(out.signedIn, {
+      words: ['Signed in', 'as Me Myself · @me'],
+      box: false,
+      groups: ['A shoutout', 'Tell me', 'People'],
+    });
+
+    await ctx.shot('settings');
+    await ctx.evaluate(`document.querySelector('#settings').close()`);
+
+    // the bar: 50 to give
+    await ctx.waitFor(`document.querySelector('#sbNectar span')?.textContent === '50'`, {
+      what: 'the points on the bar',
+    });
+
+    // the people on your PRs come in as GitHub answers
+    await ctx.waitFor(`document.querySelectorAll('#people button[data-login]').length === 3`, { what: 'the faces' });
+
+    // the card: Give, the people on your PRs matched by their GitHub names
+    await click('#sbNectar');
+    await ctx.waitFor(`!document.querySelector('#nectarp').hidden`, { what: 'the card' });
+
+    await ctx.waitFor(`![...document.querySelectorAll('#nectarp .nxp .nxwait')].length`, {
+      what: 'everyone matched',
+    });
+
+    await ctx.settle();
+    out.opened = await card();
+    ctx.assert.match(out.opened.line, /^50 left to give · Nectar takes back what is left on 1 \w+, in \d+ days?$/);
+    ctx.assert.deepEqual(out.opened.helped.sort(), ['Ada Lopes: Tip', 'Rui Santos: Tip', 'eva: Find…']);
+    ctx.assert.equal(out.opened.sendOff, true, 'nobody to send to yet');
+    await ctx.shot('card-open');
+
+    // Tip on Ada: she comes in, Claude's draft with her
+    await ctx.evaluate(`document.querySelector('#nectarp [data-tip="ana"]').click()`);
+    await ctx.waitFor(`document.querySelector('#nxWhy')?.value.startsWith('Thanks')`, { what: 'the draft' });
+    out.tipped = await card();
+    ctx.assert.deepEqual(out.tipped.to, ['Ada Lopes']);
+    ctx.assert.equal(out.tipped.why, 'Thanks for the careful ledger rounding on app#1');
+    ctx.assert.equal(out.tipped.gets, '@adalopes +5 #Ownership Thanks for the careful ledger rounding on app#1');
+
+    // +10 and #Craft
+    await ctx.evaluate(`document.querySelector('#nectarp [data-pts="10"]').click()`);
+    await ctx.evaluate(`document.querySelector('#nectarp [data-val="Craft"]').click()`);
+    out.picked = await card();
+    ctx.assert.equal(out.picked.gets, '@adalopes +10 #Craft Thanks for the careful ledger rounding on app#1');
+    ctx.assert.equal(out.picked.cost, '40 left after');
+    ctx.assert.equal(out.picked.send, 'Send 10 to Ada ⏎');
+    ctx.assert.equal(out.picked.sendOff, false);
+    await ctx.shot('card-ready');
+
+    // Send: what Nectar's web app sends
+    await ctx.evaluate(`document.querySelector('#nectarp [data-nx="send"]').click()`);
+    await ctx.waitFor(`!!document.querySelector('#nectarp .nxsent')`, { what: 'sent' });
+    ctx.assert.equal(nectar.sent.length, 1);
+
+    ctx.assert.equal(
+      nectar.sent[0].command.command,
+      '@adalopes +10 #Craft Thanks for the careful ledger rounding on app#1',
+    );
+
+    out.sent = await card();
+    ctx.assert.match(out.sent.sent, /^✓ Ada got 10 · #Craft — on Nectar nowUndo$/);
+    ctx.assert.deepEqual(out.sent.to, [], 'a fresh one after');
+    ctx.assert.deepEqual(await bar(), { words: '40', cls: '', dot: false });
+    await ctx.shot('card-sent');
+
+    // Undo: deleted on Nectar, the points back
+    await ctx.evaluate(`document.querySelector('#nectarp [data-nx="undo"]').click()`);
+    await ctx.waitFor(`!document.querySelector('#nectarp .nxsent')`, { what: 'undone' });
+    ctx.assert.ok(!nectar.feed.some(item => item.command.includes('ledger rounding')));
+    ctx.assert.deepEqual(await bar(), { words: '50', cls: '', dot: false });
+
+    // Received: Rui's
+    await ctx.evaluate(`document.querySelector('#nectarp [data-nxtab="got"]').click()`);
+
+    out.got = await ctx.evaluate(
+      `[...document.querySelectorAll('#nectarp .nxg')].map(row => row.querySelector('p').textContent.replace(/\\d\\d:\\d\\d$/, '') + ' — ' + row.querySelector('.nxtext').textContent)`,
+    );
+
+    ctx.assert.deepEqual(out.got, ['Rui Santos +5 #Kindness — for pairing on the flaky test']);
+    await ctx.shot('card-received');
+
+    // a new one from Rui: an alert, the bar green
+    await ctx.evaluate(`document.querySelector('#nectarp [data-nxtab="give"]').click()`);
+    nectar.give('ruisantos', '@me +3 #Craft thanks for the rollback');
+    await ctx.evaluate(`document.querySelector('#nectarp [data-nx="look"]').click()`);
+    await ctx.waitFor(`document.querySelector('#sbNectar')?.classList.contains('got')`, { what: 'the bar green' });
+    out.shout = await bar();
+    ctx.assert.deepEqual(out.shout, { words: '+3 Rui', cls: 'got', dot: false });
+    await ctx.shot('bar-shout');
+
+    // esc puts the card away
+    for (const type of ['keyDown', 'keyUp']) {
+      await ctx.send('Input.dispatchKeyEvent', { type, key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+    }
+
+    await ctx.waitFor(`document.querySelector('#nectarp').hidden`, { what: 'the card shut' });
+
+    // a face right-clicked: a shoutout to them
+    await ctx.evaluate(`(b => {
+      const r = b.getBoundingClientRect();
+      b.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: r.left + 4, clientY: r.top + 4 }));
+    })(document.querySelector('#people button[data-login="ana"]'))`);
+
+    await ctx.waitFor(`!!document.querySelector('#ctxm:not([hidden]) button, #ctxm[open] button')`, {
+      what: 'the menu',
+    });
+
+    out.menu = await ctx.evaluate(`[...document.querySelectorAll('#ctxm button')].map(b => b.textContent.trim())`);
+    ctx.assert.ok(out.menu[0].startsWith('Shout out Ada Lopes…'), out.menu[0]);
+    await ctx.shot('face-menu');
+    await ctx.evaluate(`document.querySelector('#ctxm button').click()`);
+    await ctx.waitFor(`!document.querySelector('#nectarp').hidden`, { what: 'the card, from the menu' });
+    ctx.assert.deepEqual((await card()).to, ['Ada Lopes']);
+
+    return out;
+  } finally {
+    await nectar.close();
+    await gh.close();
+  }
+}

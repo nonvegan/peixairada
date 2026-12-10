@@ -411,6 +411,31 @@ five levels the greens bite harder, so a round lasts a few minutes; let one pass
 an eye out for a briefcase. It plays on a lit terrace over the Cávado, with Barcelos out of focus across the water, a new
 sky every three levels and fireworks at a level-up, wherever the Mac has WebGL2.
 
+## Shoutouts on Nectar
+
+If your company thanks people with Nectar's shoutouts — points each month to give, a value, a line of why — the board
+can give yours, and say what came to you. Nectar has no way in for one person's app, so the board signs in as its own
+web page does — with your token from it. Settings › Nectar: sign in at app.nectarhr.com, open the browser's developer
+tools › Application › Cookies, and paste the value of `a_nectar` there. It is kept in the board's state folder, readable
+by you alone, and goes to Nectar only; the board renews it now and then, as Nectar's page does. *Sign out* forgets it.
+
+- **The status bar** says the points you have left to give this month — in amber in its last three days, as Nectar
+  takes back on the 1st what is left; green a minute when someone shouts you out, with a dot till you look.
+- **A click on it** is the card. *Give*: who (the people on your chats' PRs are under it — matched to Nectar by the name
+  on their GitHub profile; *Tip* brings one in, *Pick…* settles a guess, *Find…* or the box finds anyone by name), the
+  points (each person gets them all), one of the company's values, and why — Claude drafts it from what they did on
+  which PR, yours to change. *Nectar gets* shows the shoutout as Nectar will read it; ⏎ or *Send* sends it, public at
+  once unless your company approves them first. Should Nectar's own check doubt one, the card says why and sends it only
+  at *Send anyway*. *Undo* deletes it, points back, for a day. *Received*: the shoutouts to you, *Thank back*, and what
+  you have to redeem.
+- **A face** in the status bar's people, right-clicked, offers a shoutout to them; ⌥⌘L has *Nectar — give a shoutout*.
+- **Settings › Nectar**: on the bar or not, a shoutout's usual points and value, Claude's drafts, the two notifications
+  (a shoutout to you; points about to go, once a month), and the people matched — each one's Nectar self, or *Not on
+  Nectar*. A guess is never sent to till you pick.
+
+Every shoutout sent is real, and public. A Nectar token is your account for as long as it lasts: treat it as a
+password. Nectar can change its web page at any time; a board that stops reading it says so on the card.
+
 ## Keys
 
 | Key | Does |

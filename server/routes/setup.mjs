@@ -1,4 +1,4 @@
-// Routes: the setup, Jira, the chat, lunch and Eden.
+// Routes: the setup, Jira, the chat, lunch, Eden and Nectar.
 import { existsSync, mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { homedir } from 'node:os';
@@ -12,6 +12,7 @@ import { jiraInfo, jiraReset, saveJiraToken } from '../jira.mjs';
 import { edenRoute, edenSetupChanged } from '../eden.mjs';
 import { lunchRoute, lunchSetupChanged } from '../lunch.mjs';
 import { musicSetupChanged } from '../music.mjs';
+import { nectarRoute, nectarSetupChanged } from '../nectar.mjs';
 import {
   boardConfig,
   cleanSetup,
@@ -26,7 +27,7 @@ import {
 } from '../setup.mjs';
 import { broadcast } from '../sse.mjs';
 
-/** The setup and what hangs off it: the config, the first run's guess, Jira and its token, the chat, lunch, Eden. */
+/** The setup and what hangs off it: the config, the first run's guess, Jira and its token, the chat, lunch, Eden, Nectar. */
 export async function setupRoutes(req, res, url, path) {
   let match;
 
@@ -38,6 +39,7 @@ export async function setupRoutes(req, res, url, path) {
   if ((match = path.match(/^\/api\/chat\/(\w+)$/))) return chatRoute(req, res, match[1], url);
   if (path === '/api/lunch') return lunchRoute(req, res); // lunch (2026-10-18)
   if (path === '/api/eden' || path.startsWith('/api/eden/')) return edenRoute(req, res, url, path); // your desk (2026-12-10)
+  if (/^\/api\/nectar(\/token|\/people)?$/.test(path)) return nectarRoute(req, res, url, path); // shoutouts (2026-12-10)
 
   if ((req.method === 'PUT' || req.method === 'DELETE') && path === '/api/jira/token') {
     // the Setup's token box: into the keychain, or out of it
@@ -102,6 +104,7 @@ export async function setupRoutes(req, res, url, path) {
     const musicWas = JSON.stringify(setup.music ?? null);
     const carWas = JSON.stringify(setup.car ?? null);
     const edenWas = JSON.stringify(setup.eden ?? null);
+    const nectarWas = JSON.stringify(setup.nectar ?? null);
 
     setSetup({ ...setup, ...result.setup });
     folderCache.clear();
@@ -111,6 +114,7 @@ export async function setupRoutes(req, res, url, path) {
     if (JSON.stringify(setup.music ?? null) !== musicWas) musicSetupChanged(musicWas);
     if (JSON.stringify(setup.car ?? null) !== carWas) carSetupChanged(carWas);
     if (JSON.stringify(setup.eden ?? null) !== edenWas) edenSetupChanged(edenWas);
+    if (JSON.stringify(setup.nectar ?? null) !== nectarWas) nectarSetupChanged();
     const failed = saveConfig();
 
     broadcast('config', boardConfig());
