@@ -343,6 +343,16 @@ export default async function (ctx) {
       ['Desks left', true],
     ]);
 
+    // one office, yours to pick: the offices alone, the one shown selected
+    out.offices = await ctx.evaluate(
+      `[...document.querySelectorAll('#edenOffice option')].map(o => [o.textContent, o.selected])`,
+    );
+
+    ctx.assert.deepEqual(out.offices, [
+      ['HQ', true],
+      ['Harbour', false],
+    ]);
+
     out.floors = await ctx.evaluate(`[...document.querySelectorAll('#edenFloor option')].map(o => o.textContent)`);
     ctx.assert.deepEqual(out.floors, ['Your usual desk’s', '2nd Floor', '3rd Floor']);
     await choose('edenFloor', '3rd Floor');

@@ -665,10 +665,11 @@ function edenSetHtml() {
 
   if (!said.set || said.signedOut) return group('', 'eden desk office', session, how);
 
+  // one office, yours to pick (2026-12-10): no "the one you book most" — till you pick, the one shown is selected
   const offices = (said.offices || [])
     .map(
       office =>
-        `<option value="${esc(office.name)}"${config.office === office.name ? ' selected' : ''}>${esc(office.name)}</option>`,
+        `<option value="${esc(office.name)}"${office.id === said.office?.id ? ' selected' : ''}>${esc(office.name)}</option>`,
     )
     .join('');
 
@@ -691,7 +692,7 @@ function edenSetHtml() {
     group(
       'Office',
       'eden office days reminder',
-      `<div class="srow set" data-kw="office building location"><label class="sl" for="edenOffice"><b>Office</b><small>The one the bar and the card show</small></label><span class="ssel"><select id="edenOffice"><option value=""${config.office ? '' : ' selected'}>The one you book most</option>${offices}</select></span></div>` +
+      `<div class="srow set" data-kw="office building location"><label class="sl" for="edenOffice"><b>Office</b><small>The one the bar and the card show</small></label><span class="ssel"><select id="edenOffice">${offices}</select></span></div>` +
         `<div class="srow set" data-kw="days weekdays week office"><span class="sl" id="slEdenDays"><b>Office days</b><small>The days shown, and the ones the reminder looks at</small></span><span class="sseg ldays" role="group" aria-labelledby="slEdenDays">${dayButtons}</span></div>` +
         `<div class="srow set" data-kw="reminder notification remind evening"><label class="sl" for="edenRemind"><b>Remind me</b><small>The day before an office day you have no desk for — a notification, once</small></label><span class="edrem"><input type="checkbox" class="sw" role="switch" id="edenRemindOn"${config.remind ? ' checked' : ''} aria-label="Remind me"><input type="time" id="edenRemind" value="${esc(config.remind || '17:00')}"${config.remind ? '' : ' disabled'}></span></div>${floorRow}`,
       said.rules
@@ -724,7 +725,7 @@ $('#edenSet').addEventListener('change', event => {
   const field = event.target;
 
   if (field.id === 'edenOn') return edenPut({ on: field.checked ? undefined : false }, field);
-  if (field.id === 'edenOffice') return edenPut({ office: field.value || undefined, floor: undefined }, field);
+  if (field.id === 'edenOffice') return edenPut({ office: field.value, floor: undefined }, field);
   if (field.id === 'edenFloor') return edenPut({ floor: field.value || undefined }, field);
 
   if (field.dataset.part) {
