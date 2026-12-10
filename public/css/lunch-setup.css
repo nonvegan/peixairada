@@ -168,9 +168,10 @@
   #log .msg :is(.who > span + span, .turnfoot .tcopy) {
     transition: none;
   } /* a turn's time and copy there at once under the pointer */
-  #sbar .upg.run .ic {
+  #sbar .upg.run .ic,
+  #sbar .uref.busy .ic {
     animation: none;
-  } /* the update under way: its words and its bar say it */
+  } /* the update under way: its words and its bar say it; the usage asked now, its "asking…" */
   #sbSwim .ft,
   #sbSwim.rest .swimmer,
   #sbSwim .food {
