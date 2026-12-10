@@ -1041,7 +1041,7 @@ const groupRect = half => {
 // (2026-12-12): no page of the chat's over it — but Loops' own page in front, on its tab (2026-12-16, lpPanes).
 function postPane(session, place = placeOf(session)) {
   if (!inApp) return;
-  const lowered = !!document.querySelector('dialog[open], #sbPanel > *, #props.over, #musicp:not([hidden]), #carp:not([hidden])');
+  const lowered = !!document.querySelector('dialog[open], #sbPanel > *, #props.over, #musicp:not([hidden]), #carp:not([hidden]), #edenp:not([hidden])');
   const loops = loopsOn();
   const shut = lowered || skillsOn() || loops;
 

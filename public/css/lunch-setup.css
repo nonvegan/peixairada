@@ -234,6 +234,9 @@
   .note.out {
     transform: none;
   }
+  #edenp {
+    translate: none;
+  } /* the desk's card fades in where it stands (2026-12-10) */
   :is(dialog, dialog[open], dialog:not([open])) {
     transition: none;
   } /* a dialog there and gone at once */
@@ -242,6 +245,9 @@
     .pop:not([hidden]),
     .note {
       transform: none;
+    }
+    #edenp {
+      translate: none;
     }
   }
   .toolgroup > summary::before,
