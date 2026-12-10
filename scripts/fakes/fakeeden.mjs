@@ -12,7 +12,8 @@
 // picture at /pic/…. `past`: [{desk: title, date, office?}], bookings of yours for the history.
 // A request whose cookie is not one the fake handed out gets Eden's public schema (`me` no field); `signOut()` forgets
 // them all. Every answer sets a fresh cookie, as Eden's: the old ones still work. `calls` counts each operation,
-// `made` holds every booking and cancel asked, `cookies` the cookie each request came with.
+// `made` holds every booking and cancel asked, `cookies` the cookie each request came with; `slow(ms)` has each
+// GraphQL answer wait that long, as Eden's own take a moment.
 import { createServer } from 'node:http';
 import { pngWrite } from '../../lib/png.mjs';
 
@@ -136,6 +137,7 @@ export async function startFakeEden({
 } = {}) {
   const calls = {};
   const made = [];
+  let delay = 0;
   const cookies = [];
   const valid = new Set([cookie]);
   let handed = 0;
@@ -439,7 +441,9 @@ export async function startFakeEden({
       raw += chunk;
     });
 
-    req.on('end', () => {
+    req.on('end', () => setTimeout(respond, delay));
+
+    function respond() {
       const op = req.headers['x-gql-operation'] || '';
       const sent = (req.headers.cookie || '').match(/(?:^|;\s*)_eden_session_production=([^;]*)/)?.[1] || null;
       const known = !!sent && valid.has(sent);
@@ -485,7 +489,7 @@ export async function startFakeEden({
       const data = answer(op, body.variables || {});
 
       send(data ? { data } : { errors: [{ message: `no such operation: ${op}` }] });
-    });
+    }
   });
 
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
@@ -496,6 +500,9 @@ export async function startFakeEden({
     calls,
     made,
     cookies,
+    slow: ms => {
+      delay = ms;
+    },
     bookings,
     taken,
     signOut: () => valid.clear(),
