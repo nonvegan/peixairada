@@ -35,7 +35,7 @@ export async function setupRoutes(req, res, url, path) {
   if (path === '/api/chat/pic' || path === '/api/chat/upload') return chatPicRoute(req, res, url, path); // its pictures (2026-11-25): fetched for the page, yours uploaded
   if ((match = path.match(/^\/api\/chat\/(\w+)$/))) return chatRoute(req, res, match[1], url);
   if (path === '/api/lunch') return lunchRoute(req, res); // lunch (2026-10-18)
-  if (path === '/api/eden' || path === '/api/eden/session') return edenRoute(req, res, url, path); // your desk (2026-12-10)
+  if (path === '/api/eden' || path.startsWith('/api/eden/')) return edenRoute(req, res, url, path); // your desk (2026-12-10)
 
   if ((req.method === 'PUT' || req.method === 'DELETE') && path === '/api/jira/token') {
     // the Setup's token box: into the keychain, or out of it

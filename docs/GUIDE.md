@@ -265,9 +265,11 @@ kept in the board's state folder, readable by you alone, and goes to Eden only; 
 lasts while the board runs. *Sign out* forgets it.
 
 - **The status bar** says your desk today, or the next office day you have none for, in amber, with how few are left.
-- **A click on it** is the card: the next five office days, each one's desk and how full the office is. A day with no
-  desk of yours offers your usual one if it is free — the desk you book most — and every other free desk by floor; a
-  click books it, for the whole day, in Eden. A day with a desk has *Cancel*. Every booking and cancel is real.
+- **A click on it** is the card: the next five office days, each one's desk and how full the office is, and the day
+  picked on a map of its floor — Eden's plan, a face at every desk taken (who sits there, under the pointer), a green
+  dot at every desk free. A day with no desk of yours has your usual one picked if it is free — the desk you book most;
+  a click on another dot picks that one, *Book* books it, for the whole day, in Eden. A day with a desk has *Cancel*.
+  The arrows at the map's corner make it larger. Every booking and cancel is real.
 - **Settings › Eden**: the office (the one you book most, unless you pick one), its days, and *Remind me* — a
   notification at that hour the day before an office day you have no desk for, once.
 

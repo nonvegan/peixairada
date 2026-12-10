@@ -1,8 +1,24 @@
 // ---- your desk at the office (2026-12-10): Eden's, on the bar, in a card over it, and in Settings › Eden ----
 // The server asks Eden (server/eden.mjs) and hands the page what it would draw — never the session. The bar says the
 // desk you have today, or the next office day you have none for, in amber (red on the bar is a question's); the card is
-// the next office days, each one's desk or the desks free, booked and cancelled with a click.
-const edenUi = { open: false, sel: null, busy: null, err: null, opener: null };
+// the next office days, each one's desk or the desks free, booked and cancelled with a click. With the floors' plans
+// (the map, 2026-12-10), a day is a floor's plan: who sits where, their faces, and the desks free to pick.
+const edenUi = {
+  open: false,
+  sel: null,
+  busy: null,
+  err: null,
+  opener: null,
+  floor: null,
+  seat: null,
+  says: new Map(),
+};
+
+const BIG_SVG =
+  '<svg class="ic st" viewBox="0 0 16 16" aria-hidden="true"><path d="M9.5 2.5h4v4M13.5 2.5 9 7M6.5 13.5h-4v-4M2.5 13.5 7 9"/></svg>';
+
+const SMALL_SVG =
+  '<svg class="ic st" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 6.5h-4v-4M9.5 6.5l4.5-4.5M2.5 9.5h4v4M6.5 9.5 2 14"/></svg>';
 
 const DESK_SVG =
   '<svg class="ic st" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 6.5h13M3 6.5v7M13 6.5v7M5.5 6.5V4.25c0-.97.78-1.75 1.75-1.75h1.5c.97 0 1.75.78 1.75 1.75V6.5"/></svg>';
@@ -83,11 +99,183 @@ function edenDayHtml(day) {
   return `<button type="button" class="edday${day.mine ? ' mine' : day.date === edenToday() ? ' today' : ''}" data-date="${day.date}" aria-pressed="${sel}" title="${esc(`${edenDayName(day.date, true)}: ${day.mine ? `${day.mine.desk} is yours` : 'no desk of yours'}${day.total ? ` — ${day.booked} of ${day.total} booked` : ''}`)}"><i>${esc(edenDayName(day.date))}</i><span>${words}</span><s style="--p:${full.toFixed(2)}"></s></button>`;
 }
 
+// ---- the map --------------------------------------------------------------------------------------------------------
+// Its pictures come from the server (`/api/eden/pic/…`, `/api/eden/plan/…`), keyed: fetched once each, kept as blob
+// URLs, and the card drawn again when they are in — the markup names a picture only once it has one.
+
+const edenPics = new Map(); // 'pic/<hash>' or 'plan/<key>' → its blob URL, or the promise of it, or {err, at}
+const edenPicQ = [];
+let edenPicRun = 0;
+let edenDrawTimer = 0;
+
+/** A picture's URL if it is in, else null — and asked for, once (a failure again a minute on). */
+function edenPic(kind, name) {
+  const id = `${kind}/${name}`;
+  const got = edenPics.get(id);
+
+  if (typeof got === 'string') return got;
+  if (got && !(got.err && Date.now() - got.at > 60_000)) return null;
+
+  edenPics.set(
+    id,
+    new Promise(done => {
+      edenPicQ.push({ id, done });
+      edenPicPump();
+    }),
+  );
+
+  return null;
+}
+
+function edenPicPump() {
+  while (edenPicRun < 4 && edenPicQ.length) {
+    const { id, done } = edenPicQ.shift();
+
+    edenPicRun++;
+
+    (async () => {
+      await keySafe();
+      const response = await fetch(`/api/eden/${id}`, { headers: keyHeaders() });
+
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      edenPics.set(id, URL.createObjectURL(await response.blob()));
+    })()
+      .catch(error => edenPics.set(id, { err: error.message, at: Date.now() }))
+      .finally(() => {
+        edenPicRun--;
+        done();
+        edenPicPump();
+        clearTimeout(edenDrawTimer);
+        edenDrawTimer = setTimeout(edenDraw, 60); // the pictures that came together, drawn once
+      });
+  }
+}
+
+const edenInitials = name =>
+  String(name || '?')
+    .split(/\s+/)
+    .filter(Boolean)
+    .map(word => word[0])
+    .filter((letter, at, all) => at === 0 || at === all.length - 1)
+    .join('')
+    .toUpperCase();
+
+/** Someone's face: their picture, else their initials. */
+function edenFace(said, id) {
+  const who = said.people?.[id];
+  const src = who?.pic && edenPic('pic', who.pic);
+
+  return src ? `<img src="${esc(src)}" alt="" draggable="false">` : `<b>${esc(edenInitials(who?.name))}</b>`;
+}
+
+/** The floor the map shows that day: the one picked, else the one your desk is on, else the picked desk's, else the one
+ *  with the most free. */
+function edenFloor(day, said) {
+  const floors = said.floors || [];
+  const free = new Set((day.free || []).map(desk => desk.id));
+  const holding = id => id && floors.find(floor => floor.seats.some(seat => seat.id === id));
+  const freeOn = floor => floor.seats.filter(seat => free.has(seat.id)).length;
+
+  return (
+    floors.find(floor => floor.id === edenUi.floor) ||
+    holding(day.mine?.seat) ||
+    holding(edenUi.seat) ||
+    holding(day.pick?.id) ||
+    [...floors].sort((left, right) => freeOn(right) - freeOn(left))[0]
+  );
+}
+
+/** The day on the map: its floors, the plan, a seat each desk — a face where someone sits, a dot to pick where it is
+ *  free — and under it the seat the pointer is on, else the one picked, with Book or Cancel. */
+function edenMapHtml(day, said) {
+  const floors = said.floors;
+  const floor = edenFloor(day, said);
+  const free = new Set((day.free || []).map(desk => desk.id));
+  const usual = (said.usual || []).map(entry => entry.desk);
+  const busy = !!edenUi.busy;
+  const name = edenDayName(day.date, true);
+
+  if (!free.has(edenUi.seat)) edenUi.seat = null;
+  const picked = day.mine ? null : edenUi.seat || day.pick?.id || null;
+
+  const seatOf = id =>
+    floors.flatMap(each => each.seats.map(seat => ({ ...seat, floor: each }))).find(seat => seat.id === id);
+
+  edenUi.says.clear();
+
+  const say = (seat, how) => {
+    const words = `${seat.desk} · ${how}`;
+
+    edenUi.says.set(seat.id, words);
+    return words;
+  };
+
+  const seats = floor.seats
+    .map(seat => {
+      const at = `style="left:${(seat.x * 100).toFixed(2)}%;top:${(seat.y * 100).toFixed(2)}%" data-seat="${esc(seat.id)}"`;
+
+      if (day.mine?.seat === seat.id) {
+        return `<span class="seat me" ${at} role="img" aria-label="${esc(say(seat, 'yours'))}">${edenFace(said, day.taken?.[seat.id])}</span>`;
+      }
+
+      if (free.has(seat.id)) {
+        const mine = usual.indexOf(seat.desk);
+        const how = `free${mine === 0 ? ' · your most booked' : mine > 0 ? ' · one of yours' : ''}`;
+
+        return `<button type="button" class="seat free${mine >= 0 ? ' usual' : ''}" ${at} aria-pressed="${picked === seat.id}" aria-label="${esc(say(seat, how))}"${day.mine ? ' disabled' : ''}></button>`;
+      }
+
+      const person = day.taken?.[seat.id] || seat.owner;
+
+      if (person) {
+        const who = said.people?.[person]?.name || 'someone';
+        const how = day.taken?.[seat.id] ? who : `${who}'s, assigned`;
+
+        return `<span class="seat who${day.taken?.[seat.id] ? '' : ' own'}" ${at} role="img" aria-label="${esc(say(seat, how))}">${edenFace(said, person)}</span>`;
+      }
+
+      return `<span class="seat off" ${at} role="img" aria-label="${esc(say(seat, 'not to be booked'))}"></span>`;
+    })
+    .join('');
+
+  const tabs = `<div class="edfloors">${
+    floors.length > 1
+      ? `<span role="group" aria-label="Floor">${floors
+          .map(
+            each =>
+              `<button type="button" data-floor="${esc(each.id)}" aria-pressed="${each === floor}">${esc(each.name)}<i>${each.seats.filter(seat => free.has(seat.id)).length} free</i></button>`,
+          )
+          .join('')}</span>`
+      : `<b>${esc(floor.name)}</b>`
+  }<button type="button" class="edre edbig" data-big aria-pressed="${!!prefs.edenBig}" title="${prefs.edenBig ? 'A smaller map' : 'A larger map'}" aria-label="A larger map">${prefs.edenBig ? SMALL_SVG : BIG_SVG}</button></div>`;
+
+  const plan = floor.plan && edenPic('plan', floor.plan);
+  const ground = plan ? `<i class="edplan" style="--plan:url(${esc(plan)})"></i>` : '';
+  const chosen = seatOf(day.mine?.seat || picked);
+  const elsewhere = chosen && chosen.floor !== floor ? ` · ${chosen.floor.name}` : '';
+
+  const rest = chosen
+    ? `${edenUi.says.get(chosen.id) || `${chosen.desk} · ${day.mine ? 'yours' : 'free'}`}${elsewhere}`
+    : 'Nothing free here — another floor?';
+
+  const act = day.mine
+    ? day.mine.canCancel
+      ? `<button type="button" class="btn edcancel" data-cancel="${esc(day.mine.id)}"${busy ? ' disabled' : ''} title="Cancel your booking of ${esc(day.mine.desk)} ${esc(name === 'Today' ? 'today' : `on ${name}`)}">${edenUi.busy === day.mine.id ? 'Cancelling…' : 'Cancel'}</button>`
+      : ''
+    : chosen
+      ? `<button type="button" class="btn go" data-book="${esc(chosen.id)}"${busy ? ' disabled' : ''}>${edenUi.busy === chosen.id ? 'Booking…' : `Book ${esc(chosen.desk)}`}</button>`
+      : '';
+
+  return `${tabs}<div class="edmap" style="--ar:${floor.ar}">${ground}${seats}</div><div class="edseat"><span class="edsay" data-rest="${esc(rest)}">${esc(rest)}</span>${act}</div>`;
+}
+
 /** The day picked: your desk on it and how to let it go, or the desks free and how to take one. */
 function edenSelHtml(day, said) {
   const name = edenDayName(day.date, true);
   const busy = !!edenUi.busy;
   const left = day.total != null ? `<span class="edfull">${day.booked} of ${day.total} booked</span>` : '';
+
+  if (said.floors?.length) return `<div class="edsel">${edenMapHtml(day, said)}${left}</div>`;
 
   if (day.mine) {
     return `<div class="edsel"><div class="edmine"><b>${esc(day.mine.desk)}</b><span>${esc(day.mine.floor || '')}</span>${
@@ -171,10 +359,14 @@ function edenDraw() {
 
   const same =
     had &&
-    ['date', 'book', 'cancel', 'eden']
+    ['date', 'book', 'cancel', 'eden', 'seat', 'floor', 'big']
       .map(name => had.dataset[name] && `[data-${name}="${CSS.escape(had.dataset[name])}"]`)
       .find(Boolean);
 
+  const wide = !!edenSaid().floors?.length && !!edenSaid().days?.length;
+
+  box.classList.toggle('wide', wide);
+  box.classList.toggle('big', wide && !!prefs.edenBig);
   if (!setHtml(box, edenCard())) return;
   edenPlace();
   if (had) ((same && box.querySelector(`${same}:not(:disabled)`)) || box).focus({ preventScroll: true });
@@ -255,7 +447,29 @@ $('#edenp').addEventListener('click', event => {
   const day = event.target.closest('[data-date]');
 
   if (day) {
+    if (edenUi.sel !== day.dataset.date) Object.assign(edenUi, { floor: null, seat: null });
     edenUi.sel = day.dataset.date;
+    edenUi.err = null;
+    return edenDraw();
+  }
+
+  if (event.target.closest('[data-big]')) {
+    prefs.edenBig = !prefs.edenBig;
+    savePrefs();
+    return edenDraw();
+  }
+
+  const floor = event.target.closest('[data-floor]');
+
+  if (floor) {
+    edenUi.floor = floor.dataset.floor;
+    return edenDraw();
+  }
+
+  const seat = event.target.closest('.seat.free');
+
+  if (seat && !seat.disabled) {
+    edenUi.seat = seat.dataset.seat;
     edenUi.err = null;
     return edenDraw();
   }
@@ -276,6 +490,19 @@ $('#edenp').addEventListener('click', event => {
     settingsAt('eden');
   }
 });
+
+// the line under the map: the seat the pointer or the keys are on, else the one picked — written in place, so the card's
+// markup (and its next draw) stays the picked one's
+const edenSayAt = target => {
+  const line = $('#edenp .edsay');
+  const seat = target?.closest?.('#edenp .seat');
+
+  if (line) line.textContent = (seat && edenUi.says.get(seat.dataset.seat)) || line.dataset.rest;
+};
+
+$('#edenp').addEventListener('mouseover', event => edenSayAt(event.target));
+$('#edenp').addEventListener('mouseleave', () => edenSayAt(null));
+$('#edenp').addEventListener('focusin', event => edenSayAt(event.target));
 
 $('#edenp').addEventListener('change', event => {
   if (event.target.matches('[data-office]')) edenPut({ office: event.target.value }, event.target);
