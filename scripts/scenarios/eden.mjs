@@ -5,7 +5,9 @@
 // says the next office day has no desk, in amber; its card opens over it on today, then that day on the map: the 2nd
 // floor's plan, a face at each desk taken (a picture, else initials), Spot 2 — yours, free — picked; larger and back;
 // the pointer on a face names who sits there; the 3rd floor's tab, Spot 13 picked there and booked, as Eden is asked,
-// your face on it then, and cancelled; an office with no map is its desks as chips; a click elsewhere puts the card
+// your face on it then, and cancelled; Settings › Eden logged in (a green mark, Sign out in red); your floor picked
+// there and the bar's words chosen, one by one; the card then on your floor, nothing of yours free there, and on
+// another the day your desk is there; an office with no map is its desks as chips; a click elsewhere puts the card
 // away; the reminder's switch lands in the setup.
 import { BIG_HQ, startFakeEden } from '../fakes/fakeeden.mjs';
 
@@ -56,13 +58,27 @@ export default async function (ctx) {
     await ctx.fill('#edenCookie', `_eden_session_production=${eden.cookie}`);
     await ctx.evaluate(`document.querySelector('#edenSet [data-eden="save"]').click()`);
 
-    await ctx.waitFor(`/Signed in as Me Myself/.test(document.querySelector('#edenSessionRow')?.textContent || '')`, {
+    await ctx.waitFor(`/as Me Myself/.test(document.querySelector('#edenSessionRow')?.textContent || '')`, {
       what: 'who Eden says you are',
     });
 
+    // logged in: a green mark, who as under it, Sign out in red, the box gone
+    out.session = await ctx.evaluate(`({
+      words: [...document.querySelectorAll('#edenSessionRow .sl > *')].map(el => el.textContent),
+      mark: !!document.querySelector('#edenSessionRow .edmark'),
+      out: document.querySelector('#edenSessionRow .btn.danger')?.textContent,
+      box: !!document.querySelector('#edenCookie'),
+    })`);
+
+    ctx.assert.deepEqual(out.session, {
+      words: ['Logged in', 'as Me Myself'],
+      mark: true,
+      out: 'Sign out',
+      box: false,
+    });
+
     out.usual = await ctx.evaluate(`document.querySelector('#edenSet .edus').textContent`);
-    ctx.assert.match(out.usual, /Spot 3 3×.*Spot 2 2×/, 'your usual desks, most booked first');
-    ctx.assert.equal(await ctx.evaluate(`document.querySelector('#edenCookie').value`), '', 'the box empties');
+    ctx.assert.match(out.usual, /Spot 3 · 2nd Floor 3×.*Spot 2 · 2nd Floor 2×/, 'your usual desks, most booked first');
 
     ctx.assert.deepEqual(
       await ctx.evaluate(`[...document.querySelectorAll('#edenSet .srow')].slice(0, 2).map(row => row.id)`),
@@ -285,7 +301,106 @@ export default async function (ctx) {
 
     ctx.assert.equal(eden.made.at(-1).op, 'cancel');
 
-    // an office with no map: its desks free, as chips
+    // your floor, and the bar's words: Settings › Eden
+    await click('#sbRight .clock');
+    await ctx.waitFor(`document.querySelector('#edenp').hidden`, { what: 'the card put away' });
+
+    const bookNext = await ctx.evaluate(
+      `fetch('/api/eden', { method: 'POST', headers: { 'x-peix-key': window.PEIX_KEY, 'content-type': 'application/json' }, body: JSON.stringify({ act: 'book', date: '${next}', desk: 'desk-hq-2' }) }).then(r => r.status)`,
+    );
+
+    ctx.assert.equal(bookNext, 200, 'Spot 2 yours on the next office day');
+
+    await ctx.waitFor(`document.querySelector('#sbDesk')?.textContent === 'Tomorrow: Spot 2'`, {
+      what: 'the bar on it',
+    });
+
+    await ctx.cmd('Comma');
+    await ctx.waitFor(`document.querySelector('#settings').open`, { what: 'the settings' });
+    await ctx.evaluate(`document.querySelector('#settings .stabs [data-tab="eden"]').click()`);
+
+    const choose = (id, value) =>
+      ctx.evaluate(
+        `(field => { if (field.type === 'checkbox') field.checked = ${JSON.stringify(value)}; else field.value = ${JSON.stringify(value)}; field.dispatchEvent(new Event('change', { bubbles: true })); })(document.querySelector('#${id}'))`,
+      );
+
+    const bar = () =>
+      ctx.evaluate(`({
+        words: document.querySelector('#sbDesk span')?.textContent ?? null,
+        amber: document.querySelector('#sbDesk').classList.contains('lacks'),
+        now: document.querySelector('#edenSet .sgf .edbarnow')?.textContent ?? null,
+      })`);
+
+    out.floors = await ctx.evaluate(`[...document.querySelectorAll('#edenFloor option')].map(o => o.textContent)`);
+    ctx.assert.deepEqual(out.floors, ['Your usual desk’s', '2nd Floor', '3rd Floor']);
+    await choose('edenFloor', '3rd Floor');
+
+    await ctx.waitFor(
+      `fetch('/api/config', { headers: { 'x-peix-key': window.PEIX_KEY } }).then(r => r.json()).then(c => c.eden?.floor === '3rd Floor')`,
+      { what: 'your floor in the setup' },
+    );
+
+    out.bar = [await bar()];
+    await choose('eb-edenFloorOn', true);
+    out.bar.push(await bar());
+    await choose('eb-edenDay', 'never');
+    out.bar.push(await bar());
+    await choose('eb-edenWarn', false);
+    out.bar.push(await bar());
+    await choose('eb-edenShow', 'icon');
+    out.bar.push(await bar());
+
+    ctx.assert.deepEqual(out.bar, [
+      { words: 'Tomorrow: Spot 2', amber: true, now: 'Tomorrow: Spot 2' }, // the day after it has none: a dot
+      { words: 'Tomorrow: Spot 2 · 2nd Floor', amber: true, now: 'Tomorrow: Spot 2 · 2nd Floor' },
+      { words: 'Spot 2 · 2nd Floor', amber: true, now: 'Spot 2 · 2nd Floor' },
+      { words: 'Spot 2 · 2nd Floor', amber: false, now: 'Spot 2 · 2nd Floor' },
+      { words: null, amber: false, now: null },
+    ]);
+
+    ctx.assert.deepEqual(
+      await ctx.evaluate(
+        `[document.querySelector('#eb-edenDay').disabled, document.querySelector('#edenSet .sgrp:last-child .sgf')?.textContent]`,
+      ),
+      [true, 'As it reads now: the icon alone.'],
+      'the icon alone: the words’ choices off',
+    );
+
+    await ctx.shot(
+      '5-bar-settings',
+      await ctx.evaluate(
+        `(r => ({ x: r.left, y: r.top, width: r.width, height: r.height }))(document.querySelector('#settings').getBoundingClientRect())`,
+      ),
+    );
+
+    await choose('eb-edenShow', 'today');
+    await ctx.evaluate(`document.querySelector('#settings').close()`);
+
+    // the card on today: your floor, none of yours free there — nothing picked
+    await click('#sbDesk');
+    await ctx.waitFor(`!!document.querySelector('#edenp .edmap')`, { what: 'the card again' });
+
+    const floorShown = () =>
+      ctx.evaluate(`({
+        floor: document.querySelector('#edenp .edfloors [aria-pressed="true"]')?.firstChild.textContent,
+        say: document.querySelector('#edenp .edsay').textContent,
+        book: !!document.querySelector('#edenp .btn.go'),
+      })`);
+
+    out.onFloor = [await floorShown()];
+    await click(`#edenp .edday[data-date="${next}"]`);
+    await ctx.waitFor(`!!document.querySelector('#edenp .seat.me')`, { what: 'the next day: your desk' });
+    out.onFloor.push(await floorShown());
+
+    ctx.assert.deepEqual(out.onFloor, [
+      { floor: '3rd Floor', say: 'Pick a free desk', book: false },
+      { floor: '2nd Floor', say: 'Spot 2 · yours', book: false }, // your desk elsewhere that day: its floor
+    ]);
+
+    await click('#edenp .edcancel');
+    await ctx.waitFor(`!document.querySelector('#edenp .seat.me')`, { what: 'Spot 2 let go' });
+
+    // an office with no map: its desks free, as chips; another office, no floor of yours
     await ctx.evaluate(
       `(s => { s.value = 'Harbour'; s.dispatchEvent(new Event('change', { bubbles: true })); })(document.querySelector('#edenp [data-office]'))`,
     );

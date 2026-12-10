@@ -111,7 +111,7 @@ export async function setupRoutes(req, res, url, path) {
     if (JSON.stringify(setup.lunch ?? null) !== lunchWas) lunchSetupChanged(lunchWas);
     if (JSON.stringify(setup.music ?? null) !== musicWas) musicSetupChanged(musicWas);
     if (JSON.stringify(setup.car ?? null) !== carWas) carSetupChanged(carWas);
-    if (JSON.stringify(setup.eden ?? null) !== edenWas) edenSetupChanged();
+    if (JSON.stringify(setup.eden ?? null) !== edenWas) edenSetupChanged(edenWas);
     if (JSON.stringify(setup.prs ?? null) !== prsWas) tiesSoon(); // the second opinion switched: the ties it may settle
     const failed = saveConfig();
 
