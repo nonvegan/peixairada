@@ -291,6 +291,34 @@ test(
       await image(`/api/eden/pic/${summary.people['cust-0'].pic}`);
       assert.equal(eden.calls['GET /pic'], 1, 'fetched once');
 
+      // the look kept for the next start (2026-12-10): 0600, never the cookie; restarted, it is the first thing said —
+      // the days, the floors, the faces — while Eden is asked again
+      const kept = join(srv.dir, 'eden-look.json');
+
+      assert.equal(statSync(kept).mode & 0o777, 0o600);
+      assert.ok(!readFileSync(kept, 'utf8').includes('fake-eden-session'), 'no cookie in it');
+      eden.slow(1500);
+      await srv.restart();
+      const first = (await srv.api('api/eden')).body;
+
+      assert.deepEqual(
+        [first.at, first.days, first.floors, first.people, first.usual, first.office],
+        [summary.at, summary.days, summary.floors, summary.people, summary.usual, summary.office],
+      );
+
+      got = await image(`/api/eden/pic/${summary.people['cust-0'].pic}`);
+      assert.deepEqual([got.status, got.type], [200, 'image/png'], 'a face kept, fetched again');
+      eden.slow(0);
+
+      summary = await waitFor(
+        async () => {
+          const body = (await srv.api('api/eden')).body;
+
+          return !body.busy && body.at > first.at && body;
+        },
+        { what: 'the first look after the restart' },
+      );
+
       // booked: your seat, and your face on it
       const res = await srv.post('api/eden', { act: 'book', date: next, desk: 'desk-hq-2' });
 
@@ -507,6 +535,7 @@ test(
       assert.equal(res.status, 200);
       assert.equal(res.body.set, false);
       assert.equal(existsSync(file), false);
+      assert.equal(existsSync(join(srv.dir, 'eden-look.json')), false, 'what it knew, forgotten');
     } finally {
       await srv.stop();
       await eden.close();
