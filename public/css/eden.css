@@ -286,6 +286,162 @@
   text-underline-offset: 2px;
 }
 
+/* the map (2026-12-10): a floor's plan in the ink (the server sends its ink alone, as alpha), a seat at each desk —
+   a face where someone sits, a dot where it is free, the one picked in the accent — and the seat's line under it */
+#edenp.wide {
+  width: 500px;
+}
+/* larger (prefs.edenBig): as wide as the window lets it, the seats bigger */
+#edenp.wide.big {
+  --seat: 28px;
+  width: min(940px, calc(100vw - 16px));
+}
+#edenp .edfloors {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+#edenp .edfloors > span {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+#edenp .edfloors > b {
+  padding-left: 2px;
+  color: var(--ink);
+  font-size: var(--fs-xs);
+}
+#edenp .edbig {
+  margin-left: auto;
+}
+#edenp .edfloors > span button {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 3px 8px;
+  border: 1px solid transparent;
+  border-radius: var(--r-3);
+  background: none;
+  font: inherit;
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: inherit;
+  cursor: pointer;
+}
+#edenp .edfloors > span button:hover {
+  background: var(--ctl);
+}
+#edenp .edfloors > span button[aria-pressed='true'] {
+  background: var(--ctl-hi);
+  color: var(--ink);
+}
+#edenp .edfloors i {
+  font-style: normal;
+  font-weight: 400;
+  color: var(--muted);
+}
+#edenp .edmap {
+  --tall: 300px;
+  position: relative;
+  width: min(100%, calc(var(--tall) * var(--ar)));
+  aspect-ratio: var(--ar);
+  margin-inline: auto;
+  border-radius: var(--r-3);
+  background: color-mix(in srgb, var(--ink) 3%, transparent);
+}
+#edenp.big .edmap {
+  --tall: clamp(300px, calc(100vh - 340px), 560px);
+}
+#edenp .edplan {
+  position: absolute;
+  inset: 0;
+  background: var(--ink);
+  opacity: 0.42;
+  -webkit-mask: var(--plan) center / 100% 100% no-repeat;
+  mask: var(--plan) center / 100% 100% no-repeat;
+}
+#edenp .seat {
+  position: absolute;
+  translate: -50% -50%;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 50%;
+  font: inherit;
+}
+#edenp .seat.off {
+  width: 7px;
+  height: 7px;
+  background: color-mix(in srgb, var(--muted) 50%, transparent);
+}
+#edenp .seat.free {
+  width: calc(var(--seat, 22px) * 0.6);
+  height: calc(var(--seat, 22px) * 0.6);
+  border: 2px solid var(--panel);
+  background: var(--idle);
+  cursor: pointer;
+}
+#edenp .seat.free.usual {
+  box-shadow: 0 0 0 1.5px var(--idle);
+}
+#edenp .seat.free:hover:not(:disabled) {
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--idle) 45%, transparent);
+}
+#edenp .seat.free[aria-pressed='true'] {
+  z-index: 2;
+  width: calc(var(--seat, 22px) * 0.78);
+  height: calc(var(--seat, 22px) * 0.78);
+  background: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 35%, transparent);
+}
+#edenp .seat.free:disabled {
+  cursor: default;
+}
+#edenp :is(.seat.who, .seat.me) {
+  z-index: 1;
+  width: var(--seat, 22px);
+  height: var(--seat, 22px);
+  border: 1.5px solid var(--panel);
+  background: var(--ctl-hi);
+  color: var(--ink);
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+#edenp .seat.own {
+  opacity: 0.6; /* someone's for good, not booked that day */
+}
+#edenp .seat.me {
+  z-index: 3;
+  width: calc(var(--seat, 22px) + 4px);
+  height: calc(var(--seat, 22px) + 4px);
+  border: 2px solid var(--accent);
+}
+#edenp .seat img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  -webkit-user-drag: none;
+}
+#edenp .edseat {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 26px;
+}
+#edenp .edsay {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink);
+  font-weight: 600;
+}
+
 /* Settings › Eden */
 #edenSet .edsess,
 #edenSet .edrem {
