@@ -840,9 +840,8 @@ function renderBar() {
     );
   }
 
+  right.push(...edenSeg()); // your desk (2026-12-10), before the machine (2026-12-11)
   if (stat.length) right.push(`<span class="seg">${stat.join('')}</span>`);
-
-  right.push(...edenSeg()); // your desk (2026-12-10)
 
   if (!usage.off) {
     const ws = (usage.data?.windows || []).filter(win => !uGrant(win));

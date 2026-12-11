@@ -57,7 +57,8 @@ function alphaOf(png) {
   return { width, height, at };
 }
 
-/** A white image with a black line across at `line`, a palette PNG of 8 bits unless said otherwise. */
+/** A white image with a black line across at `line`, a palette PNG of 8 bits unless said otherwise.
+ *  @param {{ width: number, height: number, line: number, kind?: number | 'mixed' }} shape */
 function plan({ width, height, line, kind = 0 }) {
   const rows = Array.from({ length: height }, (_, py) => new Uint8Array(width).fill(py === line ? 1 : 0));
 
@@ -74,7 +75,7 @@ function plan({ width, height, line, kind = 0 }) {
 }
 
 test('every row filter undone: a line one pixel wide, in a box twelve times as large, is still a line', async () => {
-  for (const kind of [0, 1, 2, 3, 4, 'mixed']) {
+  for (const kind of /** @type {(number | 'mixed')[]} */ ([0, 1, 2, 3, 4, 'mixed'])) {
     const png = plan({ width: 1200, height: 600, line: 300, kind });
     const out = alphaOf((await planInk(png, { x0: 0, y0: 0, x1: 1200, y1: 600 }, 100)).png);
 

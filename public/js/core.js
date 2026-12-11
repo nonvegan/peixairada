@@ -221,7 +221,8 @@ const prefs = {
   focusSince: 0,
   usageView: {}, // a usage graph's view per window kind (2026-12-02): { span: 'far' | 'whole', fit: true | false }
   edenBig: false, // the desk's map large (2026-12-10)
-  edenParts: ['desk', 'today', 'day', 'lack', 'left'], // what the desk on the bar shows (2026-12-10; EDEN_PARTS)
+  edenParts: ['desk', 'day', 'lack', 'left'], // what the desk on the bar shows (2026-12-10; EDEN_PARTS)
+  edenUntil: '18:00', // the bar and the card on today till then, the next office day after (2026-12-11)
 };
 
 try {

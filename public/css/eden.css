@@ -82,8 +82,10 @@
 #edenp .edat {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 2px;
   margin-left: auto;
+  font-size: var(--fs-2xs);
+  font-weight: 500;
   text-transform: none;
   letter-spacing: 0;
 }
@@ -194,7 +196,7 @@
   color: var(--ink);
 }
 #edenp .edday.today span {
-  color: var(--muted); /* not in today: nothing to do about it now */
+  color: var(--muted); /* today, past Settings › Eden's hour: nothing to do about it now */
 }
 #edenp .edday s {
   width: 70%;
@@ -274,22 +276,12 @@
 }
 #edenp .edfoot {
   display: flex;
-  align-items: baseline;
+  align-items: center;
+  min-height: 22px;
 }
-#edenp .edfoot button {
-  margin-left: auto;
-  padding: 0;
-  border: 0;
-  background: none;
-  font: inherit;
-  font-size: var(--fs-xs);
-  color: var(--muted);
-  cursor: pointer;
-}
-#edenp .edfoot button:hover {
-  color: var(--ink);
-  text-decoration: underline;
-  text-underline-offset: 2px;
+/* Settings › Eden, the car's way (2026-12-11) */
+#edenp .edfoot .cib {
+  margin: -4px -4px -4px auto;
 }
 
 /* the map (2026-12-10): a floor's plan in the ink (the server sends its ink alone, as alpha), a seat at each desk —
@@ -482,42 +474,6 @@
   font-size: var(--fs-xs);
   font-style: normal;
   font-weight: 650;
-}
-/* what the bar shows, as it reads now: the segment's look, out of the bar */
-#edenSet .edprev {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  min-height: 22px;
-  padding: 0 8px;
-  border-radius: var(--r-3);
-  background: var(--ctl);
-  color: var(--muted);
-  font-size: var(--fs-xs);
-  white-space: nowrap;
-}
-#edenSet .edprev .ic {
-  width: 14px;
-  height: 14px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.5;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-#edenSet .edprev b {
-  color: var(--ink);
-  font-weight: 650;
-}
-#edenSet .edprev.lacks:not(:has(b)) {
-  color: var(--working-ink);
-}
-#edenSet .edprev .ddot {
-  width: 6px;
-  height: 6px;
-  margin-left: -2px;
-  border-radius: 50%;
-  background: var(--working);
 }
 #edenSet code {
   font-size: 0.95em;
