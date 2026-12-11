@@ -26,14 +26,14 @@ const uTidy = win => ({
   ...(win.startsAt ? { startsAt: uMinuteIso(win.startsAt) } : {}),
 });
 
-// Each window's name on the bar, spelled (2026-12-14, the proposal's named windows; a letter each before — 5H, W, F, $):
-// the session's length, the week, a model's own week by the model's name (Fable), a cap in money by what it is, any
-// other by its label's last word.
-const U_BAR_NAME = { five_hour: '5h', seven_day: 'week', extra_usage: 'extra' };
+// Each window's tag (2026-09-28): the window's length, or a model's initial for its own week (F for Fable), CR for a
+// credit grant — and $ for a cap counted in money (2026-10-08: a plan's monthly spend cap, extra usage). 5H the session,
+// back (2026-11-29); W the week (2026-12-03, 1W before).
+const USAGE_SHORT = { five_hour: '5H', seven_day: 'W', seven_day_opus: 'O', seven_day_sonnet: 'S', cinder_cove: 'CR' };
 
-const uBarName = win =>
-  U_BAR_NAME[win.key] ||
-  (/^spend:/.test(win.key || '') ? 'spend' : String(win.label).split(' · ').pop().trim() || 'usage');
+const uShort = win =>
+  USAGE_SHORT[win.key] ||
+  (win.limit != null ? '$' : (String(win.label).split(' · ').pop().trim()[0] || '?').toUpperCase());
 
 /** An amount in the window's currency — whole units from 100 up, cents under. */
 const uMoney = (amount, cur = 'USD', whole = amount >= 100) => {
@@ -945,7 +945,7 @@ function uCreditsHtml() {
 /** Ask now (2026-12-10): past the interval, the server's wait after a failure — a Retry-After too — and a login it
  *  holds back; aria-disabled while it asks, so the keys stay on it. */
 const uRefresh = () =>
-  `<button type="button" class="uref${usage.refreshing ? ' busy' : ''}" data-uref title="Ask for the numbers now, past any wait" aria-label="Ask for the plan usage now"${usage.refreshing ? ' aria-disabled="true"' : ''}>${ICON.reload}</button>`;
+  `<button type="button" class="cib uref${usage.refreshing ? ' busy' : ''}" data-uref title="Ask for the numbers now, past any wait" aria-label="Ask for the plan usage now"${usage.refreshing ? ' aria-disabled="true"' : ''}>${ICON.reload}</button>`;
 
 const uErrHtml = () =>
   usage.err
@@ -958,18 +958,18 @@ function usagePanel() {
 
   if (!ws.length) {
     return usage.err && !usage.off
-      ? `<div class="sbpanel upan"><div class="uhd"><span>plan usage</span><span>${usage.refreshing ? 'asking…' : 'no numbers yet'}${uRefresh()}</span></div>${uErrHtml()}</div>`
+      ? `<div class="sbpanel upan" role="dialog" aria-label="Plan usage" tabindex="-1"><div class="uhd"><span>plan usage</span><span>${usage.refreshing ? 'asking…' : 'no numbers yet'}${uRefresh()}</span></div>${uErrHtml()}</div>`
       : '';
   }
 
   const verdict = uVerdict(ws.filter(win => !uGrant(win)));
 
-  const asked = usage.data.fetchedAt ? hhmm(usage.data.fetchedAt) : '';
+  const asked = usage.data.fetchedAt ? whenPast(usage.data.fetchedAt) : ''; // as a card over the bar says it (2026-12-11)
 
-  return `<div class="sbpanel upan" role="dialog" aria-label="Plan usage" tabindex="-1"><div class="uhd"><span>plan usage</span><span>${usage.refreshing ? 'asking…' : usage.err ? `kept from ${esc(asked)}` : `asked ${esc(asked)}`}${uRefresh()}</span></div>${uErrHtml()}${verdict ? `<div class="uverd"><b>${esc(verdict.head)}</b><span>${esc(verdict.say)}</span></div>` : ''}<div class="uws">${uRows(ws)}</div>${uTrackHtml()}${uGraphHtml(
+  return `<div class="sbpanel upan" role="dialog" aria-label="Plan usage" tabindex="-1"><div class="uhd"><span>plan usage</span><span>${usage.refreshing ? 'asking…' : usage.err ? `kept from ${esc(asked)}` : `as of ${esc(asked)}`}${uRefresh()}</span></div>${uErrHtml()}${verdict ? `<div class="uverd"><b>${esc(verdict.head)}</b><span>${esc(verdict.say)}</span></div>` : ''}<div class="uws">${uRows(ws)}</div>${uTrackHtml()}${uGraphHtml(
     ws.filter(win => !uGrant(win)),
     verdict?.win,
-  )}${uProductsHtml()}${uProjectsHtml()}${uCreditsHtml()}</div>`;
+  )}${uProductsHtml()}${uProjectsHtml()}<div class="ufoot">${uCreditsHtml()}<button type="button" class="cib" data-uset title="Settings › Usage" aria-label="Settings">${ICON.tune}</button></div></div>`;
 }
 
 /** What is not tracked, said once, with the way there (2026-12-01): each kind is off until turned on. */
