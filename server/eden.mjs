@@ -280,7 +280,9 @@ export function edenRestore(now = Date.now()) {
 
   try {
     look = JSON.parse(readFileSync(LOOK_FILE, 'utf8'));
-  } catch {}
+  } catch {
+    // none kept, or not readable: the first tick asks Eden
+  }
 
   if (!look || typeof look !== 'object' || !Array.isArray(look.days)) return;
   const list = value => (Array.isArray(value) ? value : []);
@@ -953,7 +955,7 @@ export async function edenRoute(req, res, url, path) {
     await edenLook({ history: true });
     return json(res, eden.signedOut ? 401 : 200, {
       ...edenSummary(),
-      ...(eden.signedOut && { error: 'Eden did not take that cookie' }),
+      ...(eden.signedOut ? { error: 'Eden did not take that cookie' } : {}),
     });
   }
 
