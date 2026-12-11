@@ -210,9 +210,6 @@ function carSeg() {
 }
 
 // ---- the card ----------------------------------------------------------------------------------------------------------------
-/** A time gone by: the minute today, the day before it else. */
-const whenPast = ts => (dayOf(ts) === 'Today' ? hhmm(ts) : `${dayOf(ts)} ${hhmm(ts)}`);
-
 // the marks of what can be pressed and of the log, in no colour: lit is the ink (2026-12-08)
 const CAR_ICON = {
   moon: '<path d="M13 9.5A5.5 5.5 0 0 1 6.5 3 5.5 5.5 0 1 0 13 9.5Z"/>',
@@ -728,6 +725,7 @@ function carReady() {
 
 function carOpen() {
   if (carUi.open || !carReady()) return;
+  barCardsClose('car'); // one card over the bar at a time
   carUi.open = true;
   carUi.err = null;
   carUi.opener = document.activeElement !== document.body ? document.activeElement : null;
@@ -969,19 +967,19 @@ for (const gone of ['pointerup', 'pointercancel']) {
   });
 }
 
-// the card put away by a click anywhere else, or esc — before the board's own esc (window's capture runs first). By id:
-// the segment clicked is drawn anew under the click, and the path holds the node that was
+// one of the cards over the bar (status-bar.js): a click anywhere else puts it away
+barCard('car', () => carUi.open && carClose(), ['carp', 'sbCar']);
+
+// its segment opens and closes it, or wakes the car; esc puts it away — before the board's own esc (window's capture runs
+// first). By id: the segment clicked is drawn anew under the click, and the path holds the node that was
 document.addEventListener('click', event => {
   const path = event.composedPath();
 
-  if (path.some(el => el.id === 'sbCar')) {
-    if (path.some(el => el.classList?.contains('czz')) && !carUi.ask && !state.car?.doing) carWakeAsk();
-    else if (carUi.open) carClose(true);
-    else carOpen();
-    return;
-  }
-
-  if (carUi.open && !path.some(el => ['carp', 'ctxm'].includes(el.id))) carClose();
+  if (!path.some(el => el instanceof Element && el.id === 'sbCar')) return;
+  if (path.some(el => el instanceof Element && el.classList.contains('czz')) && !carUi.ask && !state.car?.doing) {
+    carWakeAsk();
+  } else if (carUi.open) carClose(true);
+  else carOpen();
 });
 
 addEventListener(
@@ -1225,7 +1223,9 @@ $('#carDays').addEventListener('pointermove', carHover);
 $('#carDays').addEventListener('pointerleave', carHover);
 
 // ---- called --------------------------------------------------------------------------------------------------------------------
-/** The launcher's rows: the car, and what can be pressed now. */
+/** @typedef {{ name: string, sub?: string, hint?: string, fn: () => void }} CarRow */
+
+/** The launcher's rows: the car, and what can be pressed now. @returns {CarRow[]} */
 function carRows() {
   const said = state.car;
 
@@ -1236,6 +1236,7 @@ function carRows() {
   const { car, can } = said;
   const name = said.name || 'the car';
 
+  /** @type {CarRow[]} */
   const rows = [
     {
       name: `${said.name || 'The car'} — its battery’s last days`,

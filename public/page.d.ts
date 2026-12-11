@@ -73,6 +73,8 @@ interface Window {
   // What the app's shell calls (mac/Sources/), each by its name on the window.
   peixDrop: (paths: unknown) => boolean;
   peixMute: (id: string) => void;
+  /** The app's notification about the car, clicked: its card opens (car.js). */
+  peixCar: () => void;
   peixDone: (id: string) => void;
   peixReply: (id: string, text: string, at: string) => Promise<boolean>;
   peixDragging: (on: boolean) => void;

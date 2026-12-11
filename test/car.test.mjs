@@ -183,14 +183,14 @@ const knock = port =>
       resolve('open');
     });
 
-    socket.on('error', error => resolve(error.code));
+    socket.on('error', error => resolve(/** @type {NodeJS.ErrnoException} */ (error).code));
   });
 
 test('the sign-in’s listener is there while one waits, and at no other time', async () => {
   const other = createServer();
 
-  await new Promise(resolve => other.listen(0, '127.0.0.1', resolve));
-  const { port } = other.address();
+  await /** @type {Promise<void>} */ (new Promise(resolve => other.listen(0, '127.0.0.1', resolve)));
+  const { port } = /** @type {import('node:net').AddressInfo} */ (other.address());
   const { tesla, srv } = await board({}, { TESLA_REDIRECT_PORT: String(port) });
 
   await setUpApp(srv, tesla);

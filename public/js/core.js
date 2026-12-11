@@ -327,7 +327,9 @@ if (!prefs.pinned) {
 
 // the car's segment was one of three looks for a day (2026-12-08): its parts, then
 if ('carSeg' in prefs) {
-  if (['range', 'cabin'].includes(prefs.carSeg)) prefs.carParts = ['battery', 'pct', prefs.carSeg, 'doing'];
+  const was = String(prefs.carSeg);
+
+  if (['range', 'cabin'].includes(was)) prefs.carParts = ['battery', 'pct', was, 'doing'];
   delete prefs.carSeg;
 }
 
