@@ -30,6 +30,8 @@ test('cleanSetup: Nectar on or off, its drafts and alerts, the usual points and 
   });
 
   assert.deepEqual(cleanSetup({ nectar: { on: true, monthEnd: false } }, true).setup.nectar, { monthEnd: false });
+  assert.deepEqual(cleanSetup({ nectar: { namePrs: false } }, true).setup.nectar, { namePrs: false });
+  assert.deepEqual(cleanSetup({ nectar: { namePrs: true } }, true).setup.nectar, {});
 
   // how Claude writes (2026-12-11): warm unsaid, one of the board's styles, or yours in your words
   assert.deepEqual(cleanSetup({ nectar: { style: 'warm' } }, true).setup.nectar, {});
@@ -352,6 +354,32 @@ test(
       assert.equal(res.body.why, 'Thanks for the careful review on widgets#412 #nice');
       assert.equal(nectar.sent.length, 2, 'a draft sends nothing');
       assert.equal((await srv.post('api/nectar', { act: 'draft', name: 'Nobody Known' })).status, 502);
+
+      // Drafts name the PR off, whatever the style: the prompt holds the PR's title, never its ref
+      await srv.api('api/config', {
+        method: 'PUT',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ nectar: { namePrs: false } }),
+      });
+
+      writeFileSync(
+        join(srv.dir, 'reader.json'),
+        JSON.stringify({
+          reads: {
+            'widgets#412': { why: 'Thanks for the review on widgets#412' },
+            'name no pull request': { why: 'Thanks for the careful ledger rounding review' },
+          },
+        }),
+      );
+
+      res = await srv.post('api/nectar', {
+        act: 'draft',
+        name: 'Ada Lopes',
+        prs: [{ label: 'widgets#412', title: 'Ledger rounding', did: ['approved'] }],
+      });
+
+      assert.equal(res.status, 200, JSON.stringify(res.body));
+      assert.equal(res.body.why, 'Thanks for the careful ledger rounding review');
 
       // your why improved by claude -p in the style Settings › Nectar says, yours in your own words: never sent
       // (2026-12-11). The fake reader answers only a prompt that holds the style's words.
