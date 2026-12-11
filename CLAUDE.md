@@ -182,6 +182,10 @@ node scripts/team-probe.mjs [min]  # a teammate's kind wrong in Space, read-only
   hidden chat resumed every round; a PR is one loop's (`reviewerOf`). **A round never posts, sends or pushes**: it ends
   in a question (`ask`), the board does what you press. Only a clean environment rebase is pushed unasked, by lease.
   `lib/loopgate/` holds its limits, not the prompt (`may`). → `goals.test.mjs`, `loopgate.test.mjs`
+* **Music is a remote** (`server/music.mjs`): Spotify's Web API (its token in `<state dir>/spotify-token`, 0600) or YouTube Music
+  by MPRIS or the pane's tab, asked only while a page listens. **Every field a source says goes through
+  `music-said.mjs`**; covers only from `COVER_HOSTS`. The library is read when asked (`music-library.mjs`). No control
+  is drawn twice (`stripHas`). → `music*.test.mjs`, `music-*.mjs`
 
 ## The page
 
