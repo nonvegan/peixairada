@@ -117,36 +117,12 @@
   color: var(--pr-open);
 }
 #nectarp .nxat {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 2px;
   margin-left: auto;
-  font-size: var(--fs-xs);
-}
-#nectarp .nxre {
-  display: grid;
-  place-items: center;
-  width: 22px;
-  height: 22px;
-  padding: 0;
-  border: 1px solid transparent;
-  border-radius: var(--r-2);
-  background: none;
-  color: inherit;
-  cursor: pointer;
-}
-#nectarp .nxre:hover:not(:disabled) {
-  background: var(--ctl);
-  color: var(--ink);
-}
-#nectarp .nxre .ic {
-  width: 13px;
-  height: 13px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.5;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+  font-size: var(--fs-2xs);
+  font-weight: 500;
 }
 #nectarp :is(.nxerr, .nxwarn) {
   padding: 5px 8px;
@@ -160,7 +136,6 @@
   justify-items: start;
   background: color-mix(in srgb, var(--working) 16%, transparent);
 }
-#nectarp .nxline b,
 #nectarp .nxfoot b {
   color: var(--ink);
   font-variant-numeric: tabular-nums;
@@ -287,7 +262,7 @@
 }
 #nectarp textarea {
   width: 100%;
-  min-height: 44px;
+  min-height: 38px;
   padding: 5px 7px;
   resize: vertical;
   line-height: 1.4;
@@ -332,8 +307,11 @@
   font-size: var(--fs-xs);
 }
 #nectarp .nxgets {
+  margin: 0;
+  overflow: hidden;
   font-size: var(--fs-xs);
-  overflow-wrap: anywhere;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 #nectarp .nxgets code {
   padding: 1px 4px;
@@ -341,13 +319,25 @@
   background: var(--ctl);
   color: var(--ink);
 }
+/* one row (2026-12-11): what Nectar will read over what Send still wants, then Send at the right end, as a dialog's
+   action */
 #nectarp .nxgo {
   display: flex;
   align-items: center;
   gap: 10px;
 }
+#nectarp .nxsum {
+  display: grid;
+  flex: 1;
+  gap: 1px;
+  min-width: 0;
+}
 #nectarp .nxgo small {
   font-size: var(--fs-xs);
+}
+/* what Send still wants, said beside it (2026-12-11) */
+#nectarp .nxgo small.wants {
+  color: var(--ink);
 }
 #nectarp .btn.go {
   background: var(--accent);
@@ -356,10 +346,6 @@
 }
 #nectarp .btn.go:hover:not(:disabled) {
   background: color-mix(in srgb, var(--accent) 85%, white);
-}
-#nectarp .btn.go kbd {
-  font: inherit;
-  opacity: 0.7;
 }
 #nectarp .btn.sm {
   padding: 2px 8px;
@@ -371,11 +357,26 @@
 }
 
 /* who helped you: a face, a name and what they did, a Tip */
+/* under To since 2026-12-11: the first few, then more */
 #nectarp .nxhelped {
   display: grid;
-  gap: 4px;
-  padding-top: 8px;
-  border-top: 1px solid var(--line);
+  gap: 2px;
+  margin: -2px 0 0 66px;
+}
+#nectarp .nxmore {
+  justify-self: start;
+  padding: 1px 6px;
+  border: 1px solid transparent;
+  border-radius: var(--r-2);
+  background: none;
+  font: inherit;
+  font-size: var(--fs-xs);
+  color: var(--muted);
+  cursor: pointer;
+}
+#nectarp .nxmore:hover {
+  background: var(--ctl);
+  color: var(--ink);
 }
 #nectarp .nxhelped h6 {
   margin: 0 0 2px;
@@ -484,17 +485,6 @@
   display: block;
   color: var(--ink);
 }
-#nectarp .nxfoot {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding-top: 8px;
-  border-top: 1px solid var(--line);
-  font-size: var(--fs-xs);
-}
-#nectarp .nxfoot .btn {
-  margin-left: auto;
-}
 #nectarp .nxempty {
   font-size: var(--fs-xs);
 }
@@ -577,4 +567,113 @@
 }
 #nectarSet .nxhow[data-how='guess'] {
   color: var(--working-ink);
+}
+
+/* what is left to give, as the car says its state: the number, then when the rest goes (2026-12-11) */
+#nectarp .nxleft {
+  display: grid;
+  gap: 1px;
+}
+#nectarp .nxleft b {
+  color: var(--ink);
+  font-size: var(--fs-md);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+#nectarp .nxleft span {
+  font-size: var(--fs-xs);
+}
+/* To: the chips and the box as one field */
+#nectarp .nxbox {
+  padding: 2px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-3);
+  background: var(--bg);
+}
+#nectarp .nxbox .nxfind {
+  border-color: transparent;
+  background: none;
+}
+#nectarp .nxbox .nxfind:focus {
+  outline: none;
+}
+#nectarp .nxbox:focus-within {
+  border-color: var(--accent);
+}
+/* the foot, as the car's: small print, then its buttons */
+#nectarp .nxfoot {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding-top: 6px;
+  border-top: 1px solid var(--line);
+  font-size: var(--fs-xs);
+}
+#nectarp .nxfoot > span {
+  margin-right: auto;
+}
+#nectarp .nxfoot .cib {
+  margin: -4px -4px -4px 4px;
+}
+/* an @ in the why (2026-12-11): the people it could be, under the box */
+#nectarp .nxrow.why {
+  position: relative;
+}
+#nectarp .nxment {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 1px;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-3);
+  background: var(--panel);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18);
+}
+#nectarp .nxment[hidden] {
+  display: none;
+}
+#nectarp .nxment button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 3px 6px;
+  border: 1px solid transparent;
+  border-radius: var(--r-2);
+  background: none;
+  font: inherit;
+  color: var(--muted);
+  text-align: left;
+  cursor: pointer;
+}
+#nectarp .nxment button:hover,
+#nectarp .nxment button[aria-selected='true'] {
+  background: var(--ctl-hi);
+  color: var(--ink);
+}
+#nectarp .nxment i {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--nxtrack);
+  color: var(--ink);
+  font-size: var(--fs-2xs);
+  font-style: normal;
+}
+#nectarp .nxment b {
+  color: var(--ink);
+  font-weight: 600;
+}
+#nectarp .nxment small {
+  overflow: hidden;
+  font-size: var(--fs-xs);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+/* a value's row (2026-12-11): the # where a person has their initials */
+#nectarp .nxment i.nxhash {
+  font-size: var(--fs-xs);
+  font-weight: 650;
 }
