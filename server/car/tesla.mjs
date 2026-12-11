@@ -54,8 +54,8 @@ const tesla = {
   login: null, // a sign-in under way: {state, redirect, app, server, timer}
   portTaken: false,
   loginError: null,
-  onSpend: () => {}, // (kind): a call Tesla bills
-  onChange: () => {}, // the sign-in came, went or moved
+  onSpend: /** @type {(kind: string) => void} */ (() => {}), // a call Tesla bills
+  onChange: /** @type {(why: string) => void} */ (() => {}), // the sign-in came, went or moved
 };
 
 /** For car.mjs: who counts the calls, and who hears of a sign-in. */
@@ -508,7 +508,7 @@ export async function teslaLogin() {
 
   await new Promise((resolve, reject) => {
     server.once('error', reject);
-    server.listen(REDIRECT_PORT, '127.0.0.1', resolve);
+    server.listen(REDIRECT_PORT, '127.0.0.1', () => resolve(undefined));
   }).catch(error => {
     if (error.code !== 'EADDRINUSE') throw error;
     tesla.portTaken = true;
@@ -522,7 +522,7 @@ export async function teslaLogin() {
   });
 
   server.on('error', error => console.error('[peixairada] the Tesla sign-in listener:', error.message));
-  const redirect = `http://localhost:${server.address().port}/callback`;
+  const redirect = `http://localhost:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}/callback`;
 
   tesla.portTaken = false;
   tesla.loginError = null;

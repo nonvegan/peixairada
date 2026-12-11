@@ -814,7 +814,9 @@ export function carSetupChanged(was = 'null') {
 
   try {
     before = JSON.parse(was);
-  } catch {}
+  } catch {
+    // not JSON: no setup before, as at the first
+  }
 
   const now = setup.car;
 
