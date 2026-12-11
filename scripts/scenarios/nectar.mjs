@@ -7,7 +7,8 @@
 // Claude's draft into the why, what Nectar will read under it; +10 and #Craft picked, the cost said; Send, Nectar given
 // exactly that, the bar 40, the card saying so with Undo; Undo, the bar 50 again; Received lists Rui's; a new one from
 // Rui comes as an alert, the bar green with it; a face in the people row, right-clicked, offers a shoutout to them; esc
-// puts the card away.
+// puts the card away. Since 2026-12-11: the values' chips denser; Settings › Nectar's style of Claude's writing, your own
+// words in it; Improve rewrites the why in that style, Undo puts yours back.
 import { writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -179,7 +180,31 @@ export default async function (ctx) {
     ctx.assert.deepEqual(out.signedIn, {
       words: ['Signed in', 'as Me Myself · @me'],
       box: false,
-      groups: ['A shoutout', 'Tell me', 'People'],
+      groups: ['A shoutout', 'Claude’s writing', 'Tell me', 'People'],
+    });
+
+    // Claude's writing (2026-12-11): warm at first; your own, a box for your words, kept as you say them
+    ctx.assert.deepEqual(
+      await ctx.evaluate(
+        `[...document.querySelectorAll('#nectarStyle option')].map(o => (o.selected ? '*' : '') + o.textContent)`,
+      ),
+      ['*Warm', 'Short', 'Formal', 'Playful', 'Your own…'],
+    );
+
+    ctx.assert.equal(await ctx.evaluate(`!!document.querySelector('#nectarStyleOwn')`), false);
+
+    await ctx.evaluate(
+      `(s => { s.value = 'own'; s.dispatchEvent(new Event('change', { bubbles: true })); })(document.querySelector('#nectarStyle'))`,
+    );
+
+    await ctx.waitFor(`!!document.querySelector('#nectarStyleOwn')`, { what: 'the box for your words' });
+
+    await ctx.evaluate(
+      `(box => { box.value = 'like a ship captain'; box.dispatchEvent(new Event('change', { bubbles: true })); })(document.querySelector('#nectarStyleOwn'))`,
+    );
+
+    await ctx.waitFor(`/keeping what you said/.test(document.querySelector('#nectarStyleOwnRow')?.textContent || '')`, {
+      what: 'your words kept',
     });
 
     await ctx.shot('settings');
@@ -316,6 +341,50 @@ export default async function (ctx) {
     out.typedPoints = await card();
     ctx.assert.equal(await ctx.evaluate(`document.querySelector('#nxPts').value`), '25');
     ctx.assert.equal(out.typedPoints.send, 'Send 25 to Rui');
+
+    // the values denser (2026-12-11): smaller chips, closer, one row
+    out.dense = await ctx.evaluate(`(chips => ({
+      height: Math.round(chips[0].getBoundingClientRect().height),
+      rows: new Set(chips.map(chip => Math.round(chip.getBoundingClientRect().top))).size,
+      many: document.querySelector('#nectarp .nxmany')?.textContent ?? null,
+    }))([...document.querySelectorAll('#nectarp [data-val]')])`);
+
+    ctx.assert.deepEqual(out.dense, { height: 20, rows: 1, many: null });
+
+    // Improve: the why rewritten by Claude in your style, yours to change; Undo puts yours back (2026-12-11)
+    writeFileSync(
+      readerFile,
+      JSON.stringify({ reads: { 'like a ship captain': { why: 'Steady hands on deck, Rui: thanks for it' } } }),
+    );
+
+    await ctx.fill('#nxWhy', 'thanks Rui for the steady fix');
+    ctx.assert.equal(await ctx.evaluate(`document.querySelector('#nectarp [data-nx="improve"]').disabled`), false);
+    await ctx.evaluate(`document.querySelector('#nectarp [data-nx="improve"]').click()`);
+
+    await ctx.waitFor(`document.querySelector('#nxWhy').value === 'Steady hands on deck, Rui: thanks for it'`, {
+      what: 'the why improved',
+    });
+
+    out.improved = await ctx.evaluate(`({
+      said: document.querySelector('#nectarp .nxrow.why .nxl small')?.textContent,
+      buttons: [...document.querySelectorAll('#nectarp .nxwhyb .btn')].map(b => b.textContent),
+      gets: document.querySelector('#nectarp .nxgets code').textContent,
+    })`);
+
+    ctx.assert.deepEqual(out.improved, {
+      said: ' · rewritten by Claude · your own',
+      buttons: ['Draft again', 'Undo', 'Again'],
+      gets: '@ruisantos +25 Steady hands on deck, Rui: thanks for it #Ownership',
+    });
+
+    await ctx.shot('card-improved');
+    await ctx.evaluate(`document.querySelector('#nectarp [data-nx="unimprove"]').click()`);
+    ctx.assert.equal(await ctx.evaluate(`document.querySelector('#nxWhy').value`), 'thanks Rui for the steady fix');
+
+    ctx.assert.deepEqual(
+      await ctx.evaluate(`[...document.querySelectorAll('#nectarp .nxwhyb .btn')].map(b => b.textContent)`),
+      ['Draft again', 'Improve'],
+    );
 
     // tidied: Rui out, the why empty
     await ctx.evaluate(`document.querySelector('#nectarp [data-drop]').click()`);
