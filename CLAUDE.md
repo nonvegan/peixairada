@@ -142,7 +142,7 @@ npm run scenarios                   # all of them, one at a time, with a verdict
 * **The holder socket is `setEncoding('utf8')` on both ends.**
 * **Every CLI goes through `findBin()`**, `git` included: the app's server has a bare PATH. `<NAME>_BIN` overrides.
   The server's network calls are `gh`, `git` to a checkout's origin, the usage endpoint, Jira, GitHub's REST API for
-  the chat room, Instagram and `claude -p` for lunch, VS Code's update service, and Homebrew for Zed.
+  the chat room, Instagram and `claude -p` for lunch, Tesla, VS Code's update service, and Homebrew for Zed.
 * **The lid switch** runs `pmset -a disablesleep` as root (`lidRuns`). Its setting is the system's: read from
   `pmset -g` (`readPower`), never stored. → `awake.test.mjs`
 * **VS Code Web needs the board's token** (`vsweb-token`). No request carries it unless the listener, checked just
@@ -172,6 +172,10 @@ npm run scenarios                   # all of them, one at a time, with a verdict
   through `chatMd` only. → `chat.test.mjs`
 * **Lunch's picture reader (`claude -p`) is not a chat and only reads** (`ownReader`, `readerArgs`: `dontAsk`, writes
   and every allowed MCP server denied). Each picture is read once (`reads.json`). → `lunch.test.mjs`
+* **The car** (`server/car/`, `setup.car`): a Tesla, by its owner's app. **A reading never wakes it**: Tesla's copy,
+  the car itself only when `worthAsking` or ↻, paced by the month's dollars (`paceWait`); a wake is a press's, asked
+  first. What Tesla's copy lacks is not stored (`drivesIn`). **Its place, VIN, tokens and keys stay on the server**;
+  unlock is off at first. → `car*.test.mjs`, `car.mjs`
 
 ## The page
 
