@@ -14,7 +14,7 @@ const spotify = await startFakeSpotify();
 
 const port = await new Promise(resolve => {
   const probe = createServer().listen(0, '127.0.0.1', () => {
-    const free = probe.address().port;
+    const free = /** @type {import('node:net').AddressInfo} */ (probe.address()).port;
 
     probe.close(() => resolve(free));
   });

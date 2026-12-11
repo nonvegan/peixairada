@@ -466,7 +466,9 @@ export async function startFakeSpotify({ premium = true, deny = false, playing =
 
     try {
       body = raw ? JSON.parse(raw) : {};
-    } catch {}
+    } catch {
+      // not JSON: an empty ask, as the SDK never sends
+    }
 
     if (key === 'POST /fake/sdk/connect') {
       fake.sdkTokens.push(bearer);
