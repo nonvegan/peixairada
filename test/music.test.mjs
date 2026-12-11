@@ -160,7 +160,7 @@ async function musicEvents(srv, app = false) {
 
   (async () => {
     for (;;) {
-      const { value, done } = await reader.read().catch(() => ({ done: true }));
+      const { value, done } = await reader.read().catch(() => ({ done: true, value: undefined }));
 
       if (done) return;
       text += decoder.decode(value, { stream: true });
@@ -530,7 +530,7 @@ test(
 const freePort = () =>
   new Promise(resolve => {
     const probe = createServer().listen(0, '127.0.0.1', () => {
-      const { port } = probe.address();
+      const { port } = /** @type {import('node:net').AddressInfo} */ (probe.address());
 
       probe.close(() => resolve(port));
     });

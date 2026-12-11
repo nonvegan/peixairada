@@ -309,7 +309,9 @@ function libraryHtml() {
 
 /** What is open in the tab, over its songs: its cover, name and line, a row that plays it as its own row in a list does —
  *  `plays` false while it is being read, or with nothing in it. `bars`: on it, none of the rows under it being what
- *  plays. `word`: what a press does, `end`: an album's heart. */
+ *  plays. `word`: what a press does, `end`: an album's heart.
+ *  @param {{ art?: string | null, icon?: string, title: string, sub?: string, plays?: boolean, on?: boolean,
+ *    bars?: boolean, word?: string, end?: string }} head */
 function pageHead({ art = null, icon, title, sub = '', plays = false, on = false, bars = false, word, end = '' }) {
   const slot = coverSlot(art, 'mthumb', icon);
   const words = `<span class="mw"><b>${esc(title)}</b><span class="qa">${esc(sub)}</span></span>`;
