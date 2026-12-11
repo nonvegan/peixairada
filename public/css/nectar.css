@@ -677,3 +677,35 @@
   font-size: var(--fs-xs);
   font-weight: 650;
 }
+/* the why's buttons (2026-12-11): Draft, Undo, Improve, in its label's line */
+#nectarp .nxwhyb {
+  display: flex;
+  grid-column: 2;
+  gap: 4px;
+}
+#nectarp .nxwhyb .btn[hidden] {
+  display: none;
+}
+/* the values, denser (2026-12-11): smaller chips, closer; how many are picked in their line, not under it */
+#nectarp .nxrow.vals .nxchips {
+  gap: 3px;
+}
+#nectarp .nxrow.vals .nxpick {
+  height: 20px;
+  padding: 0 6px;
+}
+#nectarp .nxmany {
+  margin-left: 3px;
+  color: var(--muted);
+  font-size: var(--fs-xs);
+}
+/* your words for Claude's style (2026-12-11): a box with its fill, room for a line of them */
+#nectarSet #nectarStyleOwn {
+  width: 260px;
+  height: 26px;
+  box-sizing: border-box;
+  background: var(--ctl);
+}
+#nectarSet #nectarStyleOwn:focus {
+  background: var(--panel);
+}
