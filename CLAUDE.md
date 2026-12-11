@@ -172,6 +172,11 @@ npm run scenarios                   # all of them, one at a time, with a verdict
   through `chatMd` only. → `chat.test.mjs`
 * **Lunch's picture reader (`claude -p`) is not a chat and only reads** (`ownReader`, `readerArgs`: `dontAsk`, writes
   and every allowed MCP server denied). Each picture is read once (`reads.json`). → `lunch.test.mjs`
+* **Nectar's shoutouts** (`server/nectar.mjs`, setup.nectar): its web app's backend with the `a_nectar` token in
+  `<state dir>/nectar-token` (0600, written only by `PUT /api/nectar/token`, never logged). **A shoutout is real**:
+  sent only by a press, its text `@user +N why #Value…` (`commandOf`: the values last; `whyText` tags nothing in the
+  why), Nectar's doubts shown before it is sent again (`user_warned`), undone within a day. → `nectar.test.mjs`,
+  `nectar.mjs`
 
 ## The page
 
