@@ -44,6 +44,10 @@
 /* The card: the desk's and the usage panel's frame, fixed over the bar beside its segment (nectarPlace) */
 #nectarp {
   --nxtrack: color-mix(in srgb, var(--muted) 22%, transparent);
+  /* one form (2026-12-11): every chip, box and small button one height; the labels one column, all else beside it */
+  --nxh: 22px;
+  --nxlab: 58px;
+  --nxin: calc(var(--nxlab) + 8px);
   position: fixed;
   z-index: 40;
   display: grid;
@@ -134,6 +138,7 @@
   display: grid;
   gap: 4px;
   justify-items: start;
+  margin-left: var(--nxin); /* about what Send sends: in its column */
   background: color-mix(in srgb, var(--working) 16%, transparent);
 }
 #nectarp .nxfoot b {
@@ -156,39 +161,34 @@
 /* a row: its label left, its chips or box right */
 #nectarp .nxrow {
   display: grid;
-  grid-template-columns: 58px minmax(0, 1fr);
-  align-items: center;
+  grid-template-columns: var(--nxlab) minmax(0, 1fr);
+  align-items: start;
   gap: 4px 8px;
 }
+/* a label stands on its row's first line, however many lines the row has */
 #nectarp .nxl {
   font-size: var(--fs-xs);
+  line-height: var(--nxh);
 }
-#nectarp .nxrow > small,
-#nectarp .nxrow > .btn {
+#nectarp :is(.nxrow.to, .nxrow.why) .nxl {
+  line-height: calc(var(--nxh) + 6px); /* a box's padding and edge round its first line */
+}
+#nectarp .nxrow > :not(.nxl) {
   grid-column: 2;
-}
-#nectarp .nxrow.why {
-  grid-template-columns: minmax(0, 1fr) auto;
-}
-#nectarp .nxrow.why textarea {
-  grid-column: 1 / -1;
-}
-#nectarp .nxrow.why .nxl small {
-  color: var(--muted);
 }
 #nectarp .nxchips {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px;
+  gap: 3px;
   min-width: 0;
 }
 #nectarp :is(.nxpick, .nxto, .nxtip) {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  height: 24px;
-  padding: 0 8px;
+  height: var(--nxh);
+  padding: 0 7px;
   border: 1px solid transparent;
   border-radius: var(--r-3);
   background: var(--ctl);
@@ -240,24 +240,30 @@
   font-weight: 650;
   color: var(--ink);
 }
+/* the boxes wear the chips' fill, no grey edge; the accent's edge while they have the keys */
 #nectarp :is(.nxfind, .nxpts, textarea) {
   box-sizing: border-box;
-  border: 1px solid var(--line);
+  border: 1px solid transparent;
   border-radius: var(--r-3);
-  background: var(--bg);
+  background: var(--ctl);
   font: inherit;
   color: var(--ink);
+}
+#nectarp :is(.nxpts, textarea):focus {
+  outline: none;
+  border-color: var(--accent);
+  background: var(--panel);
 }
 #nectarp .nxfind {
   flex: 1 1 90px;
   min-width: 90px;
-  height: 24px;
+  height: var(--nxh);
   padding: 0 7px;
 }
 #nectarp .nxpts {
   width: 56px;
-  height: 24px;
-  padding: 0 5px;
+  height: var(--nxh);
+  padding: 0 7px;
   font-variant-numeric: tabular-nums;
 }
 #nectarp textarea {
@@ -277,7 +283,7 @@
 #nectarp .nxfound {
   display: grid;
   gap: 2px;
-  margin-left: 66px;
+  margin-left: var(--nxin);
   padding: 3px;
   border-radius: var(--r-3);
   background: var(--ctl);
@@ -313,10 +319,9 @@
   white-space: nowrap;
   text-overflow: ellipsis;
 }
+/* the words Nectar reads, as written: the card's type, no fill — nothing that is not a control wears one */
 #nectarp .nxgets code {
-  padding: 1px 4px;
-  border-radius: var(--r-1);
-  background: var(--ctl);
+  font: inherit;
   color: var(--ink);
 }
 /* one row (2026-12-11): what Nectar will read over what Send still wants, then Send at the right end, as a dialog's
@@ -325,6 +330,7 @@
   display: flex;
   align-items: center;
   gap: 10px;
+  margin-left: var(--nxin);
 }
 #nectarp .nxsum {
   display: grid;
@@ -335,11 +341,10 @@
 #nectarp .nxgo small {
   font-size: var(--fs-xs);
 }
-/* what Send still wants, said beside it (2026-12-11) */
-#nectarp .nxgo small.wants {
-  color: var(--ink);
-}
+/* Send: the card's one action, the To box's height */
 #nectarp .btn.go {
+  height: calc(var(--nxh) + 6px);
+  padding: 0 12px;
   background: var(--accent);
   color: var(--bg);
   font-weight: 600;
@@ -348,7 +353,8 @@
   background: color-mix(in srgb, var(--accent) 85%, white);
 }
 #nectarp .btn.sm {
-  padding: 2px 8px;
+  height: var(--nxh);
+  padding: 0 8px;
   font-size: var(--fs-xs);
 }
 #nectarp .btn:disabled {
@@ -361,7 +367,7 @@
 #nectarp .nxhelped {
   display: grid;
   gap: 2px;
-  margin: -2px 0 0 66px;
+  margin: -2px 0 0 var(--nxin);
 }
 #nectarp .nxmore {
   justify-self: start;
@@ -583,12 +589,12 @@
 #nectarp .nxleft span {
   font-size: var(--fs-xs);
 }
-/* To: the chips and the box as one field */
+/* To: the chips and the box as one field, filled as the other boxes */
 #nectarp .nxbox {
   padding: 2px;
-  border: 1px solid var(--line);
+  border: 1px solid transparent;
   border-radius: var(--r-3);
-  background: var(--bg);
+  background: var(--ctl);
 }
 #nectarp .nxbox .nxfind {
   border-color: transparent;
@@ -599,6 +605,7 @@
 }
 #nectarp .nxbox:focus-within {
   border-color: var(--accent);
+  background: var(--panel);
 }
 /* the foot, as the car's: small print, then its buttons */
 #nectarp .nxfoot {
@@ -620,7 +627,6 @@
   position: relative;
 }
 #nectarp .nxment {
-  grid-column: 1 / -1;
   display: grid;
   gap: 1px;
   padding: 3px;
@@ -677,23 +683,24 @@
   font-size: var(--fs-xs);
   font-weight: 650;
 }
-/* the why's buttons (2026-12-11): Draft, Undo, Improve, in its label's line */
+/* under the why (2026-12-11): what Claude did with it, then Draft, Undo, Improve at the right end, as Send under them */
 #nectarp .nxwhyb {
   display: flex;
-  grid-column: 2;
+  align-items: center;
   gap: 4px;
+}
+#nectarp .nxsaid {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--fs-xs);
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 #nectarp .nxwhyb .btn[hidden] {
   display: none;
 }
-/* the values, denser (2026-12-11): smaller chips, closer; how many are picked in their line, not under it */
-#nectarp .nxrow.vals .nxchips {
-  gap: 3px;
-}
-#nectarp .nxrow.vals .nxpick {
-  height: 20px;
-  padding: 0 6px;
-}
+/* how many values are picked, in their line, not under it (2026-12-11) */
 #nectarp .nxmany {
   margin-left: 3px;
   color: var(--muted);
