@@ -157,7 +157,7 @@ export default async function (ctx) {
       await click('#mlist .mback');
     }
 
-    await click('#musicp [data-m="close"]');
+    await click('#sbMusic'); // no × since 2026-12-11: its segment again
 
     // the launcher
     await ctx.key('KeyL');

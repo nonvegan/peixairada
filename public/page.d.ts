@@ -95,6 +95,8 @@ interface Window {
   peixFolder: (path: string) => void;
   peixVoiceOver: (on: boolean) => void;
   peixDetails: (details: ShellDetails) => void;
+  /** What YouTube Music's tab says plays, a JSON string (mac/Sources/Music.swift's script, 2026-12-06). */
+  peixMusic: (said: string) => void;
 }
 
 /** Every element of this page is an HTML or an SVG one, and both have a dataset, focus(), a tabIndex and a style
@@ -107,6 +109,8 @@ interface Element {
   _drawn?: string | null;
   /** A line's markup as last drawn (the timeline's lines, an agent's row). */
   _html?: string;
+  /** Music's bars phased to the document clock once, as they were made (musicPhase, 2026-12-06). */
+  _phased?: boolean;
   /** Graphite's menu: the button that opened it, and when it was shut (a press on that button shuts it, not again). */
   _from?: string;
   _shut?: number;
