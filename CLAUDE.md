@@ -196,6 +196,11 @@ node scripts/team-probe.mjs [min]  # a teammate's kind wrong in Space, read-only
   the car itself only when `worthAsking` or ↻, paced by the month's dollars (`paceWait`); a wake is a press's, asked
   first. What Tesla's copy lacks is not stored (`drivesIn`). **Its place, VIN, tokens and keys stay on the server**;
   unlock is off at first. → `car*.test.mjs`, `car.mjs`
+* **Eden, your desk** (`server/eden.mjs`, setup.eden): its web app's GraphQL, signed in by the session in
+  `<state dir>/eden-session` (0600, written by `PUT /api/eden/session` only), renewed only from a signed-in answer.
+  **A booking is real**: a free desk, on a press, a cancel only of one shown (`book`). Floor plans are cropped and
+  shrunk once into `eden-plans/` (`planInk`), faces served by the board: nothing from elsewhere. → `eden*.test.mjs`,
+  `eden.mjs`
 * **Cards are reconciled, not rebuilt.** `renderSessionList` builds `{id, html}` items; `drawCards` keeps each node
   whose markup is unchanged. An update that changes nothing touches nothing. A card's DOM edited by hand is lost at
   its next markup change.
@@ -334,6 +339,8 @@ node scripts/team-probe.mjs [min]  # a teammate's kind wrong in Space, read-only
   not bare drag ground (`BAR_BARE`), and folds into ··· (`fitHeadPrs`), never away; the rest are rows of `#hmenu`, a
   non-modal `<dialog>`, each with its id (`.click()` works shut). At the notch all past the title is right of the
   housing (`layoutNotch`, `NOTCH_TAIL`; the title by a `Range`). → `head-menu.mjs`, `head-narrow.mjs`, `notch.mjs`
+* **The desk shows today till `prefs.edenUntil`** (18:00), a desk or not, then the next office day (`edenFocus`).
+  → `eden.mjs`
 * **A new main part of the page gets a tour step** (`TOUR`). → `tour.mjs`
 * **A settings row** is `.srow.set`; a disabled one is `.off` with the reason, never hidden. `data-kw` feeds search.
   → `settings-panes.mjs`
