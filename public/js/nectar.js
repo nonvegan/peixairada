@@ -389,7 +389,9 @@ function nectarGiveHtml(said) {
     `<button type="button" class="btn sm" data-nx="improve" title="${esc(`Claude rewrites it, ${nectarStyleName()} — Settings › Nectar`)}"${nectarCanImprove() ? '' : ' disabled'}>${improved ? 'Again' : 'Improve'}</button>`,
   ].join('');
 
-  const whyRow = `<div class="nxrow why"><label class="nxl" for="nxWhy">Why${whySaid ? `<small> · ${whySaid}</small>` : ''}</label><span class="nxwhyb">${whyBtns}</span><textarea id="nxWhy" rows="2" maxlength="500" placeholder="${count ? `What ${esc(nectarNames(nectarUi.to.map(person => nectarFirst(person.name))))} did, and why it mattered` : 'What they did, and why it mattered — @ someone, # a value'}" spellcheck="true" aria-autocomplete="list" aria-controls="nxMention">${esc(nectarUi.why)}</textarea>${nectarMentionHtml()}</div>`;
+  // on the form's grid (2026-12-11): the label left, the box right, under it what Claude did and its buttons, as the
+  // send row under it says what goes and has Send
+  const whyRow = `<div class="nxrow why"><label class="nxl" for="nxWhy">Why</label><textarea id="nxWhy" rows="2" maxlength="500" placeholder="${count ? `What ${esc(nectarNames(nectarUi.to.map(person => nectarFirst(person.name))))} did, and why it mattered` : 'What they did, and why it mattered — @ someone, # a value'}" spellcheck="true" aria-autocomplete="list" aria-controls="nxMention">${esc(nectarUi.why)}</textarea>${nectarMentionHtml()}<div class="nxwhyb"><small class="nxsaid">${whySaid}</small>${whyBtns}</div></div>`;
 
   const warn = nectarUi.warn
     ? `<div class="nxwarn" role="alert"><b>Nectar’s check has doubts about it</b>${nectarUi.warn.map(reason => `<span>${esc(reason)}</span>`).join('')}<button type="button" class="btn sm" data-nx="anyway">Send anyway</button></div>`

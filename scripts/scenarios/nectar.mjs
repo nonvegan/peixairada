@@ -342,14 +342,25 @@ export default async function (ctx) {
     ctx.assert.equal(await ctx.evaluate(`document.querySelector('#nxPts').value`), '25');
     ctx.assert.equal(out.typedPoints.send, 'Send 25 to Rui');
 
-    // the values denser (2026-12-11): smaller chips, closer, one row
+    // the values denser (2026-12-11): chips of the card's one height, closer, one row
     out.dense = await ctx.evaluate(`(chips => ({
       height: Math.round(chips[0].getBoundingClientRect().height),
       rows: new Set(chips.map(chip => Math.round(chip.getBoundingClientRect().top))).size,
       many: document.querySelector('#nectarp .nxmany')?.textContent ?? null,
     }))([...document.querySelectorAll('#nectarp [data-val]')])`);
 
-    ctx.assert.deepEqual(out.dense, { height: 20, rows: 1, many: null });
+    ctx.assert.deepEqual(out.dense, { height: 22, rows: 1, many: null });
+
+    // one form (2026-12-11): everything beside the labels starts on one line, every chip, box and small button one height
+    out.form = await ctx.evaluate(`(() => {
+      const all = sel => [...document.querySelectorAll(sel)].map(el => el.getBoundingClientRect());
+      return {
+        lefts: new Set(all('#nectarp :is(.nxrow > .nxchips, .nxrow > textarea, .nxwhyb, .nxgo, .nxhelped)').map(r => Math.round(r.left))).size,
+        heights: [...new Set(all('#nectarp :is(.nxpick, .nxpts, .nxto, .nxwhyb .btn)').map(r => Math.round(r.height)))],
+      };
+    })()`);
+
+    ctx.assert.deepEqual(out.form, { lefts: 1, heights: [22] });
 
     // Improve: the why rewritten by Claude in your style, yours to change; Undo puts yours back (2026-12-11)
     writeFileSync(
@@ -366,13 +377,13 @@ export default async function (ctx) {
     });
 
     out.improved = await ctx.evaluate(`({
-      said: document.querySelector('#nectarp .nxrow.why .nxl small')?.textContent,
+      said: document.querySelector('#nectarp .nxsaid')?.textContent,
       buttons: [...document.querySelectorAll('#nectarp .nxwhyb .btn')].map(b => b.textContent),
       gets: document.querySelector('#nectarp .nxgets code').textContent,
     })`);
 
     ctx.assert.deepEqual(out.improved, {
-      said: ' · rewritten by Claude · your own',
+      said: 'rewritten by Claude · your own',
       buttons: ['Draft again', 'Undo', 'Again'],
       gets: '@ruisantos +25 Steady hands on deck, Rui: thanks for it #Ownership',
     });
