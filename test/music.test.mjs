@@ -755,14 +755,14 @@ test('the board as the speaker: the frame on the music origin, its token to it a
       'asked again, another: the SDK refuses the same one twice',
     );
 
-    for (const [why, headers, method = 'POST'] of [
+    for (const [why, headers, method = 'POST'] of /** @type {[string, Record<string, string>, string?][]} */ ([
       ['no secret', { ...right, 'x-peix-player': '' }],
       ['another secret', { ...right, 'x-peix-player': 'x'.repeat(32) }],
       ['another site', { ...right, 'sec-fetch-site': 'cross-site' }],
       ['no word from a browser', { origin: own, 'x-peix-player': player.body.secret }],
       ["the board's own page", { ...right, origin: board, 'sec-fetch-site': 'same-site' }],
       ['a GET', right, 'GET'],
-    ]) {
+    ])) {
       const refused = await raw(`${own}/token`, { method, headers });
 
       assert.equal(refused.status, 403, why);

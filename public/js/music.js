@@ -909,7 +909,9 @@ function musicHereState(now) {
     try {
       musicTake(await api('POST', '/api/music/look', {}));
       musicChanged();
-    } catch {} // the poll follows anyway
+    } catch {
+      // the poll follows anyway
+    }
   }, 300);
 }
 
