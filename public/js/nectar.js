@@ -1361,14 +1361,20 @@ function nectarSetHtml() {
 
   const writing = group(
     'Claude’s writing',
-    'nectar style tone writing improve rewrite claude draft',
+    'nectar style tone writing improve rewrite claude draft pr',
     `<div class="srow set${off ? ' off' : ''}" id="nectarStyleRow" data-kw="style tone writing improve rewrite"><label class="sl" for="nectarStyle"><b>Style</b><small>${off || 'How Claude writes the why: its drafts, and the card’s Improve on yours'}</small></label><span class="ssel"><select id="nectarStyle"${off ? ' disabled' : ''}>${NECTAR_STYLES.map(
       ([id, name]) => `<option value="${id}"${id === style ? ' selected' : ''}>${name}</option>`,
     ).join('')}</select></span></div>${
       style === 'own'
         ? `<div class="srow set${off ? ' off' : ''}" id="nectarStyleOwnRow" data-kw="style own words"><label class="sl" for="nectarStyleOwn"><b>In your words</b><small>${off || (config.styleOwn ? 'Claude writes so, keeping what you said' : 'None yet: Claude writes warm till you say how')}</small></label><input type="text" id="nectarStyleOwn" maxlength="200" autocomplete="off" placeholder="like a sports commentator, two sentences at most" value="${esc(config.styleOwn || '')}"${off ? ' disabled' : ''}></div>`
         : ''
-    }`,
+    }${flip(
+      'nectarNamePrs',
+      'Drafts name the PR',
+      'Its ref, like widgets#12. Off: only what the work was, whatever the style',
+      config.namePrs !== false,
+      off || (config.drafts === false ? 'Claude’s drafts are off' : ''),
+    )}`,
   );
 
   const alerts = group(
@@ -1446,7 +1452,14 @@ $('#nectarSet').addEventListener('keydown', event => {
 
 $('#nectarSet').addEventListener('change', event => {
   const field = event.target;
-  const flips = { nectarOn: 'on', nectarDrafts: 'drafts', nectarReceived: 'received', nectarMonthEnd: 'monthEnd' };
+
+  const flips = {
+    nectarOn: 'on',
+    nectarDrafts: 'drafts',
+    nectarNamePrs: 'namePrs',
+    nectarReceived: 'received',
+    nectarMonthEnd: 'monthEnd',
+  };
 
   if (flips[field.id]) return nectarPut({ [flips[field.id]]: field.checked ? undefined : false }, field);
 

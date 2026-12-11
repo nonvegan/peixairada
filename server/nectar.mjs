@@ -182,16 +182,17 @@ export function tokenMade(token) {
   }
 }
 
-/** The setup's nectar, shaped: {on?: false, drafts?: false, received?: false, monthEnd?: false, points?: 1–100,
- *  value?: a value's name, style?: one of NECTAR_STYLES' but warm | own, styleOwn?: your words for it} — or why not. */
+/** The setup's nectar, shaped: {on?: false, drafts?: false, namePrs?: false, received?: false, monthEnd?: false,
+ *  points?: 1–100, value?: a value's name, style?: one of NECTAR_STYLES' but warm | own, styleOwn?: your words for it}
+ *  — or why not. */
 export function cleanNectar(input) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) {
-    return { error: 'expected {on?, drafts?, received?, monthEnd?, points?, value?, style?, styleOwn?}' };
+    return { error: 'expected {on?, drafts?, namePrs?, received?, monthEnd?, points?, value?, style?, styleOwn?}' };
   }
 
   const out = {};
 
-  for (const key of ['on', 'drafts', 'received', 'monthEnd']) if (input[key] === false) out[key] = false;
+  for (const key of ['on', 'drafts', 'namePrs', 'received', 'monthEnd']) if (input[key] === false) out[key] = false;
 
   if (input.points != null) {
     if (!Number.isInteger(input.points) || input.points < 1 || input.points > 100) return { error: 'points: 1 to 100' };
@@ -761,12 +762,16 @@ async function draft(res, body) {
     .map(name => clip(name, 40));
 
   const style = styleWords();
-  const key = JSON.stringify([name, prs, values, style]);
+  // Settings › Nectar's "Drafts name the PR", whatever the style: off, the prompt never holds a PR's ref, only its title
+  const named = setup.nectar?.namePrs !== false;
+  const key = JSON.stringify([name, prs, values, style, named]);
 
   if (!nectar.drafts.has(key)) {
     const facts = prs.length
-      ? prs.map(
-          pr => `- On ${pr.label}${pr.title ? ` ("${pr.title}")` : ''}, they ${pr.did.join(' and ') || 'helped'}.`,
+      ? prs.map(pr =>
+          named
+            ? `- On ${pr.label}${pr.title ? ` ("${pr.title}")` : ''}, they ${pr.did.join(' and ') || 'helped'}.`
+            : `- On a pull request${pr.title ? ` ("${pr.title}")` : ''}, they ${pr.did.join(' and ') || 'helped'}.`,
         )
       : ['- They helped you at work lately.'];
 
@@ -777,7 +782,7 @@ async function draft(res, body) {
       ...facts,
       values.length ? `The company values it shows: ${values.join(', ')}.` : '',
       `Its style: ${style}.`,
-      'One sentence, at most 160 characters, in plain English. Start with "Thanks for". Name the PR as written above. No name, no greeting, no emoji, no hashtags, no @, no quotation marks.',
+      `One sentence, at most 160 characters, in plain English. Start with "Thanks for". ${named ? 'Name the PR as written above.' : 'Say what the work was; name no pull request, repository or number.'} No name, no greeting, no emoji, no hashtags, no @, no quotation marks.`,
     ]
       .filter(Boolean)
       .join('\n');
