@@ -207,7 +207,23 @@ export default async function (ctx) {
       what: 'your words kept',
     });
 
+    // Drafts name the PR: on at first, a switch of its own beside the style, kept in the setup
+    ctx.assert.equal(await ctx.evaluate(`document.querySelector('#nectarNamePrs').checked`), true);
+    await ctx.evaluate(`document.querySelector('#nectarNamePrs').click()`);
+
+    for (
+      let attempt = 0;
+      attempt < 50 && (await ctx.server.api('api/config')).body.setup?.nectar?.namePrs !== false;
+      attempt++
+    ) {
+      await ctx.sleep(100);
+    }
+
+    ctx.assert.equal((await ctx.server.api('api/config')).body.setup?.nectar?.namePrs, false, 'the PR switch saved');
+    ctx.assert.equal(await ctx.evaluate(`document.querySelector('#nectarNamePrs').checked`), false);
+
     await ctx.shot('settings');
+    await ctx.evaluate(`document.querySelector('#nectarNamePrs').click()`);
     await ctx.evaluate(`document.querySelector('#settings').close()`);
 
     // the bar: 50 to give
