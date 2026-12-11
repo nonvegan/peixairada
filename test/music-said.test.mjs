@@ -210,8 +210,8 @@ test(
       res.end(Buffer.from('89504e470d0a1a0a', 'hex'));
     });
 
-    await new Promise(resolve => inside.listen(0, '127.0.0.1', resolve));
-    const within = `http://127.0.0.1:${inside.address().port}/secret.png`;
+    await /** @type {Promise<void>} */ (new Promise(resolve => inside.listen(0, '127.0.0.1', resolve)));
+    const within = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (inside.address()).port}/secret.png`;
     let sent = 0;
 
     spotify.image = (id, res) => {
