@@ -70,6 +70,17 @@ test('whyText and commandOf: the why is one line of words, never a tag Nectar wo
     'no points is no +0',
   );
 
+  // several values, all at the end (2026-12-11)
+  assert.equal(
+    commandOf({ usernames: ['ada'], points: 5, values: ['Craft', 'Kindness'], why: 'for the review' }),
+    '@ada +5 for the review #Craft #Kindness',
+  );
+
+  assert.deepEqual(
+    parseCommand(commandOf({ usernames: ['ada'], points: 5, values: ['Craft', 'Kindness'], why: 'for the review' })),
+    { mentions: ['ada'], points: 5, values: ['Craft', 'Kindness'], text: 'for the review' },
+  );
+
   assert.equal(whyText('x'.repeat(900)).length, 500);
 });
 
@@ -125,7 +136,7 @@ async function stream(srv) {
 
   (async () => {
     for (;;) {
-      const { value, done } = await reader.read().catch(() => ({ done: true }));
+      const { value, done } = await reader.read().catch(() => ({ done: true, value: undefined }));
 
       if (done) return;
       feed.text += dec.decode(value, { stream: true });
@@ -262,7 +273,7 @@ test(
 
       assert.deepEqual(nectar.sent[0], {
         command: {
-          command: '@adalopes +5 #Craft for the #⁠1 review of widgets#412',
+          command: '@adalopes +5 for the #⁠1 review of widgets#412 #Craft', // the values last (2026-12-11)
           hidden_from_leaderboard: false,
           private: false,
           image: '',
@@ -274,6 +285,20 @@ test(
       assert.equal(res.body.me.giveable, 45);
       assert.equal(res.body.sent.undo, true);
       assert.deepEqual(res.body.sent.to, ['Ada Lopes']);
+      assert.deepEqual(res.body.sent.values, ['Craft']);
+
+      // several values (2026-12-11): each the company's, five at most, all at the end
+      const many = ['Craft', 'Kindness', 'Ownership', 'Craft', 'Craft', 'Craft'];
+
+      assert.equal((await shout({ to: [ada], points: 1, values: ['Craft', 'Nope'], why: 'x' })).status, 400);
+      assert.equal((await shout({ to: [ada], points: 1, values: [], why: 'x' })).status, 400, 'one at least');
+      res = await shout({ to: [ada], points: 1, values: many, why: 'for the pairing' });
+      assert.equal(res.status, 200, JSON.stringify(res.body));
+      assert.equal(nectar.sent[1].command.command, '@adalopes +1 for the pairing #Craft #Kindness #Ownership');
+      assert.deepEqual(res.body.sent.values, ['Craft', 'Kindness', 'Ownership']);
+      res = await srv.post('api/nectar', { act: 'undo' });
+      assert.equal(res.status, 200);
+      nectar.sent.pop();
 
       // Nectar's doubts: nothing sent till you say so
       res = await shout({ to: [joel], points: 2, value: 'Craft', why: 'a fair trade' });
