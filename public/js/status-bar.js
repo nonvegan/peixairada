@@ -706,6 +706,8 @@ function drawBarPanel() {
           'data-track',
           'data-uopen',
           'data-utable',
+          'data-uref',
+          'data-uset',
           'data-ask',
           'data-awake',
         ]
@@ -971,6 +973,33 @@ setInterval(loadStats, 3000);
   setTimeout(clockTick, 60_000 - (Date.now() % 60_000) + 50);
 })(); // on the minute, the bar's clock
 
+// ---- the cards over the bar (2026-12-11): the plan usage's panel, and whatever card a part of the board raises over the
+// bar (barCard) — one up at a time, and a click anywhere but on it, its segment or the menu puts it away. By id: a segment
+// clicked is drawn anew under the click, and the path holds the node that was.
+
+/** Every card, by name: how it is put away, the ids a click on which keeps it up (its own, its segment's). A part of the
+ *  page that raises one is included after this one. @type {Map<string, {close: () => void, own: string[]}>} */
+const BAR_CARDS = new Map();
+
+/** @param {string} name @param {() => void} close @param {string[]} own */
+const barCard = (name, close, own) => BAR_CARDS.set(name, { close, own });
+
+barCard('panel', () => barPanel(null, false), ['sbPanel']);
+
+/** Every card over the bar put away but `keep`'s. @param {string | null} [keep] */
+function barCardsClose(keep = null) {
+  for (const [name, card] of BAR_CARDS) if (name !== keep) card.close();
+}
+
+document.addEventListener('click', event => {
+  const path = event.composedPath();
+  const own = ['ctxm', ...[...BAR_CARDS.values()].flatMap(card => card.own)];
+
+  // the panel's segment by its attribute: drawn anew, no #sbar above it now
+  if (path.some(el => el instanceof Element && (own.includes(el.id) || el.matches('[data-panel]')))) return;
+  barCardsClose();
+});
+
 /** The bar's panel over the board (2026-12-14, the proposal's panel keys): which is open — `usage`, `ask`, `awake` —, its button
  *  saying so (aria-expanded), the keys going into it as it opens. Put away by Esc (themes.js), its button again or a
  *  click elsewhere; the keys come back to its button (`keys`) when they were in the bar. */
@@ -979,6 +1008,7 @@ function barPanel(which = null, keys = true) {
   const had = $('#sbar').contains(document.activeElement) || document.activeElement === document.body;
 
   if (which === from) return;
+  if (which) barCardsClose('panel');
   bar.panel = which;
   renderBar();
 
@@ -999,6 +1029,12 @@ $('#sbar').addEventListener('click', event => {
     barPanel(bar.panel === opener.dataset.panel ? null : opener.dataset.panel);
     return;
   }
+
+  if (event.target.closest('.upan [data-uset]')) {
+    barCardsClose();
+    settingsAt('usage');
+    return;
+  } // its settings, at its foot (2026-12-11)
 
   const graphTab = event.target.closest('.upan [data-ug]');
 
@@ -1102,14 +1138,6 @@ $('#sbar').addEventListener('click', event => {
     awakeTo(awake.dataset.awake, $('#sbAwake'));
   } // one of the cup's three (2026-12-14)
 });
-
-document.addEventListener('click', event => {
-  const path = event.composedPath();
-
-  if (!bar.panel || path.includes($('#sbPanel'))) return;
-  if (path.some(el => el instanceof HTMLElement && el.dataset.panel)) return; // its button, drawn anew by now
-  barPanel(null, false);
-}); // a click elsewhere, the bar's other segments too; the path: the button clicked is drawn anew under the click
 
 // What else the bar says (prefs.barStats): Settings › Appearance's checkboxes, or a right-click on the bar (2026-10-16,
 // ctxRows) — the settings' boxes follow either way. The goat (2026-12-16) is one of them, kept in a pref of its own

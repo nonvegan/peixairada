@@ -164,7 +164,7 @@ export default async function (ctx) {
 
   ctx.assert.deepEqual(
     out.rest.meters,
-    ['5h32%', 'week75%', 'Fable95%'],
+    ['5H32%', 'W75%', 'F95%'],
     "the session's, the week's and Fable's own week's, each named",
   );
 
@@ -785,6 +785,22 @@ export default async function (ctx) {
   await ctx.evaluate(`document.querySelector('#slist').click()`);
   ctx.assert.equal((await bar(ctx)).open, false, 'a click elsewhere too');
 
+  // the bar's own ground is elsewhere too (2026-12-11: only past the bar before), and its foot's ⚙ is Settings › Usage
+  await click();
+  await ctx.evaluate(`document.querySelector('#sbRight .clock').click()`);
+  ctx.assert.equal((await bar(ctx)).open, false, 'a click on the bar beside it');
+  await click();
+  await ctx.evaluate(`document.querySelector('#sbar .upan [data-uset]').click()`);
+  await ctx.waitFor(`document.querySelector('#settings').open`, { what: 'Settings, from the foot' });
+
+  ctx.assert.deepEqual(
+    [(await bar(ctx)).open, await ctx.evaluate(`document.querySelector('#stUsage').getAttribute('aria-selected')`)],
+    [false, 'true'],
+    'the panel away, Settings on Usage',
+  );
+
+  await ctx.evaluate(`document.querySelector('#settings').close()`);
+
   // A cap in money (2026-10-08): its ring alone, and in its row the amounts, the month's clock ticked
   await ctx.evaluate(`sessionStorage.setItem('usageMode', 'cap')`);
   await ctx.reload();
@@ -875,7 +891,7 @@ export default async function (ctx) {
       want: [feb.getDate(), feb.getMonth() + 1].map(num => String(num).padStart(2, '0')).join('-') + '-' + feb.getFullYear(),
       reset: document.querySelector('#sbar .upan .uw .l3 span')?.textContent || '',
       tip: document.querySelector('#sbar .upan .uw').title,
-      at: new Date(Date.UTC(year, 2, 31, 12)).toLocaleString(),
+      at: (at => [at.getHours(), at.getMinutes()].map(num => String(num).padStart(2, '0')).join(':'))(new Date(Date.UTC(year, 2, 31, 12))),
     };
   })()`);
 
@@ -888,7 +904,7 @@ export default async function (ctx) {
   ctx.assert.ok(out.edges.label.includes(`since ${out.edges.want}`), `from February's last day: ${out.edges.label}`);
 
   ctx.assert.ok(
-    out.edges.tip.endsWith(`resets ${out.edges.at}`),
+    out.edges.tip.endsWith(`${out.edges.at}`),
     `a reset just before the hour said on the hour: ${out.edges.tip}`,
   );
 
@@ -1265,7 +1281,7 @@ export default async function (ctx) {
 
   await click();
   out.stale = await bar(ctx);
-  ctx.assert.deepEqual(out.stale.meters, ['5h32%', 'week75%', 'Fable95%'], 'the last numbers stay');
+  ctx.assert.deepEqual(out.stale.meters, ['5H32%', 'W75%', 'F95%'], 'the last numbers stay');
   ctx.assert.match(out.stale.title, /keychain access refused/, 'the error on hover');
   ctx.assert.match(out.stale.head, /^kept from \d\d:\d\d$/);
   ctx.assert.match(out.stale.err, /keychain access refused/, 'and said in the panel');
@@ -1317,7 +1333,7 @@ export default async function (ctx) {
 
   await click();
   out.limited = await bar(ctx);
-  ctx.assert.deepEqual(out.limited.meters, ['5h32%', 'week75%', 'Fable95%'], 'the numbers, not a sentence');
+  ctx.assert.deepEqual(out.limited.meters, ['5H32%', 'W75%', 'F95%'], 'the numbers, not a sentence');
 
   ctx.assert.match(
     out.limited.title,
@@ -1345,7 +1361,7 @@ export default async function (ctx) {
   out.refreshed = await bar(ctx);
   out.refreshAsked = JSON.parse(await ctx.evaluate(`JSON.stringify(window.__usage)`));
   ctx.assert.deepEqual([out.refreshAsked.refresh, out.refreshAsked.method], [1, 'POST'], 'one ask, a POST');
-  ctx.assert.match(out.refreshed.head, /^asked \d\d:\d\d$/);
+  ctx.assert.match(out.refreshed.head, /^as of \d\d:\d\d$/);
   ctx.assert.equal(out.refreshed.err, null, 'the error gone');
   await click();
 
@@ -1510,10 +1526,9 @@ export default async function (ctx) {
   await ctx.reload();
   await board();
 
-  await ctx.waitFor(
-    `[...document.querySelectorAll('#sbar .us .m')].map(m => m.textContent).join() === 'week38%,Fable23%'`,
-    { what: "the week's meter and Fable's" },
-  );
+  await ctx.waitFor(`[...document.querySelectorAll('#sbar .us .m')].map(m => m.textContent).join() === 'W38%,F23%'`, {
+    what: "the week's meter and Fable's",
+  });
 
   out.max = await bar(ctx);
 

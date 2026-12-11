@@ -937,7 +937,7 @@ function uCreditsHtml() {
 /** Ask now (2026-12-10): past the interval, the server's wait after a failure — a Retry-After too — and a login it
  *  holds back; aria-disabled while it asks, so the keys stay on it. */
 const uRefresh = () =>
-  `<button type="button" class="uref${usage.refreshing ? ' busy' : ''}" data-uref title="Ask for the numbers now, past any wait" aria-label="Ask for the plan usage now"${usage.refreshing ? ' aria-disabled="true"' : ''}>${ICON.reload}</button>`;
+  `<button type="button" class="cib uref${usage.refreshing ? ' busy' : ''}" data-uref title="Ask for the numbers now, past any wait" aria-label="Ask for the plan usage now"${usage.refreshing ? ' aria-disabled="true"' : ''}>${ICON.reload}</button>`;
 
 const uErrHtml = () =>
   usage.err
@@ -950,18 +950,18 @@ function usagePanel() {
 
   if (!ws.length) {
     return usage.err && !usage.off
-      ? `<div class="sbpanel upan"><div class="uhd"><span>plan usage</span><span>${usage.refreshing ? 'asking…' : 'no numbers yet'}${uRefresh()}</span></div>${uErrHtml()}</div>`
+      ? `<div class="sbpanel upan" role="dialog" aria-label="Plan usage" tabindex="-1"><div class="uhd"><span>plan usage</span><span>${usage.refreshing ? 'asking…' : 'no numbers yet'}${uRefresh()}</span></div>${uErrHtml()}</div>`
       : '';
   }
 
   const verdict = uVerdict(ws.filter(win => !uGrant(win)));
 
-  const asked = usage.data.fetchedAt ? hhmm(usage.data.fetchedAt) : '';
+  const asked = usage.data.fetchedAt ? whenPast(usage.data.fetchedAt) : ''; // as a card over the bar says it (2026-12-11)
 
-  return `<div class="sbpanel upan" role="dialog" aria-label="Plan usage" tabindex="-1"><div class="uhd"><span>plan usage</span><span>${usage.refreshing ? 'asking…' : usage.err ? `kept from ${esc(asked)}` : `asked ${esc(asked)}`}${uRefresh()}</span></div>${uErrHtml()}${verdict ? `<div class="uverd"><b>${esc(verdict.head)}</b><span>${esc(verdict.say)}</span></div>` : ''}<div class="uws">${uRows(ws)}</div>${uTrackHtml()}${uGraphHtml(
+  return `<div class="sbpanel upan" role="dialog" aria-label="Plan usage" tabindex="-1"><div class="uhd"><span>plan usage</span><span>${usage.refreshing ? 'asking…' : usage.err ? `kept from ${esc(asked)}` : `as of ${esc(asked)}`}${uRefresh()}</span></div>${uErrHtml()}${verdict ? `<div class="uverd"><b>${esc(verdict.head)}</b><span>${esc(verdict.say)}</span></div>` : ''}<div class="uws">${uRows(ws)}</div>${uTrackHtml()}${uGraphHtml(
     ws.filter(win => !uGrant(win)),
     verdict?.win,
-  )}${uProductsHtml()}${uProjectsHtml()}${uCreditsHtml()}</div>`;
+  )}${uProductsHtml()}${uProjectsHtml()}<div class="ufoot">${uCreditsHtml()}<button type="button" class="cib" data-uset title="Settings › Usage" aria-label="Settings">${ICON.tune}</button></div></div>`;
 }
 
 /** What is not tracked, said once, with the way there (2026-12-01): each kind is off until turned on. */
