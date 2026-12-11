@@ -572,8 +572,8 @@ export async function startFakeTesla({ asleep = false, deny = false, grant = nul
     }),
   );
 
-  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
-  fake.url = `http://127.0.0.1:${server.address().port}`;
+  await /** @type {Promise<void>} */ (new Promise(resolve => server.listen(0, '127.0.0.1', resolve)));
+  fake.url = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}`;
 
   fake.env = {
     TESLA_API: fake.url,
