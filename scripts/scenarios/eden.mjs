@@ -25,7 +25,8 @@ const eden = await startFakeEden({
   ],
 });
 
-export const meta = { server: true, env: { EDEN_API: eden.url } };
+// the scenario's noon is past 11:00: the bar and the card on the next office day, as on an evening (2026-12-11)
+export const meta = { server: true, env: { EDEN_API: eden.url }, prefs: { edenUntil: '11:00' } };
 
 export default async function (ctx) {
   const out = {};
@@ -80,8 +81,8 @@ export default async function (ctx) {
 
     ctx.assert.deepEqual(
       await ctx.evaluate(`[...document.querySelectorAll('#edenSet .srow')].slice(0, 3).map(row => row.id)`),
-      ['edenOnRow', 'edenSessionRow', 'edenBarRow'],
-      'the switch first, then the session, then what the bar shows',
+      ['edenOnRow', 'edenSessionRow', 'edenOfficeRow'],
+      'the switch first, then the session, then the office (2026-12-11: what the bar shows after it)',
     );
 
     await ctx.shot(
@@ -103,6 +104,14 @@ export default async function (ctx) {
     const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
     const next = days.find(date => date > today);
 
+    const ahead = Math.round(
+      (new Date(`${next}T12:00:00`).getTime() - new Date(`${today}T12:00:00`).getTime()) / 86_400_000,
+    );
+
+    // the bar names it as the page does (edenDayName): a Friday's next office day is Mon, not Tomorrow
+    const nextName =
+      ahead === 1 ? 'Tomorrow' : new Date(`${next}T12:00:00`).toLocaleDateString('en-GB', { weekday: 'short' });
+
     eden.taken[next] = ['desk-hq-1', ...[3, 4, 5, 6, 7, 8, 9, 10, 11].map(at => `desk-hq-${at}`)];
     await ctx.evaluate(`document.querySelector('#settings').close()`);
 
@@ -120,8 +129,8 @@ export default async function (ctx) {
 
     ctx.assert.ok(out.seg.lacks, 'amber');
 
-    // the card opens on today (the first office day from today); then the next one, on the map: the 2nd floor, where
-    // Spot 2 is — yours, free, picked
+    // the card opens on the day the bar is on — past 11:00, the next office day (2026-12-11) —, on the map: the 2nd
+    // floor, where Spot 2 is — yours, free, picked
     await click('#sbDesk');
 
     await ctx.waitFor(`!document.querySelector('#edenp').hidden && !!document.querySelector('#edenp .edmap')`, {
@@ -129,7 +138,8 @@ export default async function (ctx) {
     });
 
     out.opened = await ctx.evaluate(`document.querySelector('#edenp .edday[aria-pressed="true"]')?.dataset.date`);
-    ctx.assert.equal(out.opened, days[0], 'on today');
+    ctx.assert.equal(out.opened, next, 'on the day the bar is on');
+    const at = days.indexOf(next);
 
     // → and ← walk the days
     const arrow = async key => {
@@ -149,7 +159,7 @@ export default async function (ctx) {
 
     ctx.assert.deepEqual(
       [await arrow('ArrowRight'), await arrow('ArrowLeft')],
-      [days[1], days[0]],
+      [days[at + 1], next],
       'the arrows walk the days',
     );
 
@@ -358,7 +368,7 @@ export default async function (ctx) {
 
     ctx.assert.equal(bookNext, 200, 'Spot 2 yours on the next office day');
 
-    await ctx.waitFor(`document.querySelector('#sbDesk')?.textContent === 'Tomorrow: Spot 2'`, {
+    await ctx.waitFor(`document.querySelector('#sbDesk')?.textContent === '${nextName}: Spot 2'`, {
       what: 'the bar on it',
     });
 
@@ -378,7 +388,6 @@ export default async function (ctx) {
       ctx.evaluate(`({
         words: document.querySelector('#sbDesk span')?.textContent ?? null,
         amber: document.querySelector('#sbDesk').classList.contains('lacks'),
-        preview: document.querySelector('#edenBarRow .edprev span')?.textContent ?? null,
       })`);
 
     out.controls = await ctx.evaluate(`({
@@ -388,13 +397,26 @@ export default async function (ctx) {
     })`);
 
     ctx.assert.deepEqual(out.controls, {
-      pairs: [
-        ['Your desk ●', 'The icon alone'],
-        ['Today, else the next ●', 'The next office day'],
-      ],
+      pairs: [['Your desk ●', 'The icon alone']],
       ticks: ['Its day ✓', 'Its floor'],
       switches: [true, true],
     });
+
+    // which day (2026-12-11): today's, a desk or not, till the hour — 23:00 is today's still, amber with no desk
+    if (days.includes(today)) {
+      await choose('edenUntil', '23:00');
+
+      await ctx.waitFor(`/^Today: no desk/.test(document.querySelector('#sbDesk')?.textContent || '')`, {
+        what: 'the bar on today, till 23:00',
+      });
+
+      ctx.assert.ok(await ctx.evaluate(`document.querySelector('#sbDesk').classList.contains('lacks')`), 'amber');
+      await choose('edenUntil', '11:00');
+
+      await ctx.waitFor(`document.querySelector('#sbDesk')?.textContent === '${nextName}: Spot 2'`, {
+        what: 'the next office day again, past 11:00',
+      });
+    }
 
     out.floors = await ctx.evaluate(`[...document.querySelectorAll('#edenFloor option')].map(o => o.textContent)`);
     ctx.assert.deepEqual(out.floors, ['Your usual desk’s', '2nd Floor', '3rd Floor']);
@@ -419,25 +441,23 @@ export default async function (ctx) {
     }
 
     ctx.assert.deepEqual(out.bar, [
-      { words: 'Tomorrow: Spot 2', amber: true, preview: 'Tomorrow: Spot 2' }, // the day after it has none: a dot
-      { words: 'Tomorrow: Spot 2 · 2nd Floor', amber: true, preview: 'Tomorrow: Spot 2 · 2nd Floor' },
-      { words: 'Spot 2 · 2nd Floor', amber: true, preview: 'Spot 2 · 2nd Floor' },
-      { words: 'Spot 2 · 2nd Floor', amber: false, preview: 'Spot 2 · 2nd Floor' },
-      { words: null, amber: false, preview: null }, // the icon alone
-      { words: null, amber: true, preview: null }, // amber while a day has none
+      { words: `${nextName}: Spot 2`, amber: true }, // the day after it has none: a dot
+      { words: `${nextName}: Spot 2 · 2nd Floor`, amber: true },
+      { words: 'Spot 2 · 2nd Floor', amber: true },
+      { words: 'Spot 2 · 2nd Floor', amber: false },
+      { words: null, amber: false }, // the icon alone
+      { words: null, amber: true }, // amber while a day has none
     ]);
 
     ctx.assert.deepEqual(
-      await ctx.evaluate(
-        `[...document.querySelectorAll('#edenSet [data-part="today"], #edenSet .schecks input')].map(el => el.disabled)`,
-      ),
-      [true, true, true, true],
-      'the icon alone: which day and what with it, off',
+      await ctx.evaluate(`[...document.querySelectorAll('#edenSet .schecks input')].map(el => el.disabled)`),
+      [true, true],
+      'the icon alone: what with it, off',
     );
 
     ctx.assert.deepEqual(
       await ctx.evaluate(`window.peix.prefs().edenParts`),
-      ['today', 'floor', 'lack', 'left'],
+      ['floor', 'lack', 'left'],
       'kept in the prefs',
     );
 
@@ -462,12 +482,11 @@ export default async function (ctx) {
     ctx.assert.deepEqual(out.menu, [
       ['Your desk', 'false'],
       ['The icon alone', 'true'],
-      ['Today’s, else the next', 'true'],
-      ['The next office day’s', 'false'],
       ['Its day', 'false'],
       ['Its floor', 'true'],
       ['Amber for a day without one', 'true'],
       ['How many are left', 'true'],
+      ['Today’s till 11:00…', null],
       ['Eden settings…', null],
     ]);
 
@@ -479,7 +498,7 @@ export default async function (ctx) {
       what: 'the desk back',
     });
 
-    // the card on today: your floor, none of yours free there — nothing picked
+    // the card on a day without your desk: your floor, none of yours free there — nothing picked
     await click('#sbDesk');
     await ctx.waitFor(`!!document.querySelector('#edenp .edmap')`, { what: 'the card again' });
 
@@ -490,6 +509,16 @@ export default async function (ctx) {
         book: !!document.querySelector('#edenp .btn.go'),
       })`);
 
+    // it opens on the next office day, yours there: another day first, nothing of yours
+    const other = days.find(date => date !== next);
+
+    await click(`#edenp .edday[data-date="${other}"]`);
+
+    await ctx.waitFor(`!!document.querySelector('#edenp .edday[data-date="${other}"][aria-pressed="true"]')`, {
+      what: 'another day',
+    });
+
+    await ctx.settle();
     out.onFloor = [await floorShown()];
     await click(`#edenp .edday[data-date="${next}"]`);
     await ctx.waitFor(`!!document.querySelector('#edenp .seat.me')`, { what: 'the next day: your desk' });
