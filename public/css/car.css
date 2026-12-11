@@ -162,47 +162,9 @@
   flex: 1 1 0;
   min-height: 130px;
 }
-:is(#carp, #carDlg) .uhd {
-  align-items: center;
-}
-:is(#carp, #carDlg) .uhd span:last-child {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-}
-/* the head's own buttons: they stand in its line, and add no height to it */
-.cib {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 22px;
-  height: 22px;
-  margin: -5px -5px -5px 0;
-  padding: 0;
-  border: 1px solid transparent;
-  border-radius: var(--r-3);
-  background: none;
-  color: var(--muted);
-  font: inherit;
+/* the head's ×, in the type its line is in (main's .cib, status-bar.css, inherits it) */
+:is(#carp, #carDlg) .cib {
   font-size: var(--fs-base);
-  cursor: pointer;
-}
-.cib:hover {
-  background: var(--ctl);
-  color: var(--ink);
-}
-.cib:disabled {
-  opacity: 0.45;
-  cursor: default;
-}
-.cib .ic {
-  width: 12px;
-  height: 12px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.5;
-  stroke-linecap: round;
-  stroke-linejoin: round;
 }
 /* the car's marks (2026-12-08): a thin line, no colour */
 :is(#carp, #carDlg) .ic.st {

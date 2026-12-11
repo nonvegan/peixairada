@@ -278,8 +278,11 @@ try {
   const { musicParts, musicListParts } = prefs;
 
   Object.assign(prefs, kept);
+
   if ('carSeg' in prefs) {
-    if (['range', 'cabin'].includes(prefs.carSeg)) prefs.carParts = ['battery', 'pct', prefs.carSeg, 'doing'];
+    const was = String(prefs.carSeg);
+
+    if (['range', 'cabin'].includes(was)) prefs.carParts = ['battery', 'pct', was, 'doing'];
     delete prefs.carSeg;
   }
 
