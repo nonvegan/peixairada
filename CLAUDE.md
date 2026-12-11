@@ -172,6 +172,10 @@ npm run scenarios                   # all of them, one at a time, with a verdict
   through `chatMd` only. → `chat.test.mjs`
 * **Lunch's picture reader (`claude -p`) is not a chat and only reads** (`ownReader`, `readerArgs`: `dontAsk`, writes
   and every allowed MCP server denied). Each picture is read once (`reads.json`). → `lunch.test.mjs`
+* **Music is a remote** (`server/music.mjs`): Spotify's Web API (its token in `<state dir>/spotify-token`, 0600) or YouTube Music
+  by MPRIS or the pane's tab, asked only while a page listens. **Every field a source says goes through
+  `music-said.mjs`**; covers only from `COVER_HOSTS`. The library is read when asked (`music-library.mjs`). No control
+  is drawn twice (`stripHas`). → `music*.test.mjs`, `music-*.mjs`
 
 ## The page
 
