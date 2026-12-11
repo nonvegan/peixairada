@@ -190,6 +190,11 @@ npm run scenarios                   # all of them, one at a time, with a verdict
   **A booking is real**: a free desk, on a press, a cancel only of one shown (`book`). Floor plans are cropped and
   shrunk once into `eden-plans/` (`planInk`), faces served by the board: nothing from elsewhere. → `eden*.test.mjs`,
   `eden.mjs`
+* **Nectar's shoutouts** (`server/nectar.mjs`, setup.nectar): its web app's backend with the `a_nectar` token in
+  `<state dir>/nectar-token` (0600, written only by `PUT /api/nectar/token`, never logged). **A shoutout is real**:
+  sent only by a press, its text `@user +N why #Value…` (`commandOf`: the values last; `whyText` tags nothing in the
+  why), Nectar's doubts shown before it is sent again (`user_warned`), undone within a day. → `nectar.test.mjs`,
+  `nectar.mjs`
 * **Cards are reconciled, not rebuilt.** `renderSessionList` builds `{id, html}` items; `drawCards` keeps each node
   whose markup is unchanged. An update that changes nothing touches nothing. A card's DOM edited by hand is lost at
   its next markup change.
