@@ -16,6 +16,11 @@ const b64 = value => Buffer.from(JSON.stringify(value)).toString('base64url');
 export const fakeToken = (iat = Math.floor(Date.now() / 1000), nth = 0) =>
   `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ email: 'me@acme.test', action: 'login', sessionID: `s${nth}`, iat })}.c2lnbmVk${nth}`;
 
+/** @typedef {{ id?: number, username: string, full_name: string, department?: string, giveable?: number,
+ *    redeemable?: number }} FakePerson */
+/** @param {{ me?: Partial<FakePerson>, people?: FakePerson[], values?: string[], company?: Record<string, unknown>,
+ *    received?: { from: string, points?: number, value?: string, text?: string, ago?: number }[], iat?: number,
+ *    suspicious?: string | null }} [knobs] */
 export async function startFakeNectar({
   me = {},
   people = [],
@@ -88,7 +93,7 @@ export async function startFakeNectar({
   const server = createServer(async (req, res) => {
     const url = new URL(req.url, 'http://x');
     const path = url.pathname;
-    const token = req.headers.a_nectar;
+    const token = String(req.headers.a_nectar);
 
     const send = (status, body) => {
       calls.push(`${req.method} ${path} ${status}`);
@@ -135,7 +140,9 @@ export async function startFakeNectar({
 
       try {
         users = JSON.parse(url.searchParams.get('filters')).users.map(String);
-      } catch {}
+      } catch {
+        // no filters: everyone's
+      }
 
       return send(
         200,
@@ -180,7 +187,9 @@ export async function startFakeNectar({
 
       try {
         body = JSON.parse(raw);
-      } catch {}
+      } catch {
+        // not JSON: an empty shoutout, refused below
+      }
 
       const command = String(body.command?.command || '');
       const points = Number(/(?:^|\s)\+(\d+)/.exec(command)?.[1] || 0);
@@ -224,10 +233,11 @@ export async function startFakeNectar({
     return send(404, { message: `no ${req.method} ${path} here` });
   });
 
-  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  await /** @type {Promise<void>} */ (new Promise(resolve => server.listen(0, '127.0.0.1', resolve)));
+  const { port } = /** @type {import('node:net').AddressInfo} */ (server.address());
 
   return {
-    url: `http://127.0.0.1:${server.address().port}`,
+    url: `http://127.0.0.1:${port}`,
     token: [...tokens][0],
     calls,
     sent,

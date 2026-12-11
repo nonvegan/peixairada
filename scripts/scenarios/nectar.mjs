@@ -117,7 +117,7 @@ export default async function (ctx) {
       .evaluate(
         `JSON.stringify({
           open: !document.querySelector('#nectarp').hidden,
-          line: document.querySelector('#nectarp .nxline')?.textContent || '',
+          line: [...document.querySelectorAll('#nectarp .nxleft > *')].map(el => el.textContent).join(' · '),
           to: [...document.querySelectorAll('#nectarp .nxto')].map(chip => chip.firstChild.nextSibling.textContent),
           helped: [...document.querySelectorAll('#nectarp .nxp')].map(row => row.querySelector('.nxwho b').textContent + ': ' + (row.querySelector('button')?.textContent || row.querySelector('.nxwait')?.textContent)),
           why: document.querySelector('#nxWhy')?.value ?? null,
@@ -125,6 +125,8 @@ export default async function (ctx) {
           cost: document.querySelector('#nectarp .nxcost')?.textContent || '',
           send: document.querySelector('#nectarp [data-nx="send"]')?.textContent.trim() || '',
           sendOff: !!document.querySelector('#nectarp [data-nx="send"]')?.disabled,
+          not: document.querySelector('#nectarp .nxnot')?.textContent || '',
+          values: [...document.querySelectorAll('#nectarp [data-val][aria-pressed="true"]')].map(b => b.dataset.val),
           sent: document.querySelector('#nectarp .nxsent')?.textContent || '',
         })`,
       )
@@ -201,9 +203,10 @@ export default async function (ctx) {
 
     await ctx.settle();
     out.opened = await card();
-    ctx.assert.match(out.opened.line, /^50 left to give · Nectar takes back what is left on 1 \w+, in \d+ days?$/);
+    ctx.assert.match(out.opened.line, /^50 points to give · Nectar takes back what is left on 1 \w+ — in \d+ days?$/);
     ctx.assert.deepEqual(out.opened.helped.sort(), ['Ada Lopes: Tip', 'Rui Santos: Tip', 'eva: Find…']);
     ctx.assert.equal(out.opened.sendOff, true, 'nobody to send to yet');
+    ctx.assert.equal(out.opened.not, 'Pick who it is for', 'and it says so');
     await ctx.shot('card-open');
 
     // Tip on Ada: she comes in, Claude's draft with her
@@ -212,15 +215,19 @@ export default async function (ctx) {
     out.tipped = await card();
     ctx.assert.deepEqual(out.tipped.to, ['Ada Lopes']);
     ctx.assert.equal(out.tipped.why, 'Thanks for the careful ledger rounding on app#1');
-    ctx.assert.equal(out.tipped.gets, '@adalopes +5 #Ownership Thanks for the careful ledger rounding on app#1');
+    ctx.assert.equal(out.tipped.gets, '@adalopes +5 Thanks for the careful ledger rounding on app#1 #Ownership');
 
-    // +10 and #Craft
+    // +10 and #Craft beside #Ownership — the values one or more, at the end (2026-12-11) —, then #Ownership off
     await ctx.evaluate(`document.querySelector('#nectarp [data-pts="10"]').click()`);
     await ctx.evaluate(`document.querySelector('#nectarp [data-val="Craft"]').click()`);
+    out.two = await card();
+    ctx.assert.deepEqual(out.two.values, ['Ownership', 'Craft']);
+    ctx.assert.equal(out.two.gets, '@adalopes +10 Thanks for the careful ledger rounding on app#1 #Ownership #Craft');
+    await ctx.evaluate(`document.querySelector('#nectarp [data-val="Ownership"]').click()`);
     out.picked = await card();
-    ctx.assert.equal(out.picked.gets, '@adalopes +10 #Craft Thanks for the careful ledger rounding on app#1');
+    ctx.assert.equal(out.picked.gets, '@adalopes +10 Thanks for the careful ledger rounding on app#1 #Craft');
     ctx.assert.equal(out.picked.cost, '40 left after');
-    ctx.assert.equal(out.picked.send, 'Send 10 to Ada ⏎');
+    ctx.assert.equal(out.picked.send, 'Send 10 to Ada', 'what it sends, no ⏎');
     ctx.assert.equal(out.picked.sendOff, false);
     await ctx.shot('card-ready');
 
@@ -231,7 +238,7 @@ export default async function (ctx) {
 
     ctx.assert.equal(
       nectar.sent[0].command.command,
-      '@adalopes +10 #Craft Thanks for the careful ledger rounding on app#1',
+      '@adalopes +10 Thanks for the careful ledger rounding on app#1 #Craft',
     );
 
     out.sent = await card();
@@ -245,6 +252,74 @@ export default async function (ctx) {
     await ctx.waitFor(`!document.querySelector('#nectarp .nxsent')`, { what: 'undone' });
     ctx.assert.ok(!nectar.feed.some(item => item.command.includes('ledger rounding')));
     ctx.assert.deepEqual(await bar(), { words: '50', cls: '', dot: false });
+
+    // @ in the why (2026-12-11): the people it could be; ⏎ picks — the why says the name, the shoutout goes to them
+    await ctx.evaluate(`(box => {
+      box.focus();
+      box.value = 'thanks @ru';
+      box.setSelectionRange(box.value.length, box.value.length);
+      box.dispatchEvent(new Event('input', { bubbles: true }));
+    })(document.querySelector('#nxWhy'))`);
+
+    await ctx.waitFor(`!!document.querySelector('#nxMention [data-ment]')`, { what: 'the names for @ru' });
+
+    out.mention = await ctx.evaluate(
+      `[...document.querySelectorAll('#nxMention [data-ment] b')].map(b => b.textContent)`,
+    );
+
+    ctx.assert.deepEqual(out.mention, ['Rui Santos']);
+    await ctx.shot('card-mention');
+
+    for (const type of ['keyDown', 'keyUp']) {
+      await ctx.send('Input.dispatchKeyEvent', { type, key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 });
+    }
+
+    await ctx.waitFor(`document.querySelector('#nxWhy').value === 'thanks Rui '`, { what: 'the name in the why' });
+    out.mentioned = await card();
+    ctx.assert.deepEqual(out.mentioned.to, ['Rui Santos']);
+    ctx.assert.equal(nectar.sent.length, 1, 'picking sends nothing');
+
+    // # in the why (2026-12-11): the company's values it could be, typed key by key; one picked is the shoutout's and
+    // leaves the why — ⏎ on the list, or the value typed whole and a space
+    const keys = async text => {
+      for (const ch of text) await ctx.send('Input.insertText', { text: ch });
+    };
+
+    await ctx.evaluate(
+      `(box => { box.focus(); box.setSelectionRange(box.value.length, box.value.length); })(document.querySelector('#nxWhy'))`,
+    );
+
+    await keys('#cra');
+    await ctx.waitFor(`!!document.querySelector('#nxMention [data-ment]')`, { what: 'the values for #cra' });
+
+    out.hash = await ctx.evaluate(`[...document.querySelectorAll('#nxMention [data-ment] b')].map(b => b.textContent)`);
+
+    ctx.assert.deepEqual(out.hash, ['Craft']);
+    await ctx.shot('card-hash');
+
+    for (const type of ['keyDown', 'keyUp']) {
+      await ctx.send('Input.dispatchKeyEvent', { type, key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 });
+    }
+
+    await ctx.waitFor(`document.querySelector('#nxWhy').value === 'thanks Rui '`, { what: '#cra out of the why' });
+    await keys('#kindness ');
+    await ctx.waitFor(`document.querySelector('#nxWhy').value === 'thanks Rui '`, { what: '#kindness out of the why' });
+    out.hashed = await card();
+    ctx.assert.deepEqual(out.hashed.values, ['Ownership', 'Craft', 'Kindness']);
+    ctx.assert.equal(out.hashed.gets, '@ruisantos +5 thanks Rui #Ownership #Craft #Kindness');
+    await ctx.evaluate(`document.querySelector('#nectarp [data-val="Craft"]').click()`);
+    await ctx.evaluate(`document.querySelector('#nectarp [data-val="Kindness"]').click()`);
+
+    // the points typed key by key, from empty: as typed, never backwards (2026-12-11: 25 read 52)
+    await ctx.evaluate(`(box => { box.focus(); box.select(); })(document.querySelector('#nxPts'))`);
+    await keys('25');
+    out.typedPoints = await card();
+    ctx.assert.equal(await ctx.evaluate(`document.querySelector('#nxPts').value`), '25');
+    ctx.assert.equal(out.typedPoints.send, 'Send 25 to Rui');
+
+    // tidied: Rui out, the why empty
+    await ctx.evaluate(`document.querySelector('#nectarp [data-drop]').click()`);
+    await ctx.fill('#nxWhy', '');
 
     // Received: Rui's
     await ctx.evaluate(`document.querySelector('#nectarp [data-nxtab="got"]').click()`);
