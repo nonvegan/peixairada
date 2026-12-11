@@ -312,8 +312,8 @@ export async function startFakeSpotify({ premium = true, deny = false, playing =
     });
   });
 
-  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
-  url = `http://127.0.0.1:${server.address().port}`;
+  await /** @type {Promise<void>} */ (new Promise(resolve => server.listen(0, '127.0.0.1', resolve)));
+  url = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}`;
   fake.url = url;
 
   fake.close = () =>

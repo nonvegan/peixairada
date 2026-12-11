@@ -275,7 +275,9 @@ export async function spotifyAsk(method, path, body, again = true) {
 
   try {
     answer = raw ? JSON.parse(raw) : null;
-  } catch {}
+  } catch {
+    // not JSON: no answer, its status says the rest
+  }
 
   if (response.ok) return answer;
   const said = text(answer?.error?.message) || `Spotify answered ${response.status}`;
@@ -520,7 +522,9 @@ export async function likedLook() {
     if (music.liked !== asked || asked.on === (on === true)) return;
     asked.on = on === true;
     say();
-  } catch {} // not known: the player's heart is as it was
+  } catch {
+    // not known: the player's heart is as it was
+  }
 }
 
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -888,7 +892,7 @@ export async function spotifyLogin() {
 
   await new Promise((resolve, reject) => {
     server.once('error', reject);
-    server.listen(REDIRECT_PORT, '127.0.0.1', resolve);
+    server.listen(REDIRECT_PORT, '127.0.0.1', () => resolve(undefined));
   }).catch(error => {
     if (error.code !== 'EADDRINUSE') throw error;
     music.portTaken = true;
@@ -903,7 +907,7 @@ export async function spotifyLogin() {
 
   server.on('error', error => console.error('[peixairada] the Spotify sign-in listener:', error.message));
   music.portTaken = false;
-  const redirect = `http://127.0.0.1:${server.address().port}/callback`;
+  const redirect = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}/callback`;
 
   music.login = {
     state,
@@ -1017,7 +1021,9 @@ export function musicSetupChanged(was = 'null') {
 
   try {
     before = JSON.parse(was);
-  } catch {}
+  } catch {
+    // none before
+  }
 
   const now = setup.music;
   const sameApp = !!before && before.source === now?.source && before.clientId === now?.clientId;

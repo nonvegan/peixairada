@@ -170,7 +170,7 @@ export default async function (ctx) {
     assert.deepEqual([await look(), await pref()], [own, null]);
 
     // over the player under the list, where the card has less of the remote
-    await click('#musicp [data-m="close"]');
+    await click('#sbMusic'); // no × since 2026-12-11: its segment again
 
     await ctx.evaluate(
       `(el => { el.value = 'list'; el.dispatchEvent(new Event('change', { bubbles: true })); })(${find('#musicPlace')})`,

@@ -427,12 +427,9 @@
   width: 14px;
   height: 14px;
 }
-#musicp .mx {
-  width: 22px;
-  height: 22px;
-  background: none;
-  color: var(--muted);
-  font-size: var(--fs-md);
+/* no ×: a press anywhere else or esc puts it away; Settings › Music the car's way (2026-12-11) */
+#musicp .mhd .cib {
+  margin: -4px -4px -4px 0;
 }
 #musicp .mnow {
   display: grid;

@@ -19,7 +19,7 @@ const spotify = await startFakeSpotify();
 // the sign-in's listener on a port of the scenario's, as an app is registered with one (2026-12-06)
 const port = await new Promise(resolve => {
   const probe = createServer().listen(0, '127.0.0.1', () => {
-    const free = probe.address().port;
+    const free = /** @type {import('node:net').AddressInfo} */ (probe.address()).port;
 
     probe.close(() => resolve(free));
   });

@@ -124,7 +124,7 @@ export default async function (ctx) {
     await ctx.waitFor(`!!${find('#musicp .merr')}`, { what: 'why' });
     ctx.assert.equal(await pressed('#musicp'), 'false', 'put back');
     spotify.premium = true;
-    await click('#musicp [data-m="close"]');
+    await click('#sbMusic'); // no × since 2026-12-11: its segment again
 
     // the bar: a part of its own, with no card
     await parts(['title', 'modes']);

@@ -359,7 +359,7 @@ function musicPanelHtml() {
   const music = state.music || { state: 'off' };
   const name = MUSIC_NAMES[music.source] || 'Music';
 
-  const head = `<div class="mhd"><b>${esc(name)}</b><span class="mon">${music.device ? `on ${esc(music.device.name)}` : ''}</span><button type="button" class="mpbtn mx" data-m="close" title="Close · esc" aria-label="Close">×</button></div>`;
+  const head = `<div class="mhd"><b>${esc(name)}</b><span class="mon">${music.device ? `on ${esc(music.device.name)}` : ''}</span><button type="button" class="cib" data-m="settings" title="Settings › Music" aria-label="Settings">${ICON.tune}</button></div>`;
 
   if (musicUnset(music)) {
     return `${head}<div class="mnone"><p>${esc(musicWords(music).replace(/^[^—]+— /, ''))}.</p><button type="button" class="btn" data-m="settings">Settings › Music</button></div>`;
@@ -512,6 +512,7 @@ function musicOpen() {
   if (musicIsOff()) return settingsAt('music', '#musicOnRow');
   if (musicUnset()) return settingsAt('music', '#musicSrcRow');
   if (mplay.open) return;
+  barCardsClose('music'); // one card over the bar at a time (2026-12-08)
   mplay.open = true;
   mplay.err = null;
   mplay.opener = document.activeElement !== document.body ? document.activeElement : null;
@@ -627,7 +628,9 @@ async function musicQueueLoad() {
 
   try {
     ({ queue, from } = await api('GET', '/api/music/queue'));
-  } catch {} // none said: the card says nothing is queued
+  } catch {
+    // none said: the card says nothing is queued
+  }
 
   if (mplay.queueFor !== asked || mplay.queueAsks !== nth) return; // of a card closed since too: the newest ask's answer
   Object.assign(mplay, { queue, from });
@@ -682,7 +685,9 @@ async function musicArtLoad() {
     renderBar();
     musicStrip();
     musicDraw();
-  } catch {} // no cover: the note stands in
+  } catch {
+    // no cover: the note stands in
+  }
 }
 
 /** What plays moved, or the setup: every place it shows follows (turned off, the card goes). */
@@ -811,7 +816,9 @@ window.peixMusic = said => {
 
   try {
     api('POST', '/api/music/tab', JSON.parse(said)).catch(() => {}); // the server away: it is asked again on the next snapshot
-  } catch {}
+  } catch {
+    // not JSON: nothing the tab's script would write
+  }
 };
 
 // ---- presses -----------------------------------------------------------------------------------------------------------
@@ -819,7 +826,6 @@ function musicPress(button) {
   const what = button.dataset.m;
 
   if (mlibPress(button)) return;
-  if (what === 'close') return musicClose(true);
 
   if (what === 'settings') {
     musicClose();
@@ -897,9 +903,12 @@ $('#mstrip').addEventListener('click', event => {
 // segment clicked is drawn anew under the click (its `on`), and the path holds the node that was
 const MUSIC_OWN = ['musicp', 'mstrip', 'sbMusic', 'sbMusicCtl', 'ctxm']; // …its rows' menu too
 
+// one of the cards over the bar: the others close it, and it them — never while its size is being dragged (2026-12-11)
+barCard('music', () => mplay.drag !== 'size' && musicClose(), MUSIC_OWN.slice(0, -1));
+
 document.addEventListener('click', event => {
   if (!mplay.open || mplay.drag === 'size') return;
-  if (!event.composedPath().some(el => MUSIC_OWN.includes(el.id))) musicClose();
+  if (!event.composedPath().some(el => el instanceof Element && MUSIC_OWN.includes(el.id))) musicClose();
 });
 
 addEventListener(

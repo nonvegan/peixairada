@@ -399,7 +399,7 @@ export default async function (ctx) {
     await click('#mlist .mback');
     await shows('Low Rocks');
     ctx.assert.equal(await ctx.evaluate(`${find('#mfindq')}.value`), 'percebes');
-    await click('#musicp [data-m="close"]');
+    await click('#sbMusic'); // no × since 2026-12-11: its segment again
 
     // no words: your playlists
     await launch('*');
@@ -410,7 +410,7 @@ export default async function (ctx) {
 
     // the card comes up on the tab it was left on; with nothing queued, on your library, and back once something is
     const on = () => ctx.evaluate(`${find('#musicp [role="tab"][aria-selected="true"]')}.textContent`);
-    const close = () => click('#musicp [data-m="close"]');
+    const close = () => click('#sbMusic');
     const comesUpOn = name => waitFor(async () => (await on()) === name, { what: `${name}, as it comes up` });
 
     await click('#sbMusic');
