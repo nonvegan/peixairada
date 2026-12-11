@@ -172,6 +172,11 @@ npm run scenarios                   # all of them, one at a time, with a verdict
   through `chatMd` only. → `chat.test.mjs`
 * **Lunch's picture reader (`claude -p`) is not a chat and only reads** (`ownReader`, `readerArgs`: `dontAsk`, writes
   and every allowed MCP server denied). Each picture is read once (`reads.json`). → `lunch.test.mjs`
+* **Eden, your desk** (`server/eden.mjs`, setup.eden): its web app's GraphQL, signed in by the session in
+  `<state dir>/eden-session` (0600, written by `PUT /api/eden/session` only), renewed only from a signed-in answer.
+  **A booking is real**: a free desk, on a press, a cancel only of one shown (`book`). Floor plans are cropped and
+  shrunk once into `eden-plans/` (`planInk`), faces served by the board: nothing from elsewhere. → `eden*.test.mjs`,
+  `eden.mjs`
 
 ## The page
 
@@ -270,6 +275,8 @@ npm run scenarios                   # all of them, one at a time, with a verdict
   the harness; `.click()` works on a closed menu. → `head-menu.mjs`
 * **The game (⌥⌘Z) draws frames only while open.** It creates and releases WebGL2 by hand (`zgLetGo`), never hands a canvas
   to WebGL each frame, and no sound outlives it (`zeHush`). → `ze-*.mjs`
+* **The desk shows today till `prefs.edenUntil`** (18:00), a desk or not, then the next office day (`edenFocus`).
+  → `eden.mjs`
 * **A new main part of the page gets a tour step** (`TOUR`). → `tour.mjs`
 * **A settings row** is `.srow.set`; a disabled one is `.off` with the reason, never hidden. `data-kw` feeds search.
   → `settings-panes.mjs`
