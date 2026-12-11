@@ -73,6 +73,10 @@ function titleTip(session) {
 
 // Inline SVG, not emoji: these sit at ~11px inside muted snippet text, where emoji come with their
 // own colours and weight and stop reading as part of the sentence. `currentColor` keeps them typographic.
+/** A time gone by, as a card over the bar says when it was read (2026-12-11): the minute today, the day before it else.
+ *  @param {number} ts */
+const whenPast = ts => (dayOf(ts) === 'Today' ? hhmm(ts) : `${dayOf(ts)} ${hhmm(ts)}`);
+
 const ICON = {
   book: '<svg class="ic st" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 4.2C6.6 3.1 4.6 2.8 2.5 3.1v9.4c2.1-.3 4.1 0 5.5 1.1 1.4-1.1 3.4-1.4 5.5-1.1V3.1c-2.1-.3-4.1 0-5.5 1.1Z"/><path d="M8 4.2v9.4"/></svg>', // a skill (2026-12-12)
   bellOff:
@@ -86,6 +90,8 @@ const ICON = {
   reload:
     '<svg class="ic st" viewBox="0 0 16 16" aria-hidden="true"><path d="M12.6 6.4A4.9 4.9 0 1 0 12.9 9.6"/><path d="M13 3v3.5H9.5"/></svg>',
   external: '<svg class="ic st" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.5 3.5h6v6M12.5 3.5 4 12"/></svg>',
+  // a card's settings (2026-12-11): sliders, at the foot or the head of a card over the bar
+  tune: '<svg class="ic st" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4.5h6M12 4.5h1.5M2.5 11.5H4M7.5 11.5h6"/><circle cx="10.2" cy="4.5" r="1.7"/><circle cx="5.8" cy="11.5" r="1.7"/></svg>',
   copyAddr:
     '<svg class="ic st cp" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5"/><path d="M10.5 5.5V4A1.5 1.5 0 0 0 9 2.5H4A1.5 1.5 0 0 0 2.5 4v5A1.5 1.5 0 0 0 4 10.5h1.5"/></svg>', // the address's copy (2026-10-20): two sheets…
   copied: '<svg class="ic st ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.6 8.4 6.6 11.3 12.4 5"/></svg>', // …and the ✓ they give way to, drawn (addrSay)
