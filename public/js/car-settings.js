@@ -34,7 +34,8 @@ const putCar = (change, anchor) => {
   return carPuts;
 };
 
-let carPuts = Promise.resolve();
+/** Each put's answer: whether the setup took it. @type {Promise<boolean>} */
+let carPuts = Promise.resolve(true);
 let carPutting = 0;
 
 const carOut = url => (inApp ? post({ type: 'external', url }) : window.open(url, '_blank', 'noopener'));
