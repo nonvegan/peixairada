@@ -466,7 +466,9 @@ export async function startFakeEden({
 
       try {
         body = JSON.parse(raw || '{}');
-      } catch {}
+      } catch {
+        // not JSON: an empty ask, which Eden's GraphQL refuses below
+      }
 
       if (req.method !== 'POST' || body.operationName !== op) {
         return send({ errors: [{ message: 'expected a POST naming its operation' }] });
@@ -492,10 +494,12 @@ export async function startFakeEden({
     }
   });
 
-  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
-  base = `http://127.0.0.1:${server.address().port}`;
+  await /** @type {Promise<void>} */ (new Promise(resolve => server.listen(0, '127.0.0.1', resolve)));
+  const { port } = /** @type {import('node:net').AddressInfo} */ (server.address());
+
+  base = `http://127.0.0.1:${port}`;
   return {
-    url: `http://127.0.0.1:${server.address().port}/customer`,
+    url: `http://127.0.0.1:${port}/customer`,
     cookie,
     calls,
     made,
