@@ -30,6 +30,22 @@ test('cleanSetup: Nectar on or off, its drafts and alerts, the usual points and 
   });
 
   assert.deepEqual(cleanSetup({ nectar: { on: true, monthEnd: false } }, true).setup.nectar, { monthEnd: false });
+
+  // how Claude writes (2026-12-11): warm unsaid, one of the board's styles, or yours in your words
+  assert.deepEqual(cleanSetup({ nectar: { style: 'warm' } }, true).setup.nectar, {});
+  assert.deepEqual(cleanSetup({ nectar: { style: 'formal' } }, true).setup.nectar, { style: 'formal' });
+
+  assert.deepEqual(
+    cleanSetup({ nectar: { style: 'own', styleOwn: '  like a\nsports   commentator ' } }, true).setup.nectar,
+    {
+      style: 'own',
+      styleOwn: 'like a sports commentator',
+    },
+  );
+
+  assert.match(cleanSetup({ nectar: { style: 'shouty' } }, true).error, /style: warm, short, formal, playful, own/);
+  assert.match(cleanSetup({ nectar: { styleOwn: 'x'.repeat(201) } }, true).error, /styleOwn: 200/);
+  assert.match(cleanSetup({ nectar: { styleOwn: 7 } }, true).error, /styleOwn/);
   assert.equal(cleanSetup({ nectar: null }, true).setup.nectar, null);
   assert.match(cleanSetup({ nectar: { points: 0 } }, true).error, /points: 1 to 100/);
   assert.match(cleanSetup({ nectar: { value: 'two words' } }, true).error, /value/);
@@ -336,6 +352,47 @@ test(
       assert.equal(res.body.why, 'Thanks for the careful review on widgets#412 #nice');
       assert.equal(nectar.sent.length, 2, 'a draft sends nothing');
       assert.equal((await srv.post('api/nectar', { act: 'draft', name: 'Nobody Known' })).status, 502);
+
+      // your why improved by claude -p in the style Settings › Nectar says, yours in your own words: never sent
+      // (2026-12-11). The fake reader answers only a prompt that holds the style's words.
+      const styled = await srv.api('api/config', {
+        method: 'PUT',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ nectar: { style: 'own', styleOwn: 'like a ship captain' } }),
+      });
+
+      assert.equal(styled.status, 200, JSON.stringify(styled.body));
+
+      writeFileSync(
+        join(srv.dir, 'reader.json'),
+        JSON.stringify({
+          reads: { 'like a ship captain': { why: 'Steady hands on the ledger, #Rui: thanks for it' } },
+        }),
+      );
+
+      res = await srv.post('api/nectar', { act: 'improve', why: 'thanks rui for the ledger fix' });
+      assert.equal(res.status, 200, JSON.stringify(res.body));
+
+      assert.equal(
+        res.body.why,
+        'Steady hands on the ledger, #Rui: thanks for it',
+        'given back plain, as the box shows it',
+      );
+
+      assert.equal(nectar.sent.length, 2, 'an improve sends nothing');
+      assert.equal((await srv.post('api/nectar', { act: 'improve', why: 'ok' })).status, 400, 'a few words at least');
+
+      // another style, another prompt: the fake has no answer for it
+      await srv.api('api/config', {
+        method: 'PUT',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ nectar: { style: 'formal' } }),
+      });
+
+      assert.equal(
+        (await srv.post('api/nectar', { act: 'improve', why: 'thanks rui for the ledger fix' })).status,
+        502,
+      );
 
       // an expired token is traded for a new one, into the file
       nectar.expire(nectar.token);

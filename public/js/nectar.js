@@ -14,6 +14,9 @@ const nectarUi = {
   why: '',
   edited: false, // the why typed by you: no draft writes over it
   drafting: false,
+  improving: false, // Claude rewriting the why (2026-12-11), in Settings › Nectar's style
+  improved: null, // the why as Claude gave it back: while the box still says that, Undo puts `before` back
+  before: null, // the why as you wrote it, before Claude's rewrite
   busy: null, // 'send' | 'undo' | 'look'
   err: null,
   warn: null, // Nectar's doubts about the one about to go: [reason]
@@ -40,6 +43,26 @@ const NECTAR_HELPED_FIRST = 3; // …the first few shown till asked for more (20
 const NECTAR_VALUES_MAX = 5; // the server's VALUES_MAX
 const NECTAR_OPEN_LOOK_MS = 15 * 60_000; // the card opened on an older look asks again (2026-12-11; the server's an hour)
 const NECTAR_PRESETS = [5, 10, 25];
+
+/** How Claude writes the why (2026-12-11): Settings › Nectar's Style, the server's NECTAR_STYLES and `own`. */
+const NECTAR_STYLES = [
+  ['warm', 'Warm'],
+  ['short', 'Short'],
+  ['formal', 'Formal'],
+  ['playful', 'Playful'],
+  ['own', 'Your own…'],
+];
+
+/** The style picked, as words: `warm`, or `your own` while yours has words. */
+const nectarStyleName = () => {
+  const { style, styleOwn } = nectarCfg();
+
+  if (style === 'own' && styleOwn) return 'your own';
+  return (NECTAR_STYLES.find(([id]) => id === style && id !== 'own') || NECTAR_STYLES[0])[1].toLowerCase();
+};
+
+/** Whether the why has enough of yours for Claude to improve. */
+const nectarCanImprove = () => nectarUi.why.trim().length >= 3 && !nectarUi.improving;
 
 const nectarSaid = () => state.nectar || {};
 const nectarOn = () => !!nectarSaid().set && nectarSaid().on !== false;
@@ -331,26 +354,42 @@ function nectarGiveHtml(said) {
   const values = said.values || [];
   const full = picked.length >= NECTAR_VALUES_MAX;
 
-  const valueRow = `<div class="nxrow"><span class="nxl">${esc(said.company?.valuesName || 'Values')}</span><span class="nxchips">${values
+  // denser (2026-12-11): smaller chips, closer, and what more than one means in their line, not under it
+  const valueRow = `<div class="nxrow vals"><span class="nxl" title="One or more: each at the end of the text">${esc(said.company?.valuesName || 'Values')}</span><span class="nxchips">${values
     .map(name => {
       const on = picked.includes(name);
 
       return `<button type="button" class="nxpick" data-val="${esc(name)}" aria-pressed="${on}"${full && !on ? ' disabled' : ''}>#${esc(name)}</button>`;
     })
-    .join(
-      '',
-    )}</span><small class="nxcost">${picked.length > 1 ? `${picked.length} values · at the end` : 'One or more'}</small></div>`;
+    .join('')}${picked.length > 1 ? `<small class="nxmany">${picked.length} · at the end</small>` : ''}</span></div>`;
 
   const drafts = nectarCfg().drafts !== false;
   const from = nectarFrom();
 
+  const improved = nectarUi.improved != null && nectarUi.why === nectarUi.improved;
+
   const whySaid = nectarUi.drafting
     ? 'Claude is drafting…'
-    : drafts && from.length && nectarUi.why && !nectarUi.edited
-      ? `drafted by Claude from ${esc(from.map(person => person.prs[0].label).join(', '))} — yours to change`
-      : '';
+    : nectarUi.improving
+      ? 'Claude is rewriting it…'
+      : improved
+        ? `rewritten by Claude · ${esc(nectarStyleName())}`
+        : drafts && from.length && nectarUi.why && !nectarUi.edited
+          ? `drafted by Claude from ${esc(from.map(person => person.prs[0].label).join(', '))} — yours to change`
+          : '';
 
-  const whyRow = `<div class="nxrow why"><label class="nxl" for="nxWhy">Why${whySaid ? `<small> · ${whySaid}</small>` : ''}</label>${drafts && count ? `<button type="button" class="btn sm" data-nx="draft"${nectarUi.drafting ? ' disabled' : ''}>${nectarUi.why ? 'Draft again' : 'Draft'}</button>` : ''}<textarea id="nxWhy" rows="2" maxlength="500" placeholder="${count ? `What ${esc(nectarNames(nectarUi.to.map(person => nectarFirst(person.name))))} did, and why it mattered` : 'What they did, and why it mattered — @ someone, # a value'}" spellcheck="true" aria-autocomplete="list" aria-controls="nxMention">${esc(nectarUi.why)}</textarea>${nectarMentionHtml()}</div>`;
+  // Draft (from the PRs), Undo (Claude's rewrite, while the box still has it), Improve (yours, in your style)
+  const whyBtns = [
+    drafts && count
+      ? `<button type="button" class="btn sm" data-nx="draft"${nectarUi.drafting ? ' disabled' : ''}>${nectarUi.why ? 'Draft again' : 'Draft'}</button>`
+      : '',
+    improved && nectarUi.before != null
+      ? '<button type="button" class="btn sm" data-nx="unimprove" title="What you wrote, back">Undo</button>'
+      : '',
+    `<button type="button" class="btn sm" data-nx="improve" title="${esc(`Claude rewrites it, ${nectarStyleName()} — Settings › Nectar`)}"${nectarCanImprove() ? '' : ' disabled'}>${improved ? 'Again' : 'Improve'}</button>`,
+  ].join('');
+
+  const whyRow = `<div class="nxrow why"><label class="nxl" for="nxWhy">Why${whySaid ? `<small> · ${whySaid}</small>` : ''}</label><span class="nxwhyb">${whyBtns}</span><textarea id="nxWhy" rows="2" maxlength="500" placeholder="${count ? `What ${esc(nectarNames(nectarUi.to.map(person => nectarFirst(person.name))))} did, and why it mattered` : 'What they did, and why it mattered — @ someone, # a value'}" spellcheck="true" aria-autocomplete="list" aria-controls="nxMention">${esc(nectarUi.why)}</textarea>${nectarMentionHtml()}</div>`;
 
   const warn = nectarUi.warn
     ? `<div class="nxwarn" role="alert"><b>Nectar’s check has doubts about it</b>${nectarUi.warn.map(reason => `<span>${esc(reason)}</span>`).join('')}<button type="button" class="btn sm" data-nx="anyway">Send anyway</button></div>`
@@ -723,6 +762,8 @@ async function nectarAct(body, busy) {
         to: [],
         why: '',
         edited: false,
+        improved: null,
+        before: null,
         warn: null,
         q: '',
         found: [],
@@ -789,6 +830,35 @@ async function nectarDraft() {
   }
 
   nectarUi.drafting = false;
+  nectarDraw();
+}
+
+/** Your why, rewritten by Claude in the style Settings › Nectar says (2026-12-11) — into the box, never sent; Undo
+ *  puts yours back. Typed over meanwhile, the answer is let go. */
+async function nectarImprove() {
+  const why = nectarUi.why;
+
+  if (!nectarCanImprove()) return;
+  nectarUi.improving = true;
+  nectarUi.err = null;
+  nectarDraw();
+
+  try {
+    const out = await api('POST', '/api/nectar', { act: 'improve', why });
+
+    if (nectarUi.why === why) {
+      // again on a rewrite keeps the words you wrote first, for Undo
+      if (nectarUi.improved !== why) nectarUi.before = why;
+      nectarUi.why = out.why;
+      nectarUi.improved = out.why;
+      nectarUi.edited = true;
+      nectarUi.warn = null;
+    }
+  } catch (error) {
+    nectarUi.err = `Not improved: ${error.message}`;
+  }
+
+  nectarUi.improving = false;
   nectarDraw();
 }
 
@@ -956,6 +1026,14 @@ $('#nectarp').addEventListener('click', event => {
   if (act === 'anyway') return nectarSend(true);
   if (act === 'undo') return nectarAct({ act: 'undo' }, 'undo');
   if (act === 'draft') return nectarDraft();
+  if (act === 'improve') return nectarImprove();
+
+  if (act === 'unimprove') {
+    Object.assign(nectarUi, { why: nectarUi.before ?? nectarUi.why, before: null, improved: null, warn: null });
+    nectarDraw();
+    return $('#nxWhy')?.focus();
+  }
+
   if (act === 'site') return openExternal(NECTAR_URL);
 
   if (act === 'set') {
@@ -1016,6 +1094,11 @@ $('#nectarp').addEventListener('input', event => {
 
     const send = $('#nectarp [data-nx="send"]');
     const not = $('#nectarp .nxnot');
+    const better = $('#nectarp [data-nx="improve"]');
+    const undo = $('#nectarp [data-nx="unimprove"]');
+
+    if (better) better.disabled = !nectarCanImprove();
+    if (undo) undo.hidden = nectarUi.why !== nectarUi.improved; // typed over: Claude's is not what Undo would undo
     const whyNot = nectarWhyNot();
 
     if (send) send.disabled = !!whyNot || !!nectarUi.busy;
@@ -1271,6 +1354,21 @@ function nectarSetHtml() {
       )}`,
   );
 
+  // how Claude writes (2026-12-11): a style of the board's or your own words, for its drafts and for Improve
+  const style = config.style || 'warm';
+
+  const writing = group(
+    'Claude’s writing',
+    'nectar style tone writing improve rewrite claude draft',
+    `<div class="srow set${off ? ' off' : ''}" id="nectarStyleRow" data-kw="style tone writing improve rewrite"><label class="sl" for="nectarStyle"><b>Style</b><small>${off || 'How Claude writes the why: its drafts, and the card’s Improve on yours'}</small></label><span class="ssel"><select id="nectarStyle"${off ? ' disabled' : ''}>${NECTAR_STYLES.map(
+      ([id, name]) => `<option value="${id}"${id === style ? ' selected' : ''}>${name}</option>`,
+    ).join('')}</select></span></div>${
+      style === 'own'
+        ? `<div class="srow set${off ? ' off' : ''}" id="nectarStyleOwnRow" data-kw="style own words"><label class="sl" for="nectarStyleOwn"><b>In your words</b><small>${off || (config.styleOwn ? 'Claude writes so, keeping what you said' : 'None yet: Claude writes warm till you say how')}</small></label><input type="text" id="nectarStyleOwn" maxlength="200" autocomplete="off" placeholder="like a sports commentator, two sentences at most" value="${esc(config.styleOwn || '')}"${off ? ' disabled' : ''}></div>`
+        : ''
+    }`,
+  );
+
   const alerts = group(
     'Tell me',
     'nectar alert notification',
@@ -1314,6 +1412,7 @@ function nectarSetHtml() {
   return (
     group('', 'nectar shoutout points', onRow + token) +
     usual +
+    writing +
     alerts +
     group(
       'People',
@@ -1358,6 +1457,8 @@ $('#nectarSet').addEventListener('change', event => {
   }
 
   if (field.id === 'nectarValue') return nectarPut({ value: field.value }, field);
+  if (field.id === 'nectarStyle') return nectarPut({ style: field.value === 'warm' ? undefined : field.value }, field);
+  if (field.id === 'nectarStyleOwn') return nectarPut({ styleOwn: field.value.trim() || undefined }, field);
   if (field.dataset.login) return nectarPickFor(field.dataset.login, field.value === '-' ? null : field.value, field);
 });
 
