@@ -213,13 +213,13 @@ export default async function (ctx) {
 
     for (
       let attempt = 0;
-      attempt < 50 && (await ctx.server.api('api/config')).body.setup?.nectar?.namePrs !== false;
+      attempt < 50 && (await ctx.server.api('api/config')).body.nectar?.namePrs !== false;
       attempt++
     ) {
       await ctx.sleep(100);
     }
 
-    ctx.assert.equal((await ctx.server.api('api/config')).body.setup?.nectar?.namePrs, false, 'the PR switch saved');
+    ctx.assert.equal((await ctx.server.api('api/config')).body.nectar?.namePrs, false, 'the PR switch saved');
     ctx.assert.equal(await ctx.evaluate(`document.querySelector('#nectarNamePrs').checked`), false);
 
     await ctx.shot('settings');
