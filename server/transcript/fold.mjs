@@ -28,6 +28,7 @@ import {
   toolResultSnippet,
 } from './text.mjs';
 import { noteWakeCall, startWake, WAKE_TOOLS, wakeFired } from '../wakes.mjs';
+import { noteImages } from './images.mjs';
 
 function setStatus(session, status, ts) {
   if (session.status !== status) {
@@ -283,6 +284,7 @@ export function fold(session, line) {
         for (const result of toolResults) {
           startTask(session, result, ts);
           if (session.wakeCalls?.size) startWake(session, result, line.toolUseResult, ts);
+          const images = noteImages(session, result.tool_use_id, result.content); // a Read of a picture: its bytes wait for the page
 
           pushEntry(session, {
             role: 'user',
@@ -291,6 +293,7 @@ export function fold(session, line) {
             isError: !!result.is_error,
             text: toolResultSnippet(result),
             ts,
+            ...(images.length && { images }),
             ...(toolResults.length === 1 && agentNamed(line.toolUseResult)),
           });
 
@@ -338,8 +341,9 @@ export function fold(session, line) {
       // The reminder blocks go first: Claude Code puts them at the head of the user's own text, and a prompt that
       // follows one is a prompt (the test that caught it: 2026-09-20). Only what remains is judged synthetic.
       const text = cleanPrompt(raw);
+      const images = noteImages(session, line.uuid, blocks); // pasted into the prompt
 
-      if (!text) return false;
+      if (!text && !images.length) return false;
 
       if (TASK_NOTE_RE.test(text)) {
         // a monitor's event, or the end of one
@@ -362,7 +366,7 @@ export function fold(session, line) {
       } // a `!` command of yours: the chat's own
 
       if (SYNTHETIC_RE.test(text)) return false;
-      pushEntry(session, { role: 'user', kind: 'text', text, ts, uuid: line.uuid });
+      pushEntry(session, { role: 'user', kind: 'text', text, ts, uuid: line.uuid, ...(images.length && { images }) });
       notePrs(session, text, ts, 'user');
       noteTickets(session, text, ts, 'user');
       session.lastPrompt = plainSnippet(text, 200);

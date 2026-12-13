@@ -237,6 +237,79 @@ function peerHtml(entry) {
 }
 
 /** `cont`: a word of Claude's after another in the same turn — no who-line again (2026-10-08). */
+// A transcript's pictures (2026-12-13): what Claude read (a screenshot, any PNG) and what you pasted. The entry carries a
+// reference, {id, type}; the bytes are the server's, asked for once each with the board's key and kept as a blob:
+// address for the page's life (a reload asks again). Only a PNG, JPEG, GIF or WebP is drawn: the server sends nothing
+// else, and the page checks the blob's type too. A click shows it large (#picview).
+const PIC_KINDS = /^image\/(png|jpeg|gif|webp)$/;
+const picSrcs = new Map(); // `<chat id>/<picture id>` → Promise<blob: address | null>
+
+const picsHtml = images =>
+  `<div class="tpics">${images
+    .filter(img => PIC_KINDS.test(img.type))
+    .map(
+      img =>
+        `<button type="button" class="tpic wait" data-img="${esc(img.id)}" title="Show it large"><img alt="A picture Claude read" decoding="async"></button>`,
+    )
+    .join('')}</div>`;
+
+function picSrc(sid, id) {
+  const slot = `${sid}/${id}`;
+
+  if (!picSrcs.has(slot)) {
+    picSrcs.set(
+      slot,
+      (async () => {
+        await keySafe();
+
+        const response = await fetch(`/api/sessions/${encodeURIComponent(sid)}/images/${encodeURIComponent(id)}`, {
+          headers: keyHeaders(),
+        });
+
+        if (!response.ok) return null;
+        const blob = await response.blob();
+
+        return PIC_KINDS.test(blob.type) ? URL.createObjectURL(blob) : null;
+      })().catch(() => null), // the server gone or the chat removed: the place says it is not there
+    );
+  }
+
+  return picSrcs.get(slot);
+}
+
+/** Every picture place under `root` still waiting: filled once its bytes are here, or marked as gone. */
+function fillPics(root, sid) {
+  for (const el of root.querySelectorAll('.tpic.wait')) {
+    el.classList.remove('wait');
+
+    picSrc(sid, el.dataset.img).then(src => {
+      const img = el.querySelector('img');
+
+      if (!src) {
+        el.classList.add('gone');
+        el.disabled = true;
+        el.title = 'This picture is no longer in the transcript';
+        return;
+      }
+
+      img.src = src;
+    });
+  }
+}
+
+$('#log').addEventListener('click', event => {
+  const el = event.target instanceof Element && event.target.closest('.tpic');
+  const src = el?.querySelector('img')?.getAttribute('src');
+
+  if (!src) return;
+  $('#picviewImg').src = src;
+  $('#picview').showModal();
+  repostPane();
+});
+
+$('#picview').addEventListener('click', () => $('#picview').close());
+$('#picview').addEventListener('close', () => repostPane());
+
 function entryHtml(entry, cont = false) {
   if (entry.kind === 'text') {
     const rendered = md(entry.text, state.sessions.get(state.current)?.cwd);
@@ -247,7 +320,7 @@ function entryHtml(entry, cont = false) {
         ? `<div class="turnfoot"><button class="tcopy" type="button" data-ts="${esc(entry.ts || '')}" title="Copy what Claude said this turn">${ICON.copy}<span>copy</span></button>${entry.worked ? `<span class="worked" title="from your last word to this reply">worked for ${workedFor(entry.worked)}</span>` : ''}</div>`
         : '';
 
-    return `<div class="msg ${entry.role}${cont ? ' cont' : ''}"${entry.ts ? ` data-ts="${esc(entry.ts)}"` : ''}${cont && at ? ` title="${at}"` : ''}><div class="who"><span>${entry.role === 'user' ? 'You' : 'Claude'}</span><span>${at}</span></div><div class="bubble"><div class="text ${rendered.cls}">${rendered.html}</div></div>${foot}</div>`;
+    return `<div class="msg ${entry.role}${cont ? ' cont' : ''}"${entry.ts ? ` data-ts="${esc(entry.ts)}"` : ''}${cont && at ? ` title="${at}"` : ''}><div class="who"><span>${entry.role === 'user' ? 'You' : 'Claude'}</span><span>${at}</span></div><div class="bubble">${entry.text ? `<div class="text ${rendered.cls}">${rendered.html}</div>` : ''}${entry.images?.length ? picsHtml(entry.images) : ''}</div>${foot}</div>`;
   }
 
   if (entry.kind === 'peer') return peerHtml(entry);
@@ -257,7 +330,7 @@ function entryHtml(entry, cont = false) {
   }
 
   if (entry.kind === 'tool_result') {
-    return `<div class="tool ${entry.isError ? 'err' : ''}"><span>↳</span><span>${esc(entry.text || '(no output)')}</span></div>`;
+    return `<div class="tool ${entry.isError ? 'err' : ''}"><span>↳</span><span>${esc(entry.text || (entry.images?.length ? `${entry.images.length === 1 ? 'a picture' : `${entry.images.length} pictures`}, below` : '(no output)'))}</span></div>`;
   }
 
   if (entry.kind === 'interrupt' || entry.kind === 'compact') return `<div class="sysline">${esc(entry.text)}</div>`;
@@ -487,6 +560,12 @@ function renderLog() {
 
     if (entry.kind === 'tool_use' || entry.kind === 'tool_result') {
       logView.run.push(entry);
+
+      if (entry.kind === 'tool_result' && entry.images?.length) {
+        runEnds();
+        add(htmlNodes(picsHtml(entry.images), cwd));
+      } // what Claude looked at, out of the fold: the run goes on in a new one after it
+
       continue;
     }
 
@@ -514,6 +593,7 @@ function renderLog() {
 
   group();
   logView.n = state.entries.length;
+  fillPics(log, state.current);
   if (live && arrived) noteMotion(state.current, 'msg', arrived);
   log.querySelector(':scope > .empty')?.remove();
 

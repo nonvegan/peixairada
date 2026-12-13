@@ -50,6 +50,7 @@ import { killTerm } from '../terminals/spawn.mjs';
 import { endClaude, terms } from '../terminals/terms.mjs';
 import { dayOf } from '../today.mjs';
 import { indexFile } from '../transcript/read.mjs';
+import { imageOf } from '../transcript/images.mjs';
 import { cut } from '../transcript/text.mjs';
 
 /** The chats as the pages read them: the list, a chat's entries and agents, the day, a handoff, the chats naming a
@@ -93,6 +94,24 @@ export async function chatReadRoutes(req, res, url, path) {
     } // …and its tickets
 
     return json(res, 200, { session: summary(cur), entries: cur.entries, gen: cur.gen, upto: cur.entryCount }); // the entries end at upto
+  }
+
+  // a picture in a chat's transcript: a Read of one, or one pasted into a prompt. Its bytes, under a policy that runs
+  // nothing, only of the kinds picType knows by their first bytes (no SVG).
+  if (req.method === 'GET' && (match = path.match(/^\/api\/sessions\/([\w-]+)\/images\/([\w.-]+)$/))) {
+    const pic = imageOf(sessions.get(match[1]), match[2]);
+
+    if (!pic) return json(res, 404, { error: 'no such picture' });
+
+    res.writeHead(200, {
+      'content-type': pic.type,
+      'content-length': pic.bytes.length,
+      'cache-control': 'private, max-age=31536000, immutable',
+      'x-content-type-options': 'nosniff',
+      'content-security-policy': "default-src 'none'; sandbox",
+    });
+
+    return res.end(pic.bytes);
   }
 
   // one agent of a chat's (2026-11-02): the hover card's totals; `after`, its transcript's entries past that many

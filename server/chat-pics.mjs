@@ -8,6 +8,9 @@ import { STATE_FILE } from './env.mjs';
 import { json } from './http.mjs';
 import { privateDir } from './key.mjs';
 import { setup } from './setup.mjs';
+import { picType } from './transcript/images.mjs';
+
+export { picType };
 
 // A message's pictures are drawn by the page from here, never from their hosts: the page's policy lets in no picture
 // but its own (pageCsp — it stands behind the transcript's sanitiser, which keeps a reply from calling a host), and a
@@ -61,16 +64,6 @@ export function picUrl(address) {
 
   if (match) return `https://media.giphy.com/media/${match[1]}/giphy.gif`;
   return ASSET.test(text) || DIRECT.test(text) ? text : null;
-}
-
-/** What the bytes are, by their first few: one of EXT's types, or null. */
-export function picType(bytes) {
-  if (!bytes || bytes.length < 12) return null;
-  if (bytes[0] === 0x89 && bytes.toString('latin1', 1, 4) === 'PNG') return 'image/png';
-  if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return 'image/jpeg';
-  if (/^GIF8[79]a$/.test(bytes.toString('latin1', 0, 6))) return 'image/gif';
-  if (bytes.toString('latin1', 0, 4) === 'RIFF' && bytes.toString('latin1', 8, 12) === 'WEBP') return 'image/webp';
-  return null;
 }
 
 const hopOk = address => {
