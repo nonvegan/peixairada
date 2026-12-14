@@ -164,7 +164,7 @@ export default async function (ctx) {
 
   ctx.assert.deepEqual(
     out.rest.meters,
-    ['5H32%', 'W75%', 'F!95%'],
+    ['5h32%', 'week75%', 'Fable!95%'],
     "the session's, the week's and Fable's own week's, each named, at the ink's !",
   );
 
@@ -1281,7 +1281,7 @@ export default async function (ctx) {
 
   await click();
   out.stale = await bar(ctx);
-  ctx.assert.deepEqual(out.stale.meters, ['5H32%', 'W75%', 'F!95%'], 'the last numbers stay');
+  ctx.assert.deepEqual(out.stale.meters, ['5h32%', 'week75%', 'Fable!95%'], 'the last numbers stay');
   ctx.assert.match(out.stale.title, /keychain access refused/, 'the error on hover');
   ctx.assert.match(out.stale.head, /^kept from \d\d:\d\d$/);
   ctx.assert.match(out.stale.err, /keychain access refused/, 'and said in the panel');
@@ -1333,7 +1333,7 @@ export default async function (ctx) {
 
   await click();
   out.limited = await bar(ctx);
-  ctx.assert.deepEqual(out.limited.meters, ['5H32%', 'W75%', 'F!95%'], 'the numbers, not a sentence');
+  ctx.assert.deepEqual(out.limited.meters, ['5h32%', 'week75%', 'Fable!95%'], 'the numbers, not a sentence');
 
   ctx.assert.match(
     out.limited.title,
@@ -1371,8 +1371,8 @@ export default async function (ctx) {
   await ctx.reload();
   await board();
 
-  await ctx.waitFor(`document.querySelectorAll('#sbar .us .m').length === 2`, {
-    what: 'the two meters',
+  await ctx.waitFor(`document.querySelectorAll('#sbar .us .m').length === 3`, {
+    what: 'the three meters',
   });
 
   out.pro = await bar(ctx);
@@ -1438,9 +1438,9 @@ export default async function (ctx) {
   // the credits run out (2026-12-07): their meter and row stay till the month is over, the foot says they are off, and
   // what is so is the session's and the week's — theirs with no other window, what was spent at the foot with no cap
   for (const [mode, meters, verdict, foot] of [
-    ['gone', ['5H0%', 'W20%', '$!100%'], 'On pace.', 'Usage credits offClaude waits at a limit'],
-    ['goneAlone', ['$!100%'], 'Spend cap reached.', 'Usage credits offClaude waits at a limit'],
-    ['goneNoCap', ['5H0%', 'W20%'], 'On pace.', 'Usage credits off$5.01 used · Claude waits at a limit'],
+    ['gone', ['5h0%', 'week20%', 'extra!100%'], 'On pace.', 'Usage credits offClaude waits at a limit'],
+    ['goneAlone', ['extra!100%'], 'Spend cap reached.', 'Usage credits offClaude waits at a limit'],
+    ['goneNoCap', ['5h0%', 'week20%'], 'On pace.', 'Usage credits off$5.01 used · Claude waits at a limit'],
   ]) {
     await ctx.evaluate(`sessionStorage.setItem('usageMode', '${mode}')`);
     await ctx.reload();
@@ -1526,9 +1526,12 @@ export default async function (ctx) {
   await ctx.reload();
   await board();
 
-  await ctx.waitFor(`[...document.querySelectorAll('#sbar .us .m')].map(m => m.textContent).join() === 'W38%,F23%'`, {
-    what: "the week's meter and Fable's",
-  });
+  await ctx.waitFor(
+    `[...document.querySelectorAll('#sbar .us .m')].map(m => m.textContent).join() === 'week38%,Fable23%'`,
+    {
+      what: "the week's meter and Fable's",
+    },
+  );
 
   out.max = await bar(ctx);
 
