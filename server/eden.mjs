@@ -936,6 +936,9 @@ export async function edenRoute(req, res, url, path) {
     if (req.method === 'DELETE') {
       rmSync(EDEN_FILE, { force: true });
       readCookie();
+      // a look under way ends at its next call, the cookie gone; what it had already is forgotten after it, never before:
+      // its days and its eden-look.json would come back
+      await eden.busy;
       forget();
       edenSay();
       return json(res, 200, edenSummary());
@@ -949,6 +952,7 @@ export async function edenRoute(req, res, url, path) {
       .replace(new RegExp(`^${COOKIE}=`), '');
 
     if (!COOKIE_RE.test(value)) return json(res, 400, { error: `expected {cookie} — the value of ${COOKIE}` });
+    await eden.busy; // the old session's look over first: the new one's is asked below, not handed the old one's
     writeCookie(value);
     eden.signedOut = false;
     forget();
