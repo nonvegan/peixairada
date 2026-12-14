@@ -284,11 +284,10 @@ try {
 
   Object.assign(prefs, kept);
 
-  if ('carSeg' in prefs) {
-    const was = String(prefs.carSeg);
+  if ('carSeg' in kept) {
+    const was = String(kept.carSeg);
 
     if (['range', 'cabin'].includes(was)) prefs.carParts = ['battery', 'pct', was, 'doing'];
-    delete prefs.carSeg;
   }
 
   // music's parts as they come now, for the sets kept from before too (2026-12-06, midnight): once, what is ticked after stays
@@ -296,7 +295,6 @@ try {
   // …and the track's line along the bar's, for one kept since without it (2026-12-08): once too
   else if (kept.musicSets === true) prefs.musicParts = [...new Set([...(prefs.musicParts || []), 'progress'])];
   prefs.musicSets = 2;
-  for (const old of ['musicSeg', 'musicModes']) delete prefs[old];
 } catch {
   // none kept, or not JSON, or storage refused: the defaults above
 }

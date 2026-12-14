@@ -143,7 +143,7 @@ function ctxRows(event) {
   if (event.target.closest('#sbCar') && state.car?.car) return carPartRows(); // the car's own (2026-12-08)
 
   // a face in the people row (2026-12-10): a shoutout to them on Nectar, and the list narrowed to their chats
-  const face = event.target.closest('#people button[data-login]');
+  const face = event.target.closest('#sbPeople button[data-login]');
 
   if (face) {
     const login = face.dataset.login;
