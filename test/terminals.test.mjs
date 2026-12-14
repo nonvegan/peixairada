@@ -1285,6 +1285,96 @@ test(
   },
 );
 
+test(
+  'a reveal attaches a background session and tells every window to open it; a chat not running is never resumed',
+  { timeout: 40_000 },
+  async () => {
+    const { spawn } = await import('node:child_process');
+    const fx = defaultFixture(tmpDir('peix-fx-'), { cwdA: process.cwd(), cwdB: tmpdir() });
+
+    const [idle, chat] = fx.chats;
+    const worker = spawn('sleep', ['60'], { stdio: 'ignore' });
+
+    writeFileSync(
+      join(fx.dir, 'sessions', `${worker.pid}.json`),
+      JSON.stringify({
+        pid: worker.pid,
+        sessionId: chat.id,
+        cwd: chat.cwd,
+        startedAt: Date.now(),
+        procStart: procStartOf(worker.pid),
+        kind: 'bg',
+        jobId: 'abcd1234',
+        entrypoint: 'cli',
+        status: 'busy',
+        statusUpdatedAt: Date.now(),
+      }),
+    );
+
+    const srv = await startTestServer({ claudeDir: fx.dir, fake: true });
+    const on = async id => (await srv.api('api/sessions')).body.sessions.find(session => session.id === id);
+    const stop = new AbortController();
+    let stream = '';
+
+    try {
+      await waitFor(async () => (await on(chat.id))?.alive, { what: 'the chat live in the background' });
+
+      // a window: the stream as the page reads it
+      const events = await fetch(`${srv.url}events`, { headers: { 'x-peix-key': srv.key }, signal: stop.signal });
+      const decoder = new TextDecoder();
+
+      const reading = (async () => {
+        for await (const chunk of events.body) stream += decoder.decode(chunk, { stream: true });
+      })().catch(() => {
+        // the abort at the end, or the server stopping: the stream is read
+      });
+
+      await waitFor(() => stream.includes('event: snapshot'), { what: 'the snapshot' });
+
+      assert.equal((await srv.post('api/sessions/00000000-0000-4000-8000-00000000dead/reveal', {})).status, 404);
+      const refused = await srv.post(`api/sessions/${idle.id}/reveal`, { cols: 90, rows: 24 });
+
+      assert.equal(refused.status, 409, 'a chat with no claude is refused, not resumed');
+      assert.deepEqual(await srv.terminals(), [], 'and no drawer started for it');
+
+      const response = await srv.post(`api/sessions/${chat.id}/reveal`, { cols: 90, rows: 24 });
+
+      assert.equal(response.status, 200, JSON.stringify(response.body));
+      assert.equal(response.body.terminal.exited, null, 'in a drawer');
+      assert.equal(response.body.windows, 1, 'one window told');
+      assert.match(srv.logText(), /claude attach abcd1234/, 'attached to the running claude');
+      await waitFor(() => stream.includes('event: reveal'), { what: 'the reveal on the stream' });
+      const revealAt = stream.indexOf('event: reveal');
+
+      assert.ok(
+        stream.lastIndexOf(`"id":"${chat.id}"`, revealAt) > stream.indexOf('event: snapshot'),
+        "the chat's summary comes ahead of its reveal",
+      );
+
+      assert.ok(stream.slice(revealAt).startsWith(`event: reveal\ndata: {"sessionId":"${chat.id}"}`));
+
+      const again = await srv.post(`api/sessions/${chat.id}/reveal`, {});
+
+      assert.equal(again.status, 200);
+      assert.equal(again.body.terminal.id, response.body.terminal.id, 'a second reveal shows the same drawer');
+      assert.equal(srv.logText().match(/claude attach abcd1234/g).length, 1, 'and attaches nothing new');
+      stop.abort();
+      await reading;
+    } finally {
+      stop.abort();
+
+      try {
+        worker.kill();
+      } catch {
+        // cleanup: never over the test's own failure
+      }
+
+      await srv.killTerminals();
+      await srv.stop();
+    }
+  },
+);
+
 // Node takes its 'error' listener off a socket it hands to 'upgrade'; until the boot is done nobody else has put one on
 // (2026-10-14): a holder that accepts and says nothing holds the boot HELLO_MS, and a page's WebSocket reset in that
 // window ended the server — an unheard ECONNRESET.
