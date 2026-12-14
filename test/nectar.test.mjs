@@ -475,3 +475,82 @@ test('a token written into the file by hand is read, and Nectar off asks nothing
     await nectar.close();
   }
 });
+
+test(
+  'a send with no answer is looked for, never sent twice; one at a time; Undo looks when pressed; a sign-out waits for a look under way',
+  { timeout: 30_000 },
+  async () => {
+    const nectar = await startFakeNectar({ people: [{ username: 'adalopes', full_name: 'Ada Lopes' }] });
+    const srv = await startTestServer({ env: { NECTAR_API: nectar.url, NECTAR_TICK_MS: '60000' } });
+
+    try {
+      const put = await srv.api('api/nectar/token', {
+        method: 'PUT',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ token: nectar.token }),
+      });
+
+      assert.equal(put.status, 200);
+      const [ada] = (await srv.api('api/nectar/people?q=Ada')).body;
+      const shout = why => srv.post('api/nectar', { act: 'send', to: [ada.id], points: 2, value: 'Craft', why });
+
+      // taken, the answer lost: on the feed, so it went
+      nectar.silent = true;
+      let res = await shout('for the quick fix');
+
+      assert.equal(res.status, 200, JSON.stringify(res.body));
+      assert.equal(nectar.sent.length, 1);
+      assert.equal(res.body.sent.undo, true);
+
+      // taken, the answer lost, not on the feed: said as maybe, not as a failure…
+      nectar.hideSent = true;
+      res = await shout('for the second fix');
+      assert.equal(res.status, 502);
+      assert.equal(res.body.maybe, true);
+      assert.match(res.body.error, /may have been sent/);
+      assert.equal(nectar.sent.length, 2);
+
+      // …and the same pressed again, once the feed lists it, is that one: not a second
+      nectar.silent = false;
+      nectar.hideSent = false;
+      res = await shout('for the second fix');
+      assert.equal(res.status, 200);
+      assert.equal(res.body.already, true);
+      assert.equal(nectar.sent.length, 2, 'not sent twice');
+
+      // two at once, from two tabs: one goes
+      const both = await Promise.all([shout('for the pairing'), shout('for the pairing')]);
+
+      assert.deepEqual(both.map(one => one.status).sort(), [200, 409]);
+      assert.equal(nectar.sent.length, 3);
+
+      // answered but not on the feed yet: Undo is there, and finds it when pressed
+      nectar.hideSent = true;
+      res = await shout('for the docs');
+      assert.equal(res.status, 200);
+      assert.equal(res.body.sent.undo, true, 'offered before its id is known');
+      nectar.hideSent = false;
+      const before = nectar.feed.length;
+
+      res = await srv.post('api/nectar', { act: 'undo' });
+      assert.equal(res.status, 200, JSON.stringify(res.body));
+      assert.equal(nectar.feed.length, before - 1);
+
+      // signed out while a look is under way: what it brings is not kept
+      nectar.slow = 400;
+      const look = srv.post('api/nectar', { act: 'look' });
+
+      await new Promise(resolve => setTimeout(resolve, 100));
+      res = await srv.api('api/nectar/token', { method: 'DELETE' });
+      await look;
+      assert.equal(res.status, 200);
+      const after = (await srv.api('api/nectar')).body;
+
+      assert.equal(after.set, false);
+      assert.equal(after.me, null, 'the look under way did not put you back');
+    } finally {
+      await srv.stop();
+      await nectar.close();
+    }
+  },
+);

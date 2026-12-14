@@ -8,6 +8,9 @@
 // `me`: {id, username, full_name, giveable, redeemable}; `values`: the company's, without #; `company`: fields over the
 // defaults (points hidden, no approval); `suspicious`: words that make a shoutout come back with Nectar's doubts, sent
 // only with `user_warned`. `calls` holds each request as `METHOD path status`; `sent` each shoutout's body Nectar took.
+// Set on the returned fake: `silent` takes a shoutout and answers nothing, the connection dropped (a send that may
+// have gone); `hideSent` leaves your own out of the feed (one waiting there, or not listed yet); `slow` has every answer
+// wait that many ms.
 import { createServer } from 'node:http';
 
 const b64 = value => Buffer.from(JSON.stringify(value)).toString('base64url');
@@ -56,6 +59,7 @@ export async function startFakeNectar({
     };
 
   const feed = [];
+  const fake = { silent: false, hideSent: false, slow: 0 };
 
   const add = (sender, command, at = Date.now()) => {
     const mentioned = [...command.matchAll(/(?:^|\s)@([a-zA-Z0-9_]+)/g)].map(match => byName(match[1])).filter(Boolean);
@@ -104,6 +108,7 @@ export async function startFakeNectar({
     let raw = '';
 
     for await (const chunk of req) raw += chunk;
+    if (fake.slow) await new Promise(resolve => setTimeout(resolve, fake.slow));
 
     if (expired.has(token) && path !== '/authentication/refresh-token') return send(401, { message: 'jwt expired' });
     if (!tokens.has(token) && !expired.has(token)) return send(401, { message: 'Unauthorized' });
@@ -147,6 +152,7 @@ export async function startFakeNectar({
       return send(
         200,
         feed
+          .filter(item => !fake.hideSent || item.sender.id !== user.id)
           .filter(
             item =>
               !users.length ||
@@ -208,6 +214,12 @@ export async function startFakeNectar({
       const item = add(user, command);
 
       item.points_each = points;
+
+      if (fake.silent) {
+        calls.push(`${req.method} ${path} dropped`);
+        return res.socket?.destroy();
+      }
+
       return send(200, { activityUuid: `a-${item.id}`, pendingApproval: false });
     }
 
@@ -236,7 +248,7 @@ export async function startFakeNectar({
   await /** @type {Promise<void>} */ (new Promise(resolve => server.listen(0, '127.0.0.1', resolve)));
   const { port } = /** @type {import('node:net').AddressInfo} */ (server.address());
 
-  return {
+  return Object.assign(fake, {
     url: `http://127.0.0.1:${port}`,
     token: [...tokens][0],
     calls,
@@ -257,5 +269,5 @@ export async function startFakeNectar({
     },
     tokens,
     close: () => new Promise(resolve => server.close(resolve)),
-  };
+  });
 }
