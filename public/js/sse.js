@@ -611,6 +611,18 @@ async function connect() {
     if (termNews.exited !== null) termEnded(term, termNews.exited);
   });
 
+  // Shown from outside (2026-12-14, POST /api/sessions/<id>/reveal): a chat a launcher started, opened here in its
+  // drawer as ⌥⌘C would — the server attached it already, so the drawer asked for is that one.
+  es.addEventListener('reveal', event => {
+    const { sessionId } = JSON.parse(event.data);
+
+    if (!state.sessions.has(sessionId)) return;
+
+    openSession(sessionId, { locate: true }).then(() => {
+      if (state.current === sessionId) termAction(state.sessions.get(sessionId));
+    });
+  });
+
   // The process's column goes on with it (2026-10-14): its tabs, its split and how it stands, its pages, its changes
   // tab, its /focus — the per-chat page state, keyed by the chat it left, moved to the one it runs now; not onto a
   // chat that has a layout of its own (a /resume into a chat the board has shown), and never its unread count.
