@@ -769,12 +769,12 @@ function renderBar() {
     updSeg(),
     ...lpHoldSeg(), // loops held back (2026-12-14): how many, till when
     ...goatSeg(), // Ronaldo's goals to go (2026-12-16, goat.js), by the fish's lane
+    ...musicSeg('right'),
   ];
 
   const st = bar.stats;
   const want = prefs.barStats || [];
   const stat = [];
-  right.push(...musicSeg('right'));
 
   if (want.includes('cpu')) {
     stat.push(

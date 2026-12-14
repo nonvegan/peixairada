@@ -232,7 +232,7 @@ export default async function (ctx) {
     });
 
     // the people on your PRs come in as GitHub answers
-    await ctx.waitFor(`document.querySelectorAll('#people button[data-login]').length === 3`, { what: 'the faces' });
+    await ctx.waitFor(`document.querySelectorAll('#sbPeople button[data-login]').length === 3`, { what: 'the faces' });
 
     // the card: Give, the people on your PRs matched by their GitHub names
     await click('#sbNectar');
@@ -447,7 +447,7 @@ export default async function (ctx) {
     await ctx.evaluate(`(b => {
       const r = b.getBoundingClientRect();
       b.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: r.left + 4, clientY: r.top + 4 }));
-    })(document.querySelector('#people button[data-login="ana"]'))`);
+    })(document.querySelector('#sbPeople button[data-login="ana"]'))`);
 
     await ctx.waitFor(`!!document.querySelector('#ctxm:not([hidden]) button, #ctxm[open] button')`, {
       what: 'the menu',

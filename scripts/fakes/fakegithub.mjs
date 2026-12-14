@@ -35,7 +35,6 @@ const REACTIONS = ['+1', '-1', 'laugh', 'confused', 'heart', 'hooray', 'rocket',
 
 export async function startFakeGitHub({
   users = ['me'],
-  names = {},
   orgs = {},
   members = {},
   repos = {},

@@ -159,7 +159,7 @@ export default async function (ctx) {
 
     // Home says it too, and is a way to the card
     await ctx.waitFor(`${find('#home [data-go="music"]')}?.textContent === 'Low Tide'`, { what: "Home's line" });
-    const homeBars = `${find('#home .hkv')}.querySelector('.meq')`;
+    const homeBars = `${find('#home .hday:has([data-go=music])')}.querySelector('.meq')`;
 
     out.homeBars = await ctx.evaluate(
       `(bars => ({ still: bars.classList.contains('still'), height: bars.getBoundingClientRect().height, runs: bars.firstElementChild.getAnimations().length }))(${homeBars})`,
