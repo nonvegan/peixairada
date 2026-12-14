@@ -50,7 +50,7 @@ export default async function (ctx) {
   await ctx.send('Page.addScriptToEvaluateOnNewDocument', { source: STUB });
   await ctx.evaluate(`sessionStorage.setItem('rhMode', 'before')`);
   await ctx.reload();
-  await ctx.waitFor(`!!document.querySelector('#sbar .us .un')`, { what: 'the bar' });
+  await ctx.waitFor(`!!document.querySelector('#sbar .us .m')`, { what: 'the bar' });
   await ctx.evaluate(`document.querySelector('#sbar .us').click()`);
   await ctx.waitFor(`!!document.querySelector('#sbar .upan [data-ug="five_hour"]')`, { what: 'the session tab' });
   await ctx.evaluate(`document.querySelector('#sbar .upan [data-ug="five_hour"]').click()`);
