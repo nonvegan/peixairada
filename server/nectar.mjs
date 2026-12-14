@@ -31,6 +31,7 @@ const LOOK_MS = 60 * 60_000; // your points and what came to you, asked again (a
 const VALUES_MS = 6 * 3_600_000; // the company's values
 const REFRESH_AFTER_MS = 30 * 86_400_000; // a token this old is renewed…
 const REFRESH_EVERY_MS = 86_400_000; // …a day apart at most
+const NECTAR_WAIT_MS = 20_000; // an answer, at most
 const UNDO_MS = 24 * 3_600_000; // Nectar lets you delete your own shoutout for a day
 const MONTH_END_DAYS = 3; // the alert: points left this many days before they go…
 const MONTH_END_HOUR = 10; // …from this hour
@@ -71,6 +72,8 @@ const nectar = {
   received: [],
   users: new Map(), // id → {id, username, name, team}: everyone the board has seen, the only ones it sends to
   sent: null, // the last one sent: {at, command, to, points, value, id, pending}
+  sending: false, // a send under way: no second till it is over
+  unsure: null, // a send Nectar did not answer: {command, at}, looked for on the feed before the same is sent again
   signedOut: false,
   error: null,
   at: 0,
@@ -262,7 +265,17 @@ function writeToken(value) {
 }
 
 function forget() {
-  Object.assign(nectar, { me: null, company: null, values: [], valuesAt: 0, received: [], sent: null, error: null });
+  Object.assign(nectar, {
+    me: null,
+    company: null,
+    values: [],
+    valuesAt: 0,
+    received: [],
+    sent: null,
+    unsure: null,
+    error: null,
+  });
+
   Object.assign(nectar, { at: 0, lookedAt: 0 });
   nectar.users.clear();
 }
@@ -285,19 +298,29 @@ async function nectarAsk(method, path, { query, body, again = false } = {}) {
       )}`
     : '';
 
-  const response = await fetch(`${API}${path}${qs}`, {
-    method,
-    signal: AbortSignal.timeout(20_000),
-    headers: {
-      accept: 'application/json',
-      origin: ORIGIN,
-      a_nectar: token,
-      ...(body !== undefined && { 'content-type': 'application/json' }),
-    },
-    body: body === undefined ? undefined : JSON.stringify(body),
-  });
+  let response;
+  let text;
 
-  const text = await response.text();
+  try {
+    response = await fetch(`${API}${path}${qs}`, {
+      method,
+      signal: AbortSignal.timeout(NECTAR_WAIT_MS),
+      redirect: 'error', // the token is a header of its own, which a redirect to another host would carry along
+      headers: {
+        accept: 'application/json',
+        origin: ORIGIN,
+        a_nectar: token,
+        ...(body !== undefined && { 'content-type': 'application/json' }),
+      },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+
+    text = await response.text();
+  } catch (error) {
+    // no answer, or not all of one: whether Nectar did it is not known (`send` looks)
+    throw Object.assign(new Error(error.message, { cause: error }), { unanswered: true });
+  }
+
   let data;
 
   try {
@@ -465,7 +488,7 @@ const sentOf = sent =>
     points: sent.points,
     values: sent.values,
     pending: sent.pending,
-    undo: !!sent.id && Date.now() - sent.at < UNDO_MS,
+    undo: Date.now() - sent.at < UNDO_MS && (!!sent.id || !sent.pending), // found on the feed, or looked for when pressed
   };
 
 export function nectarSummary() {
@@ -630,7 +653,7 @@ async function matchPeople(logins) {
 /** The sent shoutout in the feed: yours, newest first, with the text sent — its id, which Undo deletes by. */
 async function findSent(command) {
   const feed = await nectarAsk('GET', '/recognition-activity/filter', {
-    query: { page: 1, filters: { value: [], type: [], property: {}, users: [] } },
+    query: { page: 1, filters: { value: [], type: [], property: {}, users: [nectar.me.id] } }, // yours, not the company's
   });
 
   const mine = (Array.isArray(feed) ? feed : []).find(
@@ -684,13 +707,59 @@ async function send(res, body) {
     why: body.why,
   });
 
-  const out = await nectarAsk('POST', '/recognition-activity', {
-    body: {
-      command: { command, hidden_from_leaderboard: false, private: false, image: '' },
-      award: false,
-      user_warned: body.warned === true,
-    },
-  });
+  const kept = (pending, id) => {
+    nectar.sent = {
+      at: Date.now(),
+      command,
+      to: to.map(person => person.name || person.username),
+      points,
+      values: values.map(value => value.name),
+      pending,
+      id,
+    };
+  };
+
+  // the same one again after a send that had no answer: on the feed, it went then, and is not sent twice
+  const unsure = nectar.unsure;
+
+  if (unsure?.command === command && Date.now() - unsure.at < UNDO_MS) {
+    const id = await findSent(command);
+
+    nectar.unsure = null;
+
+    if (id) {
+      kept(false, id);
+      await nectarLook();
+      return json(res, 200, { ...nectarSummary(), already: true });
+    }
+  }
+
+  let out;
+
+  try {
+    out = await nectarAsk('POST', '/recognition-activity', {
+      body: {
+        command: { command, hidden_from_leaderboard: false, private: false, image: '' },
+        award: false,
+        user_warned: body.warned === true,
+      },
+    });
+  } catch (error) {
+    if (!error.unanswered) throw error;
+    // no answer: Nectar may have taken it all the same. On the feed, it went; else said so, never as a failure to retry
+    const id = await findSent(command).catch(() => null);
+
+    if (!id) {
+      nectar.unsure = { command, at: Date.now() };
+
+      return json(res, 502, {
+        error: 'Nectar did not answer: it may have been sent all the same — look on Nectar before sending it again',
+        maybe: true,
+      });
+    }
+
+    out = { id };
+  }
 
   if (out?.error) return json(res, 409, { error: `Nectar: ${String(out.error).slice(0, 200)}` });
 
@@ -699,20 +768,14 @@ async function send(res, body) {
     return json(res, 409, { error: 'Nectar’s check has doubts about it', suspicions: out.suspicions, warn: true });
   }
 
-  nectar.sent = {
-    at: Date.now(),
-    command,
-    to: to.map(person => person.name || person.username),
-    points,
-    values: values.map(value => value.name),
-    pending: out?.pendingApproval === true,
-    id: null,
-  };
+  kept(out?.pendingApproval === true, out?.id || null);
 
-  try {
-    nectar.sent.id = await findSent(command);
-  } catch {
-    // not found in the feed yet: Undo finds it when pressed
+  if (!nectar.sent.id) {
+    try {
+      nectar.sent.id = await findSent(command);
+    } catch {
+      // not found in the feed yet: Undo looks again when pressed
+    }
   }
 
   await nectarLook();
@@ -722,7 +785,9 @@ async function send(res, body) {
 async function undo(res) {
   const sent = nectar.sent;
 
-  if (!sent?.id || Date.now() - sent.at >= UNDO_MS) return json(res, 409, { error: 'nothing of yours to undo' });
+  if (!sent || Date.now() - sent.at >= UNDO_MS) return json(res, 409, { error: 'nothing of yours to undo' });
+  if (!sent.id) sent.id = await findSent(sent.command); // the feed had not listed it when it was sent
+  if (!sent.id) return json(res, 409, { error: 'not on Nectar’s feed yet — undo it there, or in a moment' });
   await nectarAsk('DELETE', `/recognition-activity/${encodeURIComponent(sent.id)}`);
   nectar.sent = null;
   await nectarLook();
@@ -852,6 +917,7 @@ export async function nectarRoute(req, res, url, path) {
     if (req.method === 'DELETE') {
       rmSync(NECTAR_FILE, { force: true });
       readToken();
+      await nectar.busy; // a look under way ends at its next call, the token gone: forgotten after it, never before
       forget();
       nectarSay();
       return json(res, 200, nectarSummary());
@@ -865,6 +931,7 @@ export async function nectarRoute(req, res, url, path) {
       return json(res, 400, { error: 'expected {token} — the value of the a_nectar cookie' });
     }
 
+    await nectar.busy; // the old token's look over first: the new one's is asked below, not handed the old one's
     writeToken(value);
     nectar.signedOut = false;
     forget();
@@ -928,7 +995,19 @@ export async function nectarRoute(req, res, url, path) {
 
     if (!nectar.me) await nectarLook();
     if (!nectar.me) return json(res, 502, { error: nectar.error || 'Nectar has not answered' });
-    if (body.act === 'send') return await send(res, body);
+
+    if (body.act === 'send') {
+      // one at a time: a second, from another tab or a press again, would be a second shoutout and its points
+      if (nectar.sending) return json(res, 409, { error: 'a shoutout is on its way — a moment' });
+      nectar.sending = true;
+
+      try {
+        return await send(res, body);
+      } finally {
+        nectar.sending = false;
+      }
+    }
+
     if (body.act === 'undo') return await undo(res);
     if (body.act === 'draft') return await draft(res, body);
 
