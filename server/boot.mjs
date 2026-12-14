@@ -15,7 +15,7 @@ import { LUNCH_DIR, LUNCH_TICK_MS, lunchTick } from './lunch.mjs';
 import { MUSIC_TICK_MS, musicHeard, musicTick } from './music.mjs';
 import { NECTAR_TICK_MS, nectarTick } from './nectar.mjs';
 import { LOOPS_TICK_MS, loopsTick } from './loops/engine.mjs';
-import { loadStore } from './loops/store.mjs';
+import { hiddenRun, loadStore } from './loops/store.mjs';
 import { adoptRounds } from './loops/goals/engine.mjs';
 import { initPrStore, sweepPrs } from './prs/status.mjs';
 import { settleTies } from './prs/ties.mjs';
@@ -205,11 +205,17 @@ export async function main() {
   setInterval(lunchTick, LUNCH_TICK_MS);
 
   // music (2026-12-06): what plays, looked at only while a page listens; a chat asking you, as Settings › Music says
-  // (one muted calls you on nothing, so not on this either)
+  // (one muted calls you on nothing, so not on this either; nor a loop's run off the list. A snoozed one's question ends
+  // its snooze, wakeWhy)
   setInterval(() => {
     musicHeard(() =>
       [...sessions.values()].some(
-        session => session.alive && !isDone(session) && !mutedChats[session.id] && statusOf(session) === 'needs-input',
+        session =>
+          session.alive &&
+          !isDone(session) &&
+          !mutedChats[session.id] &&
+          !hiddenRun(session.id) &&
+          statusOf(session) === 'needs-input',
       ),
     );
 
