@@ -785,6 +785,8 @@ test('signed out: the sign-in, the car, its days and your home go; off, nothing 
   await sleep(5 * MIN);
   assert.equal(total(tesla), before);
   assert.equal((await carNow(srv)).state, 'off');
+  assert.equal((await srv.post('/api/car/act', { do: 'lock' })).body.why, 'off', 'a page left open sends nothing');
+  assert.equal(total(tesla), before);
   await put(setup);
   assert.equal((await carNow(srv)).state, 'ok', 'on again, as it was');
 

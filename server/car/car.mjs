@@ -640,10 +640,13 @@ export function homeGone() {
 }
 
 // ---- what the page gets ---------------------------------------------------------------------------------------------------
-/** What each group of controls wants, and why it is not there: `hidden` and `off` your switch, `scope` Tesla's tick, `pair`
- *  the key. Unlocking is the doors' own: not without them. */
+/** What each group of controls wants, and why it is not there: `hidden` and `off` your switch (the car's own too, so no
+ *  command goes from a page left open), `scope` Tesla's tick, `pair` the key. Unlocking is the doors' own: not without
+ *  them. */
 export function controlsNow() {
   const on = controlsOf();
+
+  if (!isOn()) return Object.fromEntries(Object.keys(CONTROLS).map(group => [group, 'off']));
 
   const scope = {
     climate: allowed('cmds'),
