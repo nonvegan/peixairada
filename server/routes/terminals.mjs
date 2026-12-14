@@ -7,8 +7,9 @@ import { cloneRepo, rootFolders } from '../folders.mjs';
 import { json, jsonBody, NEXT } from '../http.mjs';
 import { addLink, placeholder } from '../links.mjs';
 import { loadRegistry } from '../registry.mjs';
-import { broadcast, schedulePush } from '../sse.mjs';
+import { broadcast, schedulePush, sseClients } from '../sse.mjs';
 import { boardConfig, tildePath } from '../setup.mjs';
+import { summary } from '../sessions.mjs';
 import { putBackOnBoard, removedMarks, removeHolds, removing, sessions } from '../state.mjs';
 import { AGENT_NAME, agentsFor } from '../agents/library.mjs';
 import { claudeTrusts, launchersFor, TASK_NAME, taskfileOf } from '../terminals/launchers.mjs';
@@ -138,7 +139,23 @@ export async function startRoutes(req, res, url, path) {
   return NEXT;
 }
 
-/** Drawers: a new chat, attach or resume, branch, take over, end. */
+/** The job of the claude a chat runs in the background, or null. */
+const backgroundJob = session => (session.alive && session.live?.pid && jobOf(session.live)) || null;
+
+/** `claude attach <job>` in a drawer: the claude already running, not a second one. */
+const attachJob = (session, job, size) =>
+  spawnOnce(`${session.id}:claude`, () =>
+    spawnTerm({
+      cwd: session.live.cwd || session.cwd,
+      sessionId: session.id,
+      attach: job,
+      claudePid: session.live.pid,
+      cols: size.cols,
+      rows: size.rows,
+    }),
+  );
+
+/** Drawers: a new chat, attach or resume, branch, take over, end, shown from outside. */
 export async function terminalRoutes(req, res, url, path) {
   let match;
 
@@ -217,19 +234,10 @@ export async function terminalRoutes(req, res, url, path) {
 
     if (have && have.exited === null) return json(res, 200, { terminal: termSummary(have), prompted: false });
     // In the background (2026-11-04): attached, not a second claude — the one running, in this drawer
-    const job = session.alive && session.live?.pid && jobOf(session.live);
+    const job = backgroundJob(session);
 
     if (job) {
-      const spawned = await spawnOnce(`${session.id}:claude`, () =>
-        spawnTerm({
-          cwd: session.live.cwd || session.cwd,
-          sessionId: session.id,
-          attach: job,
-          claudePid: session.live.pid,
-          cols: body.cols,
-          rows: body.rows,
-        }),
-      );
+      const spawned = await attachJob(session, job, body);
 
       return json(res, spawned.code, { ...spawned, prompted: false });
     }
@@ -259,6 +267,33 @@ export async function terminalRoutes(req, res, url, path) {
     });
 
     return json(res, result.code, { ...result, prompted: !!prompt && mine && result.code === 201 });
+  }
+
+  // Shown from outside (2026-12-14): a launcher that started `claude --bg` asks for its chat open in every window, in a
+  // drawer, as ⌥⌘C would. Only a chat in a drawer already or running in the background: never a resume — the board may
+  // not have seen the job yet, and a resume then would be a second claude on its transcript —, so the asker retries a
+  // 404 or a 409 until the registry has it.
+  if (req.method === 'POST' && (match = path.match(/^\/api\/sessions\/([\w-]+)\/reveal$/))) {
+    const session = sessions.get(match[1]);
+
+    if (!session) return json(res, 404, { error: 'unknown session' });
+    const body = await jsonBody(req);
+    const have = termOf(session);
+    let terminal = have && have.exited === null ? termSummary(have) : null;
+
+    if (!terminal) {
+      const job = backgroundJob(session);
+
+      if (!job) return json(res, 409, { error: 'not running in the background, nor in a drawer' });
+      const spawned = await attachJob(session, job, body);
+
+      if (!spawned.terminal) return json(res, spawned.code, spawned);
+      terminal = spawned.terminal;
+    }
+
+    broadcast('session', summary(session)); // ahead of its debounced push: a chat seconds old may not be on the page yet
+    broadcast('reveal', { sessionId: session.id });
+    return json(res, 200, { terminal, windows: sseClients.size });
   }
 
   // Branch from here (2026-10-31): a copy of the chat in a drawer of its own — `claude --resume <id> --fork-session
