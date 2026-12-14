@@ -610,3 +610,40 @@ test('the reminder: the next office day with no desk, once — a restart too', {
     await eden.close();
   }
 });
+
+test(
+  'signed out while a look is under way: what it brings is neither shown nor kept',
+  { timeout: 30_000 },
+  async () => {
+    const eden = await startFakeEden();
+    const srv = await startTestServer({ env: { EDEN_API: eden.url } });
+
+    try {
+      const res = await srv.api('api/eden/session', {
+        method: 'PUT',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ cookie: eden.cookie }),
+      });
+
+      assert.equal(res.status, 200, JSON.stringify(res.body));
+      assert.ok(res.body.days.length > 0);
+      eden.slow(400);
+      const look = srv.post('api/eden', { act: 'look' });
+
+      await new Promise(resolve => setTimeout(resolve, 100));
+      const out = await srv.api('api/eden/session', { method: 'DELETE' });
+
+      await look;
+      assert.equal(out.status, 200);
+      const after = (await srv.api('api/eden')).body;
+
+      assert.equal(after.set, false);
+      assert.deepEqual([after.name, after.offices], [null, []], 'the look under way did not put you back');
+      assert.deepEqual(after.days, [], 'nor the days');
+      assert.equal(existsSync(join(srv.dir, 'eden-look.json')), false, 'nor wrote them down');
+    } finally {
+      await srv.stop();
+      await eden.close();
+    }
+  },
+);
