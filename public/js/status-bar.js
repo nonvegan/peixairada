@@ -773,12 +773,12 @@ function renderBar() {
     ),
     updSeg(),
     ...lpHoldSeg(), // loops held back (2026-12-14): how many, till when
+    ...musicSeg('right'),
   ];
 
   const st = bar.stats;
   const want = prefs.barStats || [];
   const stat = [];
-  right.push(...musicSeg('right'));
 
   if (want.includes('cpu')) {
     stat.push(
