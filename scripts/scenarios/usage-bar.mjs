@@ -909,7 +909,7 @@ export default async function (ctx) {
   );
 
   // a week off or more (2026-12-06), the day and the days alone
-  ctx.assert.match(out.edges.reset, /^\$25\.00 of \$500 · resets \d\d-\d\d-\d{4} · in \d+d$/);
+  ctx.assert.match(out.edges.reset, /^\$25\.00 of \$500 · resets \d\d-\d\d · in \d+d$/);
 
   // Extra usage far under its cap (2026-12-01): drawn to $5, not $500 — its rise seen, the cap named above; the month's
   // cap, with an even pace to keep, stays drawn to its cap
@@ -1395,11 +1395,7 @@ export default async function (ctx) {
 
   ctx.assert.deepEqual([capRow.label, capRow.pct], ['usage credits · $3.46 left', '4%']);
 
-  ctx.assert.match(
-    capRow.reset,
-    /^\$1\.54 of \$40\.00 · resets \d\d-\d\d-\d{4} · in 2[34]d$/,
-    'the cap, and its reset',
-  );
+  ctx.assert.match(capRow.reset, /^\$1\.54 of \$40\.00 · resets \d\d-\d\d · in 2[34]d$/, 'the cap, and its reset');
 
   ctx.assert.deepEqual([capRow.gone, capRow.tick], ['even pace 20%', 20], 'six days of thirty gone');
   ctx.assert.equal(out.proPanel.credits, null, 'not said again at the foot');
@@ -1460,7 +1456,7 @@ export default async function (ctx) {
     const row = out.gone.rows.at(-1);
 
     ctx.assert.deepEqual([row.label, row.pct], ['usage credits · this month', '!100%']);
-    ctx.assert.match(row.reset, /^\$5\.01 of \$5\.00 · resets \d\d-\d\d-\d{4} · in 2[34]d$/);
+    ctx.assert.match(row.reset, /^\$5\.01 of \$5\.00 · resets \d\d-\d\d · in 2[34]d$/);
 
     ctx.assert.match(
       out.gone.title,
