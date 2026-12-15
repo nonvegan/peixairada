@@ -18,7 +18,9 @@ process.env.STATE_FILE = join(tmp, 'state.json');
 process.env.CLAUDE_DIR = join(tmp, 'claude');
 process.env.USAGE = 'off';
 process.env.NOTIFY = 'off';
-const { cleanSetup, cookieFrom, dayKey, floorOf, officeDays, signedOutIn, usualDesks } = await import('../server.mjs');
+
+const { cleanSetup, cookieFrom, dayKey, floorOf, officeDays, shownDays, signedOutIn, usualDesks } =
+  await import('../server.mjs');
 
 test('cleanSetup: an office by name, your floor, its days, a reminder at a time of day — or none', () => {
   assert.deepEqual(
@@ -50,6 +52,17 @@ test("officeDays: the next ones from today, today too, on the office's weekdays"
   ]);
 
   assert.deepEqual(officeDays([2, 4], thursday, 3), ['2026-12-10', '2026-12-15', '2026-12-17']);
+});
+
+test('shownDays: every office day through the last Eden takes bookings for, five at least', () => {
+  const thursday = new Date(2026, 11, 10, 9).getTime(); // 2026-12-10
+  const office = ahead => ({ days: [1, 2, 3, 4, 5], ahead });
+
+  // 360 hours: through the 25th, 9:00 + 15 days
+  assert.deepEqual(shownDays(office(360), thursday).at(-1), '2026-12-25');
+  assert.equal(shownDays(office(360), thursday).length, 12);
+  assert.equal(shownDays(office(24), thursday).length, 5, 'a short window: five all the same');
+  assert.equal(shownDays(office(null), thursday).length, 5, 'no window known');
 });
 
 test("cookieFrom and signedOutIn: Eden's renewed session, and its public schema's answer", () => {
@@ -217,7 +230,7 @@ test(
         async () => {
           const body = (await srv.api('api/eden')).body;
 
-          return body.days?.length === 5 && body.floors?.length === 2 && body.floors.every(floor => floor.plan) && body;
+          return body.days?.length > 5 && body.floors?.length === 2 && body.floors.every(floor => floor.plan) && body;
         },
         { what: 'the floors, their plans made' },
       );
@@ -370,7 +383,7 @@ test(
         async () => {
           const body = (await srv.api('api/eden')).body;
 
-          return body.days?.length === 5 && body;
+          return body.days?.length > 5 && body;
         },
         { what: 'the days' },
       );
@@ -388,9 +401,10 @@ test(
 
       assert.deepEqual([summary.office.floors, summary.office.floor], [['2nd Floor', '3rd Floor'], null]);
 
+      // every office day through Eden's window, the fake's 15 days
       assert.deepEqual(
         summary.days.map(day => day.date),
-        days,
+        shownDays({ days: [1, 2, 3, 4, 5], ahead: 360 }),
       );
 
       const day = summary.days[1];

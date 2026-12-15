@@ -195,7 +195,8 @@ export default async function (ctx) {
       initials: [...document.querySelectorAll('#edenp .seat.who b')].map(b => b.textContent),
       free: [...document.querySelectorAll('#edenp .seat.free')].map(b => [b.getAttribute('aria-label'), b.getAttribute('aria-pressed')]),
       say: document.querySelector('#edenp .edsay').textContent,
-      act: document.querySelector('#edenp .edseat .btn')?.textContent,
+      act: document.querySelector('#edenp .edseat .btn.go')?.textContent,
+      going: document.querySelector('#edenp .edseat [data-off]')?.textContent,
       wide: document.querySelector('#edenp').getBoundingClientRect().width,
       above: document.querySelector('#edenp').getBoundingClientRect().bottom <= document.querySelector('#sbar').getBoundingClientRect().top,
       mask: getComputedStyle(document.querySelector('#edenp .edplan')).maskImage.slice(0, 9),
@@ -205,9 +206,20 @@ export default async function (ctx) {
 
     out.card = await ctx.evaluate(map);
 
+    // every office day through Eden's window (the fake's 15 days): five to a view, the rest a scroll away
+    ctx.assert.ok(days.length > 8, `the days through the window: ${days.length}`);
+
+    out.strip = await ctx.evaluate(`(strip => ({
+      shown: [...strip.children].filter(b => b.getBoundingClientRect().right <= strip.getBoundingClientRect().right + 1).length,
+      more: strip.classList.contains('more'),
+      scrolls: strip.scrollWidth > strip.clientWidth,
+    }))(document.querySelector('#edenp .eddays'))`);
+
+    ctx.assert.deepEqual(out.strip, { shown: 5, more: true, scrolls: true });
+
     ctx.assert.deepEqual(
       [out.card.sel, out.card.days, out.card.above, out.card.wide],
-      [next, 5, true, 500],
+      [next, days.length, true, 500],
       'over the bar, on the day clicked',
     );
 
@@ -225,9 +237,9 @@ export default async function (ctx) {
     ctx.assert.deepEqual(out.card.free, [['Spot 2 · free · one of yours', 'true']]);
 
     ctx.assert.deepEqual(
-      [out.card.say, out.card.act, out.card.dayNumber],
-      ['Spot 2 · free · one of yours', `Book Spot 2 · ${dateOf(next)}`, dateOf(next).replace(/^\S+ /, '')],
-      'the day booked on its button, its date on its own',
+      [out.card.say, out.card.act, out.card.going, out.card.dayNumber],
+      ['Spot 2 · free · one of yours', `Book Spot 2 · ${dateOf(next)}`, 'Not going', dateOf(next).replace(/^\S+ /, '')],
+      'the day booked on its button, Not going beside it, its date on its own',
     );
 
     ctx.assert.equal(out.card.mask, 'url("blob', 'the plan, painted in the ink through its mask');
@@ -294,7 +306,7 @@ export default async function (ctx) {
     await click('#edenp .seat[data-seat="desk-hq-13"]');
 
     await ctx.waitFor(
-      `document.querySelector('#edenp .edseat .btn')?.textContent === 'Book Spot 13 · ${dateOf(next)}'`,
+      `document.querySelector('#edenp .edseat .btn.go')?.textContent === 'Book Spot 13 · ${dateOf(next)}'`,
       {
         what: 'Spot 13 picked',
       },
@@ -344,7 +356,7 @@ export default async function (ctx) {
     })`);
 
     ctx.assert.deepEqual(out.picked, {
-      acts: ['Keep', `Switch to Spot 12 · ${dateOf(next)}`],
+      acts: ['Not going', 'Keep', `Switch to Spot 12 · ${dateOf(next)}`], // one line
       say: 'Spot 12 · free',
       me: 'false',
     });
@@ -428,7 +440,7 @@ export default async function (ctx) {
 
     ctx.assert.equal(bookNext, 200, 'Spot 2 yours on the next office day');
 
-    await ctx.waitFor(`document.querySelector('#sbDesk')?.textContent === '${nextName}: Spot 2'`, {
+    await ctx.waitFor(`document.querySelector('#sbDesk')?.textContent === '${nextName}: 2'`, {
       what: 'the bar on it',
     });
 
@@ -451,7 +463,7 @@ export default async function (ctx) {
       })`);
 
     out.controls = await ctx.evaluate(`({
-      pairs: [...document.querySelectorAll('#edenSet .sseg[role="radiogroup"]')].map(group => [...group.querySelectorAll('[role="radio"]')].map(radio => radio.textContent + (radio.getAttribute('aria-checked') === 'true' ? ' ●' : ''))),
+      pairs: [...document.querySelectorAll('#edenSet .sseg[role="radiogroup"]:has([data-part])')].map(group => [...group.querySelectorAll('[role="radio"]')].map(radio => radio.textContent + (radio.getAttribute('aria-checked') === 'true' ? ' ●' : ''))),
       ticks: [...document.querySelectorAll('#edenSet .schecks label')].map(label => label.textContent.trim() + (label.querySelector('input').checked ? ' ✓' : '')),
       switches: ['#eb-edenLack', '#eb-edenLeft'].map(id => document.querySelector(id).checked),
     })`);
@@ -473,7 +485,7 @@ export default async function (ctx) {
       ctx.assert.ok(await ctx.evaluate(`document.querySelector('#sbDesk').classList.contains('lacks')`), 'amber');
       await choose('edenUntil', '11:00');
 
-      await ctx.waitFor(`document.querySelector('#sbDesk')?.textContent === '${nextName}: Spot 2'`, {
+      await ctx.waitFor(`document.querySelector('#sbDesk')?.textContent === '${nextName}: 2'`, {
         what: 'the next office day again, past 11:00',
       });
     }
@@ -501,10 +513,10 @@ export default async function (ctx) {
     }
 
     ctx.assert.deepEqual(out.bar, [
-      { words: `${nextName}: Spot 2`, amber: true }, // the day after it has none: a dot
-      { words: `${nextName}: Spot 2 · 2nd Floor`, amber: true },
-      { words: 'Spot 2 · 2nd Floor', amber: true },
-      { words: 'Spot 2 · 2nd Floor', amber: false },
+      { words: `${nextName}: 2`, amber: true }, // the day after it has none: a dot
+      { words: `${nextName}: 2 · 2F`, amber: true },
+      { words: '2 · 2F', amber: true },
+      { words: '2 · 2F', amber: false },
       { words: null, amber: false }, // the icon alone
       { words: null, amber: true }, // amber while a day has none
     ]);
@@ -554,7 +566,7 @@ export default async function (ctx) {
       `[...document.querySelectorAll('#ctxm button')].find(b => b.textContent === 'Your desk').click()`,
     );
 
-    await ctx.waitFor(`document.querySelector('#sbDesk span')?.textContent === 'Spot 2 · 2nd Floor'`, {
+    await ctx.waitFor(`document.querySelector('#sbDesk span')?.textContent === '2 · 2F'`, {
       what: 'the desk back',
     });
 
