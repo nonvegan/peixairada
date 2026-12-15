@@ -15,8 +15,8 @@ const nectarUi = {
   edited: false, // the why typed by you: no draft writes over it
   drafting: false,
   improving: false, // Claude rewriting the why (2026-12-11), in Settings › Nectar's style
-  improved: null, // the why as Claude gave it back: while the box still says that, Undo puts `before` back
-  before: null, // the why as you wrote it, before Claude's rewrite
+  written: null, // the draft or rewrite Claude gave back: while the box still says that, Undo puts `before` back
+  before: null, // the why as you wrote it, before Claude wrote
   busy: null, // 'send' | 'undo' | 'look'
   err: null,
   warn: null, // Nectar's doubts about the one about to go: [reason]
@@ -62,7 +62,7 @@ const nectarStyleName = () => {
 };
 
 /** Whether the why has enough of yours for Claude to improve. */
-const nectarCanImprove = () => nectarUi.why.trim().length >= 3 && !nectarUi.improving;
+const nectarCanImprove = () => nectarUi.why.trim().length >= 3 && !nectarUi.improving && !nectarUi.drafting;
 
 const nectarSaid = () => state.nectar || {};
 const nectarOn = () => !!nectarSaid().set && nectarSaid().on !== false;
@@ -253,7 +253,7 @@ function nectarHelpedHtml(people) {
 
     if (!match) act = '<span class="nxwait">…</span>';
     else if (match.id) {
-      act = `<button type="button" class="nxtip" data-tip="${esc(person.login)}" aria-pressed="${!!chosen}">${chosen ? 'In ✓' : 'Tip'}</button>`;
+      act = `<button type="button" class="nxtip" data-nxtip="${esc(person.login)}" aria-pressed="${!!chosen}">${chosen ? 'In ✓' : 'Tip'}</button>`;
     } else if (match.how === 'guess') {
       act = `<button type="button" class="nxtip" data-pick="${esc(person.login)}" aria-expanded="${nectarUi.pickFor === person.login}">Pick…</button>`;
     } else {
@@ -366,7 +366,8 @@ function nectarGiveHtml(said) {
   const drafts = nectarCfg().drafts !== false;
   const from = nectarFrom();
 
-  const improved = nectarUi.improved != null && nectarUi.why === nectarUi.improved;
+  const written = nectarUi.why === nectarUi.written;
+  const improved = written && nectarUi.edited;
 
   const whySaid = nectarUi.drafting
     ? 'Claude is drafting…'
@@ -381,12 +382,12 @@ function nectarGiveHtml(said) {
   // Draft (from the PRs), Undo (Claude's rewrite, while the box still has it), Improve (yours, in your style)
   const whyBtns = [
     drafts && count
-      ? `<button type="button" class="btn sm" data-nx="draft"${nectarUi.drafting ? ' disabled' : ''}>${nectarUi.why ? 'Draft again' : 'Draft'}</button>`
+      ? `<button type="button" class="btn sm" data-nx="draft"${nectarUi.drafting || nectarUi.improving ? ' disabled' : ''}>${nectarUi.drafting ? 'Drafting…' : nectarUi.why ? 'Draft again' : 'Draft'}</button>`
       : '',
-    improved && nectarUi.before != null
+    written && nectarUi.before != null
       ? '<button type="button" class="btn sm" data-nx="unimprove" title="What you wrote, back">Undo</button>'
       : '',
-    `<button type="button" class="btn sm" data-nx="improve" title="${esc(`Claude rewrites it, ${nectarStyleName()} — Settings › Nectar`)}"${nectarCanImprove() ? '' : ' disabled'}>${improved ? 'Again' : 'Improve'}</button>`,
+    `<button type="button" class="btn sm" data-nx="improve" title="${esc(`Claude rewrites it, ${nectarStyleName()} — Settings › Nectar`)}"${nectarCanImprove() ? '' : ' disabled'}>${nectarUi.improving ? 'Improving…' : improved ? 'Again' : 'Improve'}</button>`,
   ].join('');
 
   // on the form's grid (2026-12-11): the label left, the box right, under it what Claude did and its buttons, as the
@@ -662,7 +663,7 @@ function nectarDraw() {
     had &&
     (had.id
       ? `#${had.id}`
-      : ['nx', 'nxtab', 'tip', 'pick', 'find', 'cand', 'add', 'drop', 'pts', 'val', 'back']
+      : ['nx', 'nxtab', 'nxtip', 'pick', 'find', 'cand', 'add', 'drop', 'pts', 'val', 'back']
           .map(name => had.dataset[name] != null && `[data-${name}="${CSS.escape(had.dataset[name])}"]`)
           .find(Boolean));
 
@@ -764,7 +765,7 @@ async function nectarAct(body, busy) {
         to: [],
         why: '',
         edited: false,
-        improved: null,
+        written: null,
         before: null,
         warn: null,
         q: '',
@@ -811,7 +812,11 @@ async function nectarDraft() {
   const from = nectarFrom();
   const names = nectarUi.to.map(person => person.name);
 
-  if (!names.length || nectarUi.drafting) return;
+  const why = nectarUi.why;
+  const recipients = nectarUi.to.map(person => person.id);
+
+  if (!names.length || nectarUi.drafting || nectarUi.improving) return;
+  nectarUi.err = null;
   nectarUi.drafting = true;
   nectarDraw();
 
@@ -823,9 +828,17 @@ async function nectarDraft() {
       values: nectarValues(),
     });
 
-    if (!nectarUi.edited || !nectarUi.why.trim()) {
+    // Draft may replace text already there at the click, never edits made while Claude was writing.
+    if (
+      nectarUi.why === why &&
+      recipients.length === nectarUi.to.length &&
+      recipients.every((id, index) => nectarUi.to[index].id === id)
+    ) {
+      if (nectarUi.written !== why || nectarUi.before == null) nectarUi.before = why || null;
       nectarUi.why = out.why;
+      nectarUi.written = out.why;
       nectarUi.edited = false;
+      nectarUi.warn = null;
     }
   } catch (error) {
     nectarUi.err = `No draft: ${error.message}`;
@@ -850,9 +863,9 @@ async function nectarImprove() {
 
     if (nectarUi.why === why) {
       // again on a rewrite keeps the words you wrote first, for Undo
-      if (nectarUi.improved !== why) nectarUi.before = why;
+      if (nectarUi.written !== why || nectarUi.before == null) nectarUi.before = why;
       nectarUi.why = out.why;
-      nectarUi.improved = out.why;
+      nectarUi.written = out.why;
       nectarUi.edited = true;
       nectarUi.warn = null;
     }
@@ -981,9 +994,10 @@ $('#nectarp').addEventListener('click', event => {
     return $('#nxFind')?.focus();
   }
 
-  const tip = target.closest('[data-tip]');
+  // data-tip belongs to the board tooltip while the pointer is over any titled control.
+  const tip = target.closest('[data-nxtip]');
 
-  if (tip) return nectarTip(tip.dataset.tip);
+  if (tip) return nectarTip(tip.dataset.nxtip);
 
   const pick = target.closest('[data-pick]');
 
@@ -1031,7 +1045,14 @@ $('#nectarp').addEventListener('click', event => {
   if (act === 'improve') return nectarImprove();
 
   if (act === 'unimprove') {
-    Object.assign(nectarUi, { why: nectarUi.before ?? nectarUi.why, before: null, improved: null, warn: null });
+    Object.assign(nectarUi, {
+      why: nectarUi.before ?? nectarUi.why,
+      before: null,
+      written: null,
+      edited: true,
+      warn: null,
+    });
+
     nectarDraw();
     return $('#nxWhy')?.focus();
   }
@@ -1067,7 +1088,11 @@ $('#nectarp').addEventListener('focusout', event => {
     setTimeout(() => {
       if (document.activeElement?.id === 'nxPts' || nectarUi.ptsTyped == null) return;
       nectarUi.ptsTyped = null;
-      nectarDraw();
+      // A redraw here replaces the button being pressed before its click reaches the card.
+      const points = $('#nxPts');
+
+      if (points) points.value = String(nectarPoints());
+      delete $('#nectarp')._drawn;
     });
   }
 });
@@ -1099,8 +1124,19 @@ $('#nectarp').addEventListener('input', event => {
     const better = $('#nectarp [data-nx="improve"]');
     const undo = $('#nectarp [data-nx="unimprove"]');
 
-    if (better) better.disabled = !nectarCanImprove();
-    if (undo) undo.hidden = nectarUi.why !== nectarUi.improved; // typed over: Claude's is not what Undo would undo
+    if (better) {
+      better.disabled = !nectarCanImprove();
+
+      if (!nectarUi.improving) {
+        better.textContent = nectarUi.edited && nectarUi.why === nectarUi.written ? 'Again' : 'Improve';
+      }
+    }
+
+    const said = $('#nectarp .nxsaid');
+
+    if (said && !nectarUi.drafting && !nectarUi.improving && nectarUi.why !== nectarUi.written) said.textContent = '';
+
+    if (undo) undo.hidden = nectarUi.why !== nectarUi.written; // typed over: Claude's is not what Undo would undo
     const whyNot = nectarWhyNot();
 
     if (send) send.disabled = !!whyNot || !!nectarUi.busy;
