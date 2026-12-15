@@ -84,14 +84,6 @@ svg.logo {
   --logo-bottom: #101010;
   --logo-fish: #f16b42;
 }
-:root[data-logo-accent][data-theme='light'] svg.logo {
-  --logo-top: color-mix(in srgb, var(--accent) 88%, white);
-  --logo-bottom: color-mix(in srgb, var(--accent) 92%, black);
-  --logo-fish: #fff;
-}
-:root[data-logo-accent][data-theme='dark'] svg.logo {
-  --logo-fish: var(--accent);
-}
 #about .abob,
 #about .abob .logo {
   display: block;

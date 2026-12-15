@@ -95,13 +95,11 @@ function applySkin() {
   } // post is declared further down
 
   showLook();
-  syncLogo();
 }
 
 /** Settings › Appearance (2026-10-16; a switch, *follow macOS*, off by default before): Auto — the half of macOS's
  *  appearance — Dark or Light, whatever macOS shows; and the dark frame, off in dark. */
 function showLook() {
-  $('#iconAccent').checked = prefs.iconAccent;
   $('#monokai').checked = !!prefs.monokai;
   const mode = lookMode();
 
@@ -451,36 +449,12 @@ const colorsKept = given =>
 
 const colorsHeld = () => JSON.parse(colorsHeard || '{}');
 
-// Only override the bundled icon when the user has chosen an accent. Read the fitted
-// colour after the theme changes, and coalesce the colour panel’s rapid previews.
-let logoTimer;
-let logoPosted;
-
-function syncLogo() {
-  const root = document.documentElement;
-  const custom = prefs.iconAccent && !!(colorsShown.accent || prefs.monokai);
-
-  root.toggleAttribute('data-logo-accent', custom);
-  clearTimeout(logoTimer);
-
-  logoTimer = setTimeout(() => {
-    const dark = root.dataset.theme === 'dark';
-    const accent = custom ? getComputedStyle(root).getPropertyValue('--accent').trim() : '';
-    const key = accent ? accent + dark : '';
-
-    if (key === logoPosted) return;
-    logoPosted = key;
-    window.webkit?.messageHandlers?.hub?.postMessage({ type: 'logo', accent, dark });
-  }, 100);
-}
-
 /** Your colours worn — the setup's, or a preview's — and said in Settings. */
 function colorsWear(colors) {
   const css = colorsCss(colors);
 
   colorsShown = colors;
   if (colorsSheet.textContent !== css) colorsSheet.textContent = css;
-  syncLogo();
   showColors();
 }
 
@@ -639,12 +613,6 @@ $('#lookPick').addEventListener('click', event => {
   const button = event.target.closest('[data-look]');
 
   if (button) setLook(button.dataset.look, centreOf(button));
-});
-
-$('#iconAccent').addEventListener('change', event => {
-  prefs.iconAccent = event.target.checked;
-  savePrefs();
-  syncLogo();
 });
 
 $('#monokai').addEventListener('change', event => {
