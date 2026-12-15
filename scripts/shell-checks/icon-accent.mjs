@@ -27,6 +27,21 @@ export default async function (ctx) {
     await waitFor(async () => (await icon()) !== before, { what: `Dock icon for ${look} ${accent}` });
   }
 
+  const toggle = () =>
+    ctx.js(`document.querySelector('#iconAccent').click();
+    return JSON.parse(localStorage.getItem('peixairada-prefs')).iconAccent;`);
+
+  const accent = () => ctx.js("return getComputedStyle(document.documentElement).getPropertyValue('--accent')");
+  const selected = await accent();
+
+  ctx.assert.equal(await toggle(), false, 'off is saved');
+  await ctx.until("!document.documentElement.hasAttribute('data-logo-accent')", 'original logo');
+  await waitFor(async () => (await icon()) === bundled, { what: 'the bundled icon while disabled' });
+  ctx.assert.equal(await accent(), selected, 'the board keeps its accent');
+  ctx.assert.equal(await toggle(), true, 'on is saved');
+  await ctx.until("document.documentElement.hasAttribute('data-logo-accent')", 'accent restored');
+  await waitFor(async () => (await icon()) !== bundled, { what: 'the accent reapplied to the Dock' });
+
   await ctx.js('window.peix.colors(null); return true');
   await ctx.until("!document.documentElement.hasAttribute('data-logo-accent')", 'accent cleared');
   await waitFor(async () => (await icon()) === bundled, { what: 'the bundled icon after reset' });
