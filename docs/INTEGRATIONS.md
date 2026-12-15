@@ -10,7 +10,7 @@
   unlock is off at first. → `car*.test.mjs`, `car.mjs`
 * **Eden, your desk** (`server/eden.mjs`, setup.eden): its web app's GraphQL, signed in by the session in
   `<state dir>/eden-session` (0600, written by `PUT /api/eden/session` only), renewed only from a signed-in answer.
-  **A booking is real**: a free desk, on a press, a cancel only of one shown (`book`). Floor plans are cropped and
+  **A booking is real**: a free desk, on a press, a cancel only of one shown (`book`); a switch is Eden's edit of it, never a cancel and a book (`move`). Floor plans are cropped and
   shrunk once into `eden-plans/` (`planInk`), faces served by the board: nothing from elsewhere. → `eden*.test.mjs`,
   `eden.mjs`
 * **Nectar's shoutouts** (`server/nectar.mjs`, setup.nectar): its web app's backend with the `a_nectar` token in
