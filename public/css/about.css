@@ -78,13 +78,13 @@ svg.logo {
   --logo-top: #f47c54;
   --logo-bottom: #e95a31;
   --fish-top: #fff;
-  --fish-bottom: #8f8f8f;
+  --fish-bottom: #cbcbcf;
 }
 :root[data-theme='dark'] svg.logo {
   --logo-top: #252525;
   --logo-bottom: #101010;
-  --fish-top: #ffa759;
-  --fish-bottom: #e84216;
+  --fish-top: #ff965c;
+  --fish-bottom: #f15e2e;
 }
 #about .abob,
 #about .abob .logo {
