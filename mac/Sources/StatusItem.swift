@@ -11,6 +11,53 @@ extension AppDelegate {
     rebuildStatusMenu()
   }
 
+  private static func drawMark(_ g: CGContext, width: CGFloat) {
+    let p = { (x: CGFloat, y: CGFloat) in CGPoint(x: x, y: y) }
+    g.beginTransparencyLayer(auxiliaryInfo: nil)
+    for facet in [
+      [p(12, 54), p(35, 31), p(46, 53), p(41, 76)],
+      [p(42, 29), p(64, 15), p(57, 36), p(66, 44), p(52, 50)],
+      [p(53, 57), p(67, 51), p(67, 61), p(48, 77)],
+      [p(74, 46), p(87, 32), p(84, 54), p(87, 73), p(74, 61)]
+    ] {
+      g.addLines(between: facet)
+      g.closePath()
+    }
+    g.setLineWidth(width)
+    g.setLineJoin(.round)
+    g.drawPath(using: .fillStroke)
+    g.setBlendMode(.clear)
+    g.fillEllipse(in: CGRect(x: 25.3, y: 47.3, width: 9.4, height: 9.4))
+    g.endTransparencyLayer()
+  }
+
+  /// A custom accent belongs to the running app. Returning nil restores the bundled macOS variants.
+  func dockFish(accent: String, dark: Bool) -> NSImage? {
+    guard accent.count == 7, accent.first == "#", let rgb = UInt32(accent.dropFirst(), radix: 16) else { return nil }
+    let color = NSColor(srgbRed: CGFloat(rgb >> 16) / 255, green: CGFloat((rgb >> 8) & 255) / 255,
+                        blue: CGFloat(rgb & 255) / 255, alpha: 1)
+    let top = dark ? NSColor(white: 0.145, alpha: 1) : (color.blended(withFraction: 0.12, of: .white) ?? color)
+    let bottom = dark ? NSColor(white: 0.063, alpha: 1) : (color.blended(withFraction: 0.08, of: .black) ?? color)
+    let ink = dark ? color : NSColor.white
+    return NSImage(size: NSSize(width: 512, height: 512), flipped: true) { _ in
+      guard let g = NSGraphicsContext.current?.cgContext else { return false }
+      g.scaleBy(x: 5.12, y: 5.12)
+      let tile = NSBezierPath(roundedRect: NSRect(x: 10, y: 10, width: 80, height: 80), xRadius: 18, yRadius: 18)
+      NSGradient(starting: top, ending: bottom)?.draw(in: tile, angle: 90)
+      NSColor.white.withAlphaComponent(0.24).setStroke()
+      tile.lineWidth = 0.8
+      tile.stroke()
+      g.translateBy(x: 50, y: 50)
+      g.scaleBy(x: 0.813, y: 0.813)
+      g.translateBy(x: -50, y: -50)
+      g.setShadow(offset: CGSize(width: 0, height: -1), blur: 4, color: NSColor.black.withAlphaComponent(0.25).cgColor)
+      ink.set()
+      (ink.blended(withFraction: 0.32, of: .white) ?? ink).setStroke()
+      Self.drawMark(g, width: 2.6)
+      return true
+    }
+  }
+
   /// The app icon's fish, by the numbers of icon/AppIcon.icon's fish.svg, as a template: its eye and its gill are holes.
   /// Belly-up it hangs under a line, the water's surface, which says more than the turn: over, it is nearly the same fish.
   private func fishFace(bellyUp: Bool) -> NSImage {
@@ -20,25 +67,12 @@ extension AppDelegate {
       if bellyUp {
         g.setLineWidth(1.2); g.move(to: p(0.5, r.maxY - 1)); g.addLine(to: p(r.maxX - 0.5, r.maxY - 1)); g.strokePath()
       }
-      // the fish is 756 × 521 of the icon's 1024, about (525, 512)
-      let k = (bellyUp ? 19 : 20) / CGFloat(756)
-      g.translateBy(x: r.midX, y: bellyUp ? 521 * k / 2 + 0.6 : r.midY); g.scaleBy(x: k, y: k); g.translateBy(x: -525, y: -512)
-      g.beginTransparencyLayer(auxiliaryInfo: nil)   // a layer of its own, so the holes go through the fish alone
-      g.move(to: p(169.5, 512))
-      g.addCurve(to: p(535.2, 273.5), control1: p(275.5, 353), control2: p(402.7, 273.5))
-      g.addCurve(to: p(768.4, 400.7), control1: p(641.2, 273.5), control2: p(715.4, 315.9))
-      g.addLine(to: p(879.7, 278.8))
-      g.addQuadCurve(to: p(879.7, 745.2), control: p(832, 512))
-      g.addLine(to: p(768.4, 623.3))
-      g.addCurve(to: p(535.2, 750.5), control1: p(715.4, 708.1), control2: p(641.2, 750.5))
-      g.addCurve(to: p(169.5, 512), control1: p(402.7, 750.5), control2: p(275.5, 671))
-      g.closePath()
-      g.setLineWidth(44); g.setLineJoin(.round); g.setLineCap(.round)
-      g.drawPath(using: .fillStroke)
-      g.setBlendMode(.clear)
-      g.fillEllipse(in: CGRect(x: 291.8, y: 414.3, width: 100, height: 100))
-      g.move(to: p(466.3, 358.3)); g.addQuadCurve(to: p(466.3, 665.7), control: p(561.7, 512)); g.setLineWidth(42); g.strokePath()
-      g.endTransparencyLayer()
+      // Fit the icon's 100-unit drawing into the menu bar, leaving room for the waterline.
+      let k = CGFloat(0.20)
+      g.translateBy(x: r.midX, y: bellyUp ? 7.3 : r.midY)
+      g.scaleBy(x: k, y: k)
+      g.translateBy(x: -50, y: -46)
+      Self.drawMark(g, width: 1)
       return true
     }
     img.isTemplate = true

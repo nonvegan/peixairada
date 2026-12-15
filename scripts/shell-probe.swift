@@ -197,6 +197,8 @@ extension AppDelegate {
     case "unsheet":   // the sheet over the window let go, as its Cancel would (2026-11-25: the board's file panel)
       guard let sheet = window.attachedSheet else { return reply(false, nil) }
       window.endSheet(sheet, returnCode: .cancel); reply(true, nil)
+    case "dockIcon":
+      reply(String(NSApp.applicationIconImage?.tiffRepresentation?.hashValue ?? 0), nil)
     case "fish":   // the menu bar's fish, and its menu as it is drawn on opening (2026-11-25)
       menuNeedsUpdate(statusMenu)
       let rows: [[String: Any]] = statusMenu.items.map { i in
