@@ -398,7 +398,9 @@ test(
         }),
       );
 
-      res = await srv.post('api/nectar', { act: 'improve', why: 'thanks rui for the ledger fix' });
+      const retry = { act: 'improve', why: 'thanks rui for bringing ledger latency < 50ms' };
+
+      res = await srv.post('api/nectar', retry);
       assert.equal(res.status, 200, JSON.stringify(res.body));
 
       assert.equal(
@@ -406,6 +408,24 @@ test(
         'Steady hands on the ledger, #Rui: thanks for it',
         'given back plain, as the box shows it',
       );
+
+      // Undo and immediately improve the same words again. A completed rewrite must not answer the next click.
+      writeFileSync(join(srv.dir, 'reader.json'), JSON.stringify({ fail: retry.why }));
+      res = await srv.post('api/nectar', retry);
+      assert.equal(res.status, 502);
+      assert.match(res.body.error, /fake failure/);
+
+      // A failure must also leave the next click free to run with both the message and the saved style.
+      writeFileSync(
+        join(srv.dir, 'reader.json'),
+        JSON.stringify({
+          reads: { 'like a ship captain': { why: 'Thanks for keeping the ledger shipshape, Rui' } },
+        }),
+      );
+
+      res = await srv.post('api/nectar', retry);
+      assert.equal(res.status, 200, JSON.stringify(res.body));
+      assert.equal(res.body.why, 'Thanks for keeping the ledger shipshape, Rui');
 
       assert.equal(nectar.sent.length, 2, 'an improve sends nothing');
       assert.equal((await srv.post('api/nectar', { act: 'improve', why: 'ok' })).status, 400, 'a few words at least');
@@ -417,10 +437,7 @@ test(
         body: JSON.stringify({ nectar: { style: 'formal' } }),
       });
 
-      assert.equal(
-        (await srv.post('api/nectar', { act: 'improve', why: 'thanks rui for the ledger fix' })).status,
-        502,
-      );
+      assert.equal((await srv.post('api/nectar', retry)).status, 502);
 
       // an expired token is traded for a new one, into the file
       nectar.expire(nectar.token);

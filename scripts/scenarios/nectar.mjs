@@ -108,7 +108,10 @@ export default async function (ctx) {
 
     if (!at) throw new Error(`nothing to click at ${selector}`);
 
+    await ctx.send('Input.dispatchMouseEvent', { type: 'mouseMoved', ...at });
+
     for (const type of ['mousePressed', 'mouseReleased']) {
+      if (type === 'mouseReleased') await ctx.sleep(80);
       await ctx.send('Input.dispatchMouseEvent', { type, x: at.x, y: at.y, button: 'left', buttons: 1, clickCount: 1 });
     }
   };
@@ -251,7 +254,7 @@ export default async function (ctx) {
     await ctx.shot('card-open');
 
     // Tip on Ada: she comes in, Claude's draft with her
-    await ctx.evaluate(`document.querySelector('#nectarp [data-tip="ana"]').click()`);
+    await ctx.evaluate(`document.querySelector('#nectarp [data-nxtip="ana"]').click()`);
     await ctx.waitFor(`document.querySelector('#nxWhy')?.value.startsWith('Thanks')`, { what: 'the draft' });
     out.tipped = await card();
     ctx.assert.deepEqual(out.tipped.to, ['Ada Lopes']);
@@ -386,7 +389,10 @@ export default async function (ctx) {
 
     await ctx.fill('#nxWhy', 'thanks Rui for the steady fix');
     ctx.assert.equal(await ctx.evaluate(`document.querySelector('#nectarp [data-nx="improve"]').disabled`), false);
-    await ctx.evaluate(`document.querySelector('#nectarp [data-nx="improve"]').click()`);
+    // Leaving typed points normalizes the field between mouse down and mouse up.
+    await ctx.evaluate(`(box => { box.focus(); box.select(); })(document.querySelector('#nxPts'))`);
+    await keys('025');
+    await click('#nectarp [data-nx="improve"]');
 
     await ctx.waitFor(`document.querySelector('#nxWhy').value === 'Steady hands on deck, Rui: thanks for it'`, {
       what: 'the why improved',
@@ -412,6 +418,24 @@ export default async function (ctx) {
       await ctx.evaluate(`[...document.querySelectorAll('#nectarp .nxwhyb .btn')].map(b => b.textContent)`),
       ['Draft again', 'Improve'],
     );
+
+    // A manual draft replaces existing words, and Undo restores them.
+    writeFileSync(readerFile, JSON.stringify({ reads: { 'Rui Santos': { why: 'Thanks for the quick fix' } } }));
+    await click('#nectarp [data-nx="draft"]');
+
+    await ctx.waitFor(`document.querySelector('#nxWhy').value === 'Thanks for the quick fix'`, {
+      what: 'manual draft over typed text',
+    });
+
+    writeFileSync(readerFile, JSON.stringify({ reads: { 'Rui Santos': { why: 'Thanks for fixing it today' } } }));
+    await click('#nectarp [data-nx="draft"]');
+
+    await ctx.waitFor(`document.querySelector('#nxWhy').value === 'Thanks for fixing it today'`, {
+      what: 'a fresh draft',
+    });
+
+    await click('#nectarp [data-nx="unimprove"]');
+    ctx.assert.equal(await ctx.evaluate(`document.querySelector('#nxWhy').value`), 'thanks Rui for the steady fix');
 
     // tidied: Rui out, the why empty
     await ctx.evaluate(`document.querySelector('#nectarp [data-drop]').click()`);
