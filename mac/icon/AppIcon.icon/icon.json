@@ -44,22 +44,22 @@
         {
           "image-name": "fish.svg",
           "name": "fish",
-          "glass": true,
+          "glass": false,
           "fill-specializations": [
             {
               "value": {
                 "linear-gradient": [
                   "srgb:1.0000,1.0000,1.0000,1.0000",
-                  "srgb:1.0000,0.8950,0.8700,1.0000"
+                  "srgb:0.5600,0.5600,0.5600,1.0000"
                 ],
                 "orientation": {
                   "start": {
-                    "x": 0.75,
-                    "y": 0.25
+                    "x": 0.5,
+                    "y": 0.16
                   },
                   "stop": {
-                    "x": 0.25,
-                    "y": 0.75
+                    "x": 0.5,
+                    "y": 1
                   }
                 }
               }
@@ -67,7 +67,20 @@
             {
               "appearance": "dark",
               "value": {
-                "solid": "srgb:0.9451,0.4196,0.2588,1.0000"
+                "linear-gradient": [
+                  "srgb:1.0000,0.6550,0.3500,1.0000",
+                  "srgb:0.9100,0.2600,0.0850,1.0000"
+                ],
+                "orientation": {
+                  "start": {
+                    "x": 0.5,
+                    "y": 0.16
+                  },
+                  "stop": {
+                    "x": 0.5,
+                    "y": 1
+                  }
+                }
               }
             },
             {

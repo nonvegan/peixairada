@@ -523,12 +523,14 @@ dialog:not([open])::backdrop {
 svg.logo {
   --logo-top: #f47c54;
   --logo-bottom: #e95a31;
-  --logo-fish: #fff3ef;
+  --fish-top: #fff;
+  --fish-bottom: #8f8f8f;
 }
 :root[data-theme='dark'] svg.logo {
   --logo-top: #252525;
   --logo-bottom: #101010;
-  --logo-fish: #f16b42;
+  --fish-top: #ffa759;
+  --fish-bottom: #e84216;
 }
 #about .abob,
 #about .abob .logo {
