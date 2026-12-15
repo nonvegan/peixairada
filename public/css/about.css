@@ -97,6 +97,7 @@ svg.logo {
 }
 /* bubbles: four by the fish's head, three from the floor */
 #about .abubs {
+  transform: scaleX(-1);
   position: absolute;
   inset: 0;
   z-index: 1;
