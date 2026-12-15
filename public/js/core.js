@@ -250,7 +250,6 @@ const prefs = {
   look: null,
   darkFrame: false,
   monokai: false,
-  iconAccent: true,
   fillHints: 0,
   tvSeen: false,
   tvHints: 0,
