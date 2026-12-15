@@ -21,7 +21,7 @@ const sbMeter = (label, pct, text, color, tip = `${label}: ${text}`, html = null
 // document, the first copy's, and draws nothing from a box that is not drawn — a copy left undrawn took every other
 // copy's orange with it.
 const FISH_LOGO = (where = 'lg') =>
-  $('#logo').innerHTML.replaceAll('"lg"', `"${where}"`).replaceAll('#lg)', `#${where})`);
+  $('#logo').innerHTML.replaceAll('id="lg', `id="${where}`).replaceAll('url(#lg', `url(#${where}`);
 
 // The pixel fish (the home's, 2026-10-10), 26 × 11, head to the left: # its body, = its scales, o its eye.
 const FISH = [

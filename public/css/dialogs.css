@@ -519,6 +519,25 @@ dialog:not([open])::backdrop {
   height: 84px;
   margin-top: -10px;
 }
+/* Spinnaker follows the board's appearance in About, welcome, lock and the tour. */
+svg.logo {
+  --logo-top: #f47c54;
+  --logo-bottom: #e95a31;
+  --logo-fish: #fff3ef;
+}
+:root[data-theme='dark'] svg.logo {
+  --logo-top: #252525;
+  --logo-bottom: #101010;
+  --logo-fish: #f16b42;
+}
+:root[data-logo-accent][data-theme='light'] svg.logo {
+  --logo-top: color-mix(in srgb, var(--accent) 88%, white);
+  --logo-bottom: color-mix(in srgb, var(--accent) 92%, black);
+  --logo-fish: #fff;
+}
+:root[data-logo-accent][data-theme='dark'] svg.logo {
+  --logo-fish: var(--accent);
+}
 #about .abob,
 #about .abob .logo {
   display: block;
