@@ -2,7 +2,12 @@
 // own, so ⌥⌘T, ⌘T and ⌘D never reach the board. What this keeps honest, with no key pressed: the ··· menu's *new zsh*
 // starts one beside the chat, the first splitting the column, a second joining it; the strip's + (its own since 2026-12-10, strip-plus.mjs) then puts another
 // on a tab in *its* half, even with the keys in the other one; and every click is a real one, at the button's pixels.
+import { userInfo } from 'node:os';
+import { basename } from 'node:path';
+
 export const meta = { server: true, fake: true, fixture: 'auto' };
+
+const LOGIN = basename(userInfo().shell || 'zsh'); // the login shell the server names a tab by: bash on CI's runner
 
 const zshs = ctx => ctx.peix(`session('${ctx.fixture.chats[1].id}').shells`).then(list => (list || []).length);
 
@@ -53,7 +58,7 @@ export default async function (ctx) {
 
   ctx.assert.match(
     await ctx.evaluate(`document.querySelector('#shellNewBtn')?.textContent || ''`),
-    /new zsh\s*⌘T/,
+    new RegExp(`new ${LOGIN}\\s*⌘T`),
     'the menu has its row',
   );
 
@@ -103,7 +108,12 @@ export default async function (ctx) {
     `JSON.stringify([...document.querySelectorAll('#ptabsB .ptab[data-tab]')].map(tab => tab.textContent.trim()))`,
   );
 
-  ctx.assert.deepEqual(JSON.parse(tabs), ['zsh', 'zsh 2', 'zsh 3'], 'all three in the right strip, the newest last');
+  ctx.assert.deepEqual(
+    JSON.parse(tabs),
+    [LOGIN, `${LOGIN} 2`, `${LOGIN} 3`],
+    'all three in the right strip, the newest last',
+  );
+
   ctx.assert.equal(await ctx.peix('state().halves[0]'), 'chat', 'the chat keeps the left half');
   await ctx.shot('three');
 

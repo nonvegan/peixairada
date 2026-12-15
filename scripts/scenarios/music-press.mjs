@@ -52,7 +52,7 @@ export default async function (ctx) {
   /** What a row says: lit, its mark (none, play, pause), the picture's shade under it, what was there before. */
   const said = line =>
     ctx.evaluate(
-      `(el => { const mark = el.querySelector('.mpl'), under = mark?.previousElementSibling; return { lit: getComputedStyle(el).backgroundColor !== getComputedStyle(${find('#mlist')}).backgroundColor, mark: !mark || getComputedStyle(mark).opacity === '0' ? null : mark.querySelector('path').getAttribute('d') === 'M4.5 2.6v10.8L13.2 8Z' ? 'play' : 'pause', shade: mark && getComputedStyle(mark).backgroundColor, under: under && getComputedStyle(under).opacity, title: el.querySelector('.mgo').title }; })(${line})`,
+      `(el => { const mark = el.querySelector('.mpl'), under = mark?.previousElementSibling; return { lit: getComputedStyle(el).backgroundColor !== getComputedStyle(${find('#mlist')}).backgroundColor, mark: !mark || getComputedStyle(mark).opacity === '0' ? null : mark.querySelector('path').getAttribute('d') === 'M4.5 2.6v10.8L13.2 8Z' ? 'play' : 'pause', shade: mark && getComputedStyle(mark).backgroundColor, under: under && getComputedStyle(under).opacity, title: (b => b.dataset.tip ?? b.title)(el.querySelector('.mgo')) }; })(${line})`,
     );
 
   const shot = async name => {
@@ -83,14 +83,26 @@ export default async function (ctx) {
 
     delete spotify.bodies['PUT /v1/me/player/play'];
     await point(line);
-    await ctx.waitFor(`${line}.querySelector('.mgo').title === 'Pause'`, { what: `${what}, playing` });
+
+    await ctx.waitFor(`(b => b.dataset.tip ?? b.title)(${line}.querySelector('.mgo')) === 'Pause'`, {
+      what: `${what}, playing`,
+    });
+
     assert.deepEqual(await said(line).then(({ mark, title }) => [mark, title]), ['pause', 'Pause'], what);
     await press(line);
-    await ctx.waitFor(`${line}.querySelector('.mgo').title === 'Play'`, { what: `${what}, paused` });
+
+    await ctx.waitFor(`(b => b.dataset.tip ?? b.title)(${line}.querySelector('.mgo')) === 'Play'`, {
+      what: `${what}, paused`,
+    });
+
     assert.equal(spotify.player.is_playing, false, what);
     assert.equal((await said(line)).mark, 'play', what);
     await press(line);
-    await ctx.waitFor(`${line}.querySelector('.mgo').title === 'Pause'`, { what: `${what}, on again` });
+
+    await ctx.waitFor(`(b => b.dataset.tip ?? b.title)(${line}.querySelector('.mgo')) === 'Pause'`, {
+      what: `${what}, on again`,
+    });
+
     assert.equal(spotify.player.is_playing, true, what);
     assert.equal(starts(), before + 1, what);
     assert.equal(spotify.bodies['PUT /v1/me/player/play'], undefined, `${what}, not started anew`);
@@ -273,9 +285,12 @@ export default async function (ctx) {
     await ctx.waitFor(`${row('Friday deploys')}.matches('.on')`, { what: 'the playlist again' });
     await click('#musicp [data-m="shuffle"]');
 
-    await ctx.waitFor(`${row('Albums')}.querySelector('.mgo').title === 'Play songs from them at random'`, {
-      what: 'said',
-    });
+    await ctx.waitFor(
+      `(b => b.dataset.tip ?? b.title)(${row('Albums')}.querySelector('.mgo')) === 'Play songs from them at random'`,
+      {
+        what: 'said',
+      },
+    );
 
     await press(row('Albums'));
     await ctx.waitFor(`${row('Albums')}.matches('.on')`, { what: 'songs of theirs' });
