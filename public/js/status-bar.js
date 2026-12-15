@@ -14,13 +14,8 @@ const fmtBytes = bytes =>
 const hotInk = percent => (percent >= 90 ? 'var(--ink)' : 'var(--watch)');
 const hotMark = percent => (percent >= 90 ? '!' : '');
 
-// A quiet meter (2026-12-14, the proposal's quiet meters — CPU's and memory's): its tag and pie, its figure from
-// QUIET_FROM % up and under the pointer. The figure is in the markup either way, shown by the class, so a number that
-// changes every 3 s is not the bar's busiest thing while it is low.
-const QUIET_FROM = 80;
-
-const sbMeter = (label, pct, text, color, tip = `${label}: ${text}`, html = null, quiet = false) =>
-  `<span class="m${quiet && !(pct >= QUIET_FROM) ? ' q' : ''}" title="${esc(tip)}"><span class="mtg">${esc(label)}</span><i style="--p:${Math.max(0, Math.min(100, pct)).toFixed(1)}%;--u:${color}"></i><b>${html ?? esc(text)}</b></span>`;
+const sbMeter = (label, pct, text, color, tip = `${label}: ${text}`, html = null) =>
+  `<span class="m" title="${esc(tip)}"><span class="mtg">${esc(label)}</span><i style="--p:${Math.max(0, Math.min(100, pct)).toFixed(1)}%;--u:${color}"></i><b>${html ?? esc(text)}</b></span>`;
 
 // The icon, its gradient named for where it is drawn (2026-12-12): a paint server is found by its id in the whole
 // document, the first copy's, and draws nothing from a box that is not drawn — a copy left undrawn took every other
@@ -787,9 +782,8 @@ function renderBar() {
         st.cpu ?? 0,
         st.cpu == null ? '…' : `${st.cpu}%`,
         hotInk(st.cpu),
-        `${st.cpu == null ? 'CPU' : `CPU ${st.cpu}%`} — every core's time spent busy, the last 3 s`, // its figure said, shown or not
+        "every core's time spent busy, the last 3 s",
         st.cpu == null ? null : `${hotMark(st.cpu)}${rn('cpu', st.cpu)}%`,
-        true,
       ),
     );
   }
@@ -804,11 +798,10 @@ function renderBar() {
             pct,
             `${pct}%`,
             hotInk(pct),
-            `RAM ${pct}% — memory used, as Activity Monitor counts it: ${fmtBytes(st.mem.used)} of ${fmtBytes(st.mem.total)}`,
+            `memory used, as Activity Monitor counts it: ${fmtBytes(st.mem.used)} of ${fmtBytes(st.mem.total)}`,
             `${hotMark(pct)}${rn('mem', pct)}%`,
-            true,
           )
-        : sbMeter('RAM', 0, '…', 'var(--watch)', undefined, null, true),
+        : sbMeter('RAM', 0, '…', 'var(--watch)'),
     );
   }
 
