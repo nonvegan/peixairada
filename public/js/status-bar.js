@@ -20,13 +20,8 @@ const fmtBytes = bytes =>
 // A meter past 90 % is red, as the plan usage's (2026-12-19; the ink and a ! before): its figure says it without colour
 const hotInk = percent => (percent >= 90 ? 'var(--needs)' : 'var(--watch)');
 
-// A quiet meter (2026-12-14, the proposal's quiet meters — CPU's and memory's): its tag and pie, its figure from
-// QUIET_FROM % up and under the pointer. The figure is in the markup either way, shown by the class, so a number that
-// changes every 3 s is not the bar's busiest thing while it is low.
-const QUIET_FROM = 80;
-
-const sbMeter = (label, pct, text, color, tip = `${label}: ${text}`, html = null, quiet = false) =>
-  `<span class="m${quiet && !(pct >= QUIET_FROM) ? ' q' : ''}" title="${esc(tip)}"><span class="mtg">${esc(label)}</span><i style="--p:${Math.max(0, Math.min(100, pct)).toFixed(1)}%;--u:${color}"></i><b>${html ?? esc(text)}</b></span>`;
+const sbMeter = (label, pct, text, color, tip = `${label}: ${text}`, html = null) =>
+  `<span class="m" title="${esc(tip)}"><span class="mtg">${esc(label)}</span><i style="--p:${Math.max(0, Math.min(100, pct)).toFixed(1)}%;--u:${color}"></i><b>${html ?? esc(text)}</b></span>`;
 
 // The pixel fish (the home's, 2026-10-10), 26 × 11, head to the left: # its body, = its scales, o its eye.
 const FISH = [
@@ -782,9 +777,8 @@ function renderBar() {
         st.cpu ?? 0,
         st.cpu == null ? '…' : `${st.cpu}%`,
         hotInk(st.cpu),
-        `${st.cpu == null ? 'CPU' : `CPU ${st.cpu}%`} — every core's time spent busy, the last 3 s`, // its figure said, shown or not
+        "every core's time spent busy, the last 3 s",
         st.cpu == null ? null : `${rn('cpu', st.cpu)}%`,
-        true,
       ),
     );
   }
@@ -799,11 +793,10 @@ function renderBar() {
             pct,
             `${pct}%`,
             hotInk(pct),
-            `RAM ${pct}% — memory used, as Activity Monitor counts it: ${fmtBytes(st.mem.used)} of ${fmtBytes(st.mem.total)}`,
+            `memory used, as Activity Monitor counts it: ${fmtBytes(st.mem.used)} of ${fmtBytes(st.mem.total)}`,
             `${rn('mem', pct)}%`,
-            true,
           )
-        : sbMeter('RAM', 0, '…', 'var(--watch)', undefined, null, true),
+        : sbMeter('RAM', 0, '…', 'var(--watch)'),
     );
   }
 
