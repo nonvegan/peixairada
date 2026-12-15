@@ -245,9 +245,24 @@ function worktreeOf(session, cwd) {
 export const nameOf = (session, prT = prTitle(session)) =>
   titles[session.id] || session.customTitle || prT || session.title || null;
 
+// The review launcher needs its stable job name for reruns. Show the matching PR on the board
+// even when the conversation has since mentioned other PRs.
+function reviewTitle(session) {
+  const name = session.customTitle;
+
+  if (titles[session.id] || !name?.startsWith('review-')) return null;
+  const pr = session.prs.find(item => item.repo && name === `review-${item.repo}-${item.number}` && shownPr(item));
+
+  if (!pr?.title) return null;
+  const prefix = typeof chatLooks[session.id]?.icon === 'string' ? '' : '🔍 · ';
+
+  return `${prefix}#${pr.number} · ${pr.title}`;
+}
+
 /** A chat's title as the board shows it — yours, its custom title, its PR's, Claude's, its last prompt (2026-12-01:
  *  apart from `summary()`, so the usage's chats take it without the rest). */
 const titleOf = (session, prT = prTitle(session)) =>
+  reviewTitle(session) ||
   nameOf(session, prT) ||
   session.lastPrompt ||
   forkTitle(session) ||

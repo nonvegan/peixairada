@@ -154,6 +154,37 @@ test("PRs: most recently mentioned first, mentions counted; the chat's own PR na
   assert.equal(prTitle(session), 'PR 11', 'one the chat opened or pushed to before one you named');
 });
 
+test('a review card follows its matching PR title and keeps the job name and manual overrides', async () => {
+  const { titles, chatLooks } = await import('../server/state.mjs');
+  const session = newSession('review-card', '/x/review-card.jsonl');
+
+  session.customTitle = 'review-widget-kit-42';
+  fold(session, user('Review this PR: https://github.com/acme/widget-kit/pull/42'));
+  const target = session.prs[0];
+
+  fold(session, user('Compare https://github.com/acme/other/pull/42', { i: 1 }));
+  session.prs[0].title = 'Other change';
+  assert.equal(summary(session).title, 'review-widget-kit-42');
+  target.title = 'Fix search';
+  const card = summary(session);
+
+  assert.equal(card.icon, '🔍');
+  assert.equal(card.title, '· #42 · Fix search');
+  assert.equal(card.customTitle, 'review-widget-kit-42');
+  target.title = 'Improve search';
+  assert.equal(summary(session).title, '· #42 · Improve search');
+
+  try {
+    chatLooks[session.id] = { icon: '⭐' };
+    assert.equal(summary(session).title, '#42 · Improve search');
+    titles[session.id] = 'My review';
+    assert.equal(summary(session).title, 'My review');
+  } finally {
+    delete titles[session.id];
+    delete chatLooks[session.id];
+  }
+});
+
 test("PRs Claude only mentioned title nothing, and the cap puts them aside before the chat's own", () => {
   const session = newSession('s7', '/x/s7.jsonl');
 
