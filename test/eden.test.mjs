@@ -1,6 +1,6 @@
 // Your desk at the office (2026-12-10): the setup's eden (cleanSetup), the parts read off Eden's answers, and end to end
-// against a fake Eden (scripts/fakes/fakeeden.mjs) — the next office days, your usual desks, a desk booked and
-// cancelled as Eden's client does it, the session renewed into its file and never handed to the page, a signed-out
+// against a fake Eden (scripts/fakes/fakeeden.mjs) — the next office days, your usual desks, a desk booked, swapped
+// and cancelled as Eden's client does it, the session renewed into its file and never handed to the page, a signed-out
 // session said, the reminder once; the map — each floor's desks placed, who sits where, the plans made small and the
 // faces fetched by the server, never an address of Eden's handed to the page.
 import { test } from 'node:test';
@@ -338,7 +338,7 @@ test(
 );
 
 test(
-  'end to end: the days, a desk booked and cancelled, the session renewed and kept from the page',
+  'end to end: the days, a desk booked, swapped and cancelled, the session renewed and kept from the page',
   { timeout: 40_000 },
   async () => {
     const days = officeDays([1, 2, 3, 4, 5]);
@@ -482,6 +482,33 @@ test(
       res = await srv.post('api/eden', { act: 'book', date: day.date, desk: 'desk-hq-1' });
       assert.equal(res.status, 409, 'one desk a day');
       assert.match(res.body.error, /Spot 2 is yours/);
+
+      // swapped: the same booking on another desk, by Eden's edit — never cancelled and booked again
+      const booking = (await srv.api('api/eden')).body.days[1].mine.id;
+      const before = eden.made.length;
+
+      res = await srv.post('api/eden', { act: 'move', date: day.date, desk: 'desk-hq-3' });
+      assert.equal(res.status, 409, 'a desk someone has');
+      assert.match(res.body.error, /not free any more/);
+      res = await srv.post('api/eden', { act: 'move', date: day.date, desk: 'desk-hq-2' });
+      assert.equal(res.status, 409, 'the desk you have');
+      res = await srv.post('api/eden', { act: 'move', date: days[2], desk: 'desk-hq-1' });
+      assert.equal(res.status, 409, 'a day with no desk of yours');
+      assert.match(res.body.error, /book one/);
+      assert.equal(eden.made.length, before, 'none of them asked of Eden');
+
+      res = await srv.post('api/eden', { act: 'move', date: day.date, desk: 'desk-hq-1' });
+      assert.equal(res.status, 200, JSON.stringify(res.body));
+      assert.deepEqual([res.body.days[1].mine.desk, res.body.days[1].mine.id], ['Spot 1', booking]);
+
+      assert.ok(
+        res.body.days[1].free.some(entry => entry.id === 'desk-hq-2'),
+        'the desk let go is free again',
+      );
+
+      assert.deepEqual(eden.made.slice(before), [
+        { op: 'edit', input: { reservation_id: booking, location_id: 'desk-hq-1', title: 'Spot 1' } },
+      ]);
 
       // a desk someone took meanwhile: said, the day asked again
       eden.taken[days[2]] = ['desk-hq-1'];

@@ -385,7 +385,7 @@
 #edenp .seat.free.usual {
   box-shadow: 0 0 0 1.5px var(--idle);
 }
-#edenp .seat.free:hover:not(:disabled) {
+#edenp .seat.free:hover {
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--idle) 45%, transparent);
 }
 #edenp .seat.free[aria-pressed='true'] {
@@ -394,9 +394,6 @@
   height: calc(var(--seat, 22px) * 0.78);
   background: var(--accent);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 35%, transparent);
-}
-#edenp .seat.free:disabled {
-  cursor: default;
 }
 #edenp :is(.seat.who, .seat.me) {
   z-index: 1;
@@ -417,6 +414,10 @@
   width: calc(var(--seat, 22px) + 4px);
   height: calc(var(--seat, 22px) + 4px);
   border: 2px solid var(--accent);
+}
+/* another desk picked to switch to: yours, pressed, puts it back */
+#edenp .seat.me[aria-pressed='false'] {
+  cursor: pointer;
 }
 #edenp .seat img {
   width: 100%;

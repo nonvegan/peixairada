@@ -1,5 +1,5 @@
 // Eden (2026-12-10): your desk at the office, from Eden Workplace — the next office days, the desk you have on each, how
-// full the office is, and a desk booked or cancelled from the board.
+// full the office is, and a desk booked, swapped or cancelled from the board.
 import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -81,6 +81,9 @@ const OPS = {
   cola_reservations_create(input: $input) { message failure returns { reservation { id title } } } }`,
   cancel: `mutation CustomerColaReservationsCancelDeskMutation($input: ColaReservations_CancelInput!) {
   cola_reservations_cancel(input: $input) { failure message } }`,
+  // the same booking on another desk, in one step: the day is never without one (`move`)
+  edit: `mutation CustomerColaReservationsEditDeskMutation($input: ColaReservations_EditInput!) {
+  cola_reservations_edit(input: $input) { message failure returns { reservation { id title } } } }`,
 };
 
 const eden = {
@@ -875,7 +878,7 @@ async function book(res, body) {
     return json(res, 400, { error: 'expected {date, desk}' });
   }
 
-  if (day.mine) return json(res, 409, { error: `${day.mine.desk} is yours that day already — cancel it first` });
+  if (day.mine) return json(res, 409, { error: `${day.mine.desk} is yours that day already — swap it or cancel it` });
 
   const office = edenOffice();
   const desk = (await freeOn(office, body.date)).find(entry => entry.id === body.desk);
@@ -925,7 +928,46 @@ async function cancel(res, body) {
   return json(res, 200, edenSummary());
 }
 
-/** `/api/eden`: GET the summary; POST {act: look | book {date, desk} | cancel {id}}. `/api/eden/session`: PUT {cookie},
+/** Your desk that day swapped for a free one: Eden's edit of the booking, its days and hours as they were — never a
+ *  cancel then a book, which could leave the day with no desk. Read back after: the desk Eden says is yours is what
+ *  is said. */
+async function move(res, body) {
+  const day = eden.days.find(entry => entry.date === body.date);
+
+  if (!DATE_RE.test(body.date || '') || !day) return json(res, 400, { error: 'not one of the days shown' });
+
+  if (typeof body.desk !== 'string' || body.desk.length > 300) {
+    return json(res, 400, { error: 'expected {date, desk}' });
+  }
+
+  if (!day.mine) return json(res, 409, { error: 'no desk of yours that day — book one' });
+  if (day.mine.seat === body.desk) return json(res, 409, { error: `${day.mine.desk} is yours already` });
+  const desk = (await freeOn(edenOffice(), body.date)).find(entry => entry.id === body.desk);
+
+  if (!desk) {
+    await dayAgain(body.date);
+    return json(res, 409, { error: 'that desk is not free any more', eden: edenSummary() });
+  }
+
+  const out = (
+    await edenAsk('CustomerColaReservationsEditDeskMutation', OPS.edit, {
+      input: { reservation_id: day.mine.id, location_id: desk.id, title: desk.title },
+    })
+  ).cola_reservations_edit;
+
+  await dayAgain(body.date);
+  const now = eden.days.find(entry => entry.date === body.date)?.mine;
+
+  if (!out || out.failure || now?.seat !== desk.id) {
+    const kept = now ? ` — ${now.desk} is still yours` : '';
+
+    return json(res, 409, { error: `${out?.message || 'Eden did not move it'}${kept}`, eden: edenSummary() });
+  }
+
+  return json(res, 200, edenSummary());
+}
+
+/** `/api/eden`: GET the summary; POST {act: look | book {date, desk} | move {date, desk} | cancel {id}}. `/api/eden/session`: PUT {cookie},
  *  write-only; DELETE signs the board out. `/api/eden/pic/<hash>`, `/api/eden/plan/<key>`: the map's pictures. */
 export async function edenRoute(req, res, url, path) {
   if (/^\/api\/eden\/(pic|plan)\//.test(path)) {
@@ -979,8 +1021,9 @@ export async function edenRoute(req, res, url, path) {
 
     if (!eden.me || !eden.days.length) await edenLook();
     if (body.act === 'book') return await book(res, body);
+    if (body.act === 'move') return await move(res, body);
     if (body.act === 'cancel') return await cancel(res, body);
-    return json(res, 400, { error: 'expected {act: look | book | cancel}' });
+    return json(res, 400, { error: 'expected {act: look | book | move | cancel}' });
   } catch (error) {
     return json(res, error.signedOut ? 401 : 502, {
       error: error.signedOut ? 'Eden signed the board out' : error.message,

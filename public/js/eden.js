@@ -2,7 +2,9 @@
 // The server asks Eden (server/eden.mjs) and hands the page what it would draw — never the session. The bar says the
 // desk you have today, or the next office day you have none for, in amber (red on the bar is a question's); the card is
 // the next office days, each one's desk or the desks free, booked and cancelled with a click. With the floors' plans
-// (the map, 2026-12-10), a day is a floor's plan: who sits where, their faces, and the desks free to pick.
+// (the map, 2026-12-10), a day is a floor's plan: who sits where, their faces, and the desks free to pick. A day with
+// your desk on it still lets you pick a free one: Switch moves the booking there in one step (Eden's edit), never a
+// cancel and a book, so the day is never without a desk.
 const edenUi = {
   open: false,
   sel: null,
@@ -284,7 +286,8 @@ function edenFloor(day, said) {
 }
 
 /** The day on the map: its floors, the plan, a seat each desk — a face where someone sits, a dot to pick where it is
- *  free — and under it the seat the pointer is on, else the one picked, with Book or Cancel. */
+ *  free — and under it the seat the pointer is on, else the one picked, with Book, Cancel, or Switch to the one picked
+ *  when the day has your desk. */
 function edenMapHtml(day, said) {
   const floors = said.floors;
   const floor = edenFloor(day, said);
@@ -293,7 +296,8 @@ function edenMapHtml(day, said) {
   const busy = !!edenUi.busy;
 
   if (!free.has(edenUi.seat)) edenUi.seat = null;
-  const picked = day.mine ? null : edenUi.seat || day.pick?.id || null;
+  // a desk of yours that day: none picked for you, one you pick is the one to switch to
+  const picked = day.mine ? edenUi.seat : edenUi.seat || day.pick?.id || null;
 
   const seatOf = id =>
     floors.flatMap(each => each.seats.map(seat => ({ ...seat, floor: each }))).find(seat => seat.id === id);
@@ -311,15 +315,16 @@ function edenMapHtml(day, said) {
     .map(seat => {
       const at = `style="left:${(seat.x * 100).toFixed(2)}%;top:${(seat.y * 100).toFixed(2)}%" data-seat="${esc(seat.id)}"`;
 
+      // a button: pressed, it puts back the one picked to switch to
       if (day.mine?.seat === seat.id) {
-        return `<span class="seat me" ${at} role="img" aria-label="${esc(say(seat, 'yours'))}">${edenFace(said, day.taken?.[seat.id])}</span>`;
+        return `<button type="button" class="seat me" ${at} aria-pressed="${!picked}" aria-label="${esc(say(seat, 'yours'))}">${edenFace(said, day.taken?.[seat.id])}</button>`;
       }
 
       if (free.has(seat.id)) {
         const mine = usual.indexOf(seat.id);
         const how = `free${mine === 0 ? ' · your most booked' : mine > 0 ? ' · one of yours' : ''}`;
 
-        return `<button type="button" class="seat free${mine >= 0 ? ' usual' : ''}" ${at} aria-pressed="${picked === seat.id}" aria-label="${esc(say(seat, how))}"${day.mine ? ' disabled' : ''}></button>`;
+        return `<button type="button" class="seat free${mine >= 0 ? ' usual' : ''}" ${at} aria-pressed="${picked === seat.id}" aria-label="${esc(say(seat, how))}"></button>`;
       }
 
       const person = day.taken?.[seat.id] || seat.owner;
@@ -348,22 +353,34 @@ function edenMapHtml(day, said) {
 
   const plan = floor.plan && edenPic('plan', floor.plan);
   const ground = plan ? `<i class="edplan" style="--plan:url(${esc(plan)})"></i>` : '';
-  const chosen = seatOf(day.mine?.seat || picked);
+  const chosen = seatOf(picked || day.mine?.seat);
   const elsewhere = chosen && chosen.floor !== floor ? ` · ${chosen.floor.name}` : '';
 
   const rest = chosen
-    ? `${edenUi.says.get(chosen.id) || `${chosen.desk} · ${day.mine ? 'yours' : 'free'}`}${elsewhere}`
+    ? `${edenUi.says.get(chosen.id) || `${chosen.desk} · ${chosen.id === day.mine?.seat ? 'yours' : 'free'}`}${elsewhere}`
     : floor.seats.some(seat => free.has(seat.id))
       ? 'Pick a free desk'
       : 'Nothing free here — another floor?';
 
-  const act = day.mine
-    ? edenCancelHtml(day)
-    : chosen
-      ? `<button type="button" class="btn go" data-book="${esc(chosen.id)}"${busy ? ' disabled' : ''}>${edenUi.busy === chosen.id ? 'Booking…' : `Book ${esc(chosen.desk)} · ${esc(edenDate(day.date))}`}</button>`
-      : '';
+  const act =
+    day.mine && picked
+      ? edenSwitchHtml(day, chosen)
+      : day.mine
+        ? edenCancelHtml(day)
+        : chosen
+          ? `<button type="button" class="btn go" data-book="${esc(chosen.id)}"${busy ? ' disabled' : ''}>${edenUi.busy === chosen.id ? 'Booking…' : `Book ${esc(chosen.desk)} · ${esc(edenDate(day.date))}`}</button>`
+          : '';
 
   return `${tabs}<div class="edmap" style="--ar:${floor.ar}">${ground}${seats}</div><div class="edseat"><span class="edsay" data-rest="${esc(rest)}">${esc(rest)}</span>${act}</div>`;
+}
+
+/** Your desk that day for the one picked: Keep puts it back, Switch moves the booking — one press, as a desk is still
+ *  yours after it. */
+function edenSwitchHtml(day, chosen) {
+  const busy = edenUi.busy ? ' disabled' : '';
+  const keep = `<button type="button" class="btn" data-keep${busy} title="Keep ${esc(day.mine.desk)}">Keep</button>`;
+
+  return `${keep}<button type="button" class="btn go" data-move="${esc(chosen.id)}"${busy} title="${esc(`${day.mine.desk} is let go in the same step`)}">${edenUi.busy === chosen.id ? 'Switching…' : `Switch to ${esc(chosen.desk)} · ${esc(edenDate(day.date))}`}</button>`;
 }
 
 /** Cancel, with the day it lets go of; pressed once, it asks again — a booking let go may not come back. */
@@ -381,13 +398,6 @@ function edenSelHtml(day, said) {
   const busy = !!edenUi.busy;
 
   if (said.floors?.length) return `<div class="edsel">${edenMapHtml(day, said)}</div>`;
-
-  if (day.mine) {
-    return `<div class="edsel"><div class="edmine"><b>${esc(day.mine.desk)}</b><span>${esc(day.mine.floor || '')}</span>${edenCancelHtml(
-      day,
-    )}</div></div>`;
-  }
-
   const floors = new Map();
 
   for (const desk of day.free || []) {
@@ -402,11 +412,18 @@ function edenSelHtml(day, said) {
         `<div class="edfloor">${floor ? `<span>${esc(floor)}</span>` : ''}${desks
           .map(
             desk =>
-              `<button type="button" class="edchip${said.usual?.some(entry => entry.id === desk.id) ? ' usual' : ''}" data-book="${esc(desk.id)}"${busy ? ' disabled' : ''} title="Book ${esc(desk.desk)} for ${esc(name)}">${esc(edenUi.busy === desk.id ? 'Booking…' : desk.desk)}</button>`,
+              `<button type="button" class="edchip${said.usual?.some(entry => entry.id === desk.id) ? ' usual' : ''}" ${day.mine ? 'data-move' : 'data-book'}="${esc(desk.id)}"${busy ? ' disabled' : ''} title="${day.mine ? `Switch to ${esc(desk.desk)} for ${esc(name)}` : `Book ${esc(desk.desk)} for ${esc(name)}`}">${esc(edenUi.busy === desk.id ? (day.mine ? 'Switching…' : 'Booking…') : desk.desk)}</button>`,
           )
           .join('')}</div>`,
     )
     .join('');
+
+  // yours that day: it, Cancel, and the desks free to switch to
+  if (day.mine) {
+    return `<div class="edsel"><div class="edmine"><b>${esc(day.mine.desk)}</b><span>${esc(day.mine.floor || '')}</span>${edenCancelHtml(
+      day,
+    )}</div>${chips ? `<p class="edfull">Or switch to one free:</p><div class="edfree">${chips}</div>` : ''}</div>`;
+  }
 
   const pick = day.pick
     ? `<div class="edpick"><button type="button" class="btn go" data-book="${esc(day.pick.id)}"${busy ? ' disabled' : ''}>${edenUi.busy === day.pick.id ? 'Booking…' : `Book ${esc(day.pick.desk)} · ${esc(edenDate(day.date))}`}</button><span>${said.usual?.[0]?.id === day.pick.id ? 'your most booked' : 'one of yours'}, free${day.pick.floor ? ` · ${esc(day.pick.floor)}` : ''}</span></div>`
@@ -467,7 +484,7 @@ function edenDraw() {
 
   const same =
     had &&
-    ['date', 'book', 'cancel', 'eden', 'seat', 'floor', 'big']
+    ['date', 'book', 'move', 'cancel', 'eden', 'seat', 'floor', 'big']
       .map(name => had.dataset[name] && `[data-${name}="${CSS.escape(had.dataset[name])}"]`)
       .find(Boolean);
 
@@ -582,6 +599,14 @@ $('#edenp').addEventListener('click', event => {
   if (seat && !seat.disabled) {
     edenUi.seat = seat.dataset.seat;
     edenUi.err = null;
+    edenUi.sure = null;
+    return edenDraw();
+  }
+
+  // your own seat, or Keep: the one picked to switch to put back
+  if (event.target.closest('.seat.me, [data-keep]')) {
+    edenUi.seat = null;
+    edenUi.err = null;
     return edenDraw();
   }
 
@@ -589,6 +614,12 @@ $('#edenp').addEventListener('click', event => {
 
   if (book && !book.disabled) {
     return edenAct({ act: 'book', date: edenUi.sel, desk: book.dataset.book }, book.dataset.book);
+  }
+
+  const move = event.target.closest('[data-move]');
+
+  if (move && !move.disabled) {
+    return edenAct({ act: 'move', date: edenUi.sel, desk: move.dataset.move }, move.dataset.move);
   }
 
   const cancel = event.target.closest('[data-cancel]');

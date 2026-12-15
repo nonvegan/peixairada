@@ -12,7 +12,7 @@
 // picture at /pic/…. `past`: [{desk: title, date, office?}], bookings of yours for the history.
 // A request whose cookie is not one the fake handed out gets Eden's public schema (`me` no field); `signOut()` forgets
 // them all. Every answer sets a fresh cookie, as Eden's: the old ones still work. `calls` counts each operation,
-// `made` holds every booking and cancel asked, `cookies` the cookie each request came with; `slow(ms)` has each
+// `made` holds every booking, edit and cancel asked, `cookies` the cookie each request came with; `slow(ms)` has each
 // GraphQL answer wait that long, as Eden's own take a moment.
 import { createServer } from 'node:http';
 import { pngWrite } from '../../lib/png.mjs';
@@ -390,6 +390,33 @@ export async function startFakeEden({
             message: 'Reservation created',
             failure: false,
             returns: { reservation: { id: row.id, title: found.desk.title } },
+          },
+        };
+      }
+
+      // the same booking on another desk: its day as it was, the desk only one free that day
+      case 'CustomerColaReservationsEditDeskMutation': {
+        const input = vars.input || {};
+        const row = bookings.find(entry => entry.id === input.reservation_id && !entry.cancelled);
+        const fail = message => ({ cola_reservations_edit: { message, failure: true, returns: null } });
+
+        made.push({ op: 'edit', input });
+        if (!row) return fail('Reservation not found');
+        const found = input.location_id ? deskOf(input.location_id) : deskOf(row.deskId);
+
+        if (!found) return fail('Location not found');
+
+        if (found.desk.id !== row.deskId && !freeOn(found.office, row.date).includes(found.desk)) {
+          return fail('This desk is not available');
+        }
+
+        row.deskId = found.desk.id;
+
+        return {
+          cola_reservations_edit: {
+            message: 'Reservation updated',
+            failure: false,
+            returns: { reservation: { id: row.id, title: input.title ?? found.desk.title } },
           },
         };
       }

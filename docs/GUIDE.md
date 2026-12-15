@@ -537,7 +537,9 @@ lasts while the board runs. *Sign out* forgets it.
   is, and the day picked on a map of its floor — Eden's plan, a face at every desk taken (who sits there, under the
   pointer), a green dot at every desk free. A day with no desk of yours has your usual one picked if it is free — the
   desk you book most; a click on another dot picks that one, *Book* books it, for the whole day, in Eden — the day's
-  date on the button. A day with a desk has *Cancel*, which asks once more. ← → walk the days; the arrows at the map's
+  date on the button. A day with a desk has *Cancel*, which asks once more, and still lets you pick a free dot:
+  *Switch* moves your booking there in one step, so the day is never without a desk (*Keep*, or your own seat, puts
+  it back). ← → walk the days; the arrows at the map's
   corner make it larger. Every booking and cancel is real.
 - **Settings › Eden**: the office (till you pick one, the one you book most), its days, your floor — the map opens
   on it unless your desk that day is on another, and offers your usual desks there — and *Remind me*, a notification
