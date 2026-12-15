@@ -243,9 +243,9 @@ function reviewTitle(session) {
   const pr = session.prs.find(item => item.repo && name === `review-${item.repo}-${item.number}` && shownPr(item));
 
   if (!pr?.title) return null;
-  const prefix = typeof chatLooks[session.id]?.icon === 'string' ? '' : '🔍 · ';
+  const prefix = typeof chatLooks[session.id]?.icon === 'string' ? '' : '🔍 ';
 
-  return `${prefix}#${pr.number} · ${pr.title}`;
+  return `${prefix}Review #${pr.number} · ${pr.title}`;
 }
 
 /** A chat's title as the board shows it — yours, its custom title, its PR's, Claude's, its last prompt (2026-12-01:
