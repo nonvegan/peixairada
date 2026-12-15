@@ -27,10 +27,10 @@ extension AppDelegate {
       g.translateBy(x: -50, y: -46)
       g.beginTransparencyLayer(auxiliaryInfo: nil)
       for facet in [
-        [p(12, 54), p(35, 31), p(46, 53), p(41, 76)],
-        [p(42, 29), p(64, 15), p(57, 36), p(66, 44), p(52, 50)],
-        [p(53, 57), p(67, 51), p(67, 61), p(48, 77)],
-        [p(74, 46), p(87, 32), p(84, 54), p(87, 73), p(74, 61)]
+        [p(88, 54), p(65, 31), p(54, 53), p(59, 76)],
+        [p(58, 29), p(36, 15), p(43, 36), p(34, 44), p(48, 50)],
+        [p(47, 57), p(33, 51), p(33, 61), p(52, 77)],
+        [p(26, 46), p(13, 32), p(16, 54), p(13, 73), p(26, 61)]
       ] {
         g.addLines(between: facet)
         g.closePath()
@@ -39,7 +39,7 @@ extension AppDelegate {
       g.setLineJoin(.round)
       g.drawPath(using: .fillStroke)
       g.setBlendMode(.clear)
-      g.fillEllipse(in: CGRect(x: 25.3, y: 47.3, width: 9.4, height: 9.4))
+      g.fillEllipse(in: CGRect(x: 65.3, y: 47.3, width: 9.4, height: 9.4))
       g.endTransparencyLayer()
       return true
     }
