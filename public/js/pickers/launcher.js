@@ -13,6 +13,7 @@ const SWITCHES = [
   ['termGpu', 'Terminals drawn on the GPU — on at first'],
   ['autoTile', 'Auto-tiling — every new terminal a pane of its own, as i3'], // 2026-11-26
   ['edgeDrops', 'A tab dropped on a pane’s edge splits it'], // 2026-12-14
+  ['iconAccent', 'Match icon to accent'],
   ['darkFrame', 'Dark frame round a light chat'],
   ['cardsSnipOne', 'A card’s words on one line'],
   ['laneBed', 'The seabed in the status bar'],

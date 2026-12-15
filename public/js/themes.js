@@ -101,6 +101,7 @@ function applySkin() {
 /** Settings › Appearance (2026-10-16; a switch, *follow macOS*, off by default before): Auto — the half of macOS's
  *  appearance — Dark or Light, whatever macOS shows; and the dark frame, off in dark. */
 function showLook() {
+  $('#iconAccent').checked = prefs.iconAccent;
   $('#monokai').checked = !!prefs.monokai;
   const mode = lookMode();
 
@@ -457,7 +458,7 @@ let logoPosted;
 
 function syncLogo() {
   const root = document.documentElement;
-  const custom = !!(colorsShown.accent || prefs.monokai);
+  const custom = prefs.iconAccent && !!(colorsShown.accent || prefs.monokai);
 
   root.toggleAttribute('data-logo-accent', custom);
   clearTimeout(logoTimer);
@@ -638,6 +639,12 @@ $('#lookPick').addEventListener('click', event => {
   const button = event.target.closest('[data-look]');
 
   if (button) setLook(button.dataset.look, centreOf(button));
+});
+
+$('#iconAccent').addEventListener('change', event => {
+  prefs.iconAccent = event.target.checked;
+  savePrefs();
+  syncLogo();
 });
 
 $('#monokai').addEventListener('change', event => {
