@@ -226,12 +226,13 @@ function uVerdict(ws) {
 }
 
 /** A row's reset: when, and in how long. A week off or more, the day and the days alone (2026-12-06): a month's cap has its
- *  dollars before it, and with the hours the line broke in two; the tooltip has the time. */
+ *  dollars before it, and with the hours the line broke in two; the tooltip has the time. No year: a reset is at most a
+ *  month off, and with it the line broke in two again beside its even pace. */
 const uResets = iso => {
   const days = Math.floor((new Date(iso).getTime() - Date.now()) / 86_400_000);
 
   return days >= 7
-    ? `resets ${fmtDate(new Date(iso))} · in ${days}d`
+    ? `resets ${fmtDate(new Date(iso), true)} · in ${days}d`
     : `resets ${whenSay(iso)} · in ${untilReset(iso)}`;
 };
 
