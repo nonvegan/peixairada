@@ -91,7 +91,7 @@ const viewInitials = name =>
 
   const rail = document.getElementById('rail');
 
-  rail.innerHTML = `<button type="button" class="rlogo" data-code="Digit0" data-mods="altcmd" data-place="home" aria-label="Home"><svg viewBox="5 5 90 90" aria-hidden="true"><defs><mask id="railEye"><rect width="100" height="100" fill="white"/><circle cx="70" cy="52" r="4.7" fill="black"/></mask></defs><path d="M88 54 65 31 54 53 59 76Z M58 29 36 15 43 36 34 44 48 50Z M47 57 33 51 33 61 52 77Z M26 46 13 32 16 54 13 73 26 61Z" fill="currentColor" stroke="currentColor" stroke-width="1" stroke-linejoin="round" mask="url(#railEye)"/></svg></button>${RAIL.map(button).join('')}<span id="gviews"></span><span class="rgrow"></span>${RAIL_SIDES}<i class="rsep"></i>${RAIL_FOOT.map(button).join('')}`;
+  rail.innerHTML = `<button type="button" class="rlogo" data-code="Digit0" data-mods="altcmd" data-place="home" aria-label="Home"><svg viewBox="5 5 90 90" aria-hidden="true"><path d="M88.4 54 65 31 54 53 59 76Z M58 29 36 14.6 43 36 34 44 48 50Z M47 57 33 51 33 61 52 77.4Z M26 46 12.6 31.6 16 54 12.6 73.4 26 61Z M64.8 52a5.2 5.2 0 1 1 10.4 0a5.2 5.2 0 1 1 -10.4 0Z" fill="currentColor" stroke="currentColor" stroke-width="1" stroke-linejoin="round" fill-rule="evenodd"/></svg></button>${RAIL.map(button).join('')}<span id="gviews"></span><span class="rgrow"></span>${RAIL_SIDES}<i class="rsep"></i>${RAIL_FOOT.map(button).join('')}`;
 
   rail.addEventListener('click', event => {
     const el = /** @type {Element} */ (event.target).closest('button');
