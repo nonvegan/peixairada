@@ -9,7 +9,8 @@
 // from its floor plan's middle, y up, as Eden's) is on the map; a floor in `plans` has a plan, a palette PNG drawn
 // here (walls, a box per desk) and served at /plan/…, as Eden's CDN serves its own. `taken`: {date: [desk id]}, the
 // desks others have that day: each its stand-in (PEOPLE, by the desk's place in the office), every other one with a
-// picture at /pic/…. `past`: [{desk: title, date, office?}], bookings of yours for the history.
+// picture at /pic/…. `past`: [{desk: title, date, office?}], bookings of yours for the history. `window`: how many
+// hours ahead a day can be booked (Eden's `ts_reservation_window`); one further out is refused, as Eden refuses it.
 // A request whose cookie is not one the fake handed out gets Eden's public schema (`me` no field); `signOut()` forgets
 // them all. Every answer sets a fresh cookie, as Eden's: the old ones still work. `calls` counts each operation,
 // `made` holds every booking, edit and cancel asked, `cookies` the cookie each request came with; `slow(ms)` has each
@@ -127,6 +128,13 @@ function picPng(index) {
   return pngWrite({ width: 48, height: 48, type: 2, raw });
 }
 
+/** Today's date, local, as the board keys a day. */
+const todayKey = () => {
+  const now = new Date();
+
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+};
+
 export async function startFakeEden({
   offices = [HQ, HARBOUR],
   taken = {},
@@ -134,6 +142,7 @@ export async function startFakeEden({
   me = { id: 'cust-me', name: 'Me Myself' },
   cookie = 'fake-eden-session-0001',
   rules = { checkIn: false, release: true, hourly: false },
+  window = 360, // hours ahead a day can be booked
 } = {}) {
   const calls = {};
   const made = [];
@@ -210,7 +219,7 @@ export async function startFakeEden({
                     id: 'evt',
                     setting: {
                       id: 'knox',
-                      ts_reservation_window: 360,
+                      ts_reservation_window: window,
                       ts_days_of_week: office.days || [1, 2, 3, 4, 5],
                     },
                   },
@@ -344,7 +353,12 @@ export async function startFakeEden({
         return {
           cola: {
             reservation_history: {
-              edges: [...bookings]
+              edges: bookings
+                .filter(
+                  row =>
+                    (vars.past !== false || row.date >= todayKey()) &&
+                    (vars.upcoming !== false || row.date < todayKey()),
+                )
                 .sort((left, right) => right.date.localeCompare(left.date))
                 .slice(vars.offset || 0, (vars.offset || 0) + (vars.limit || 20))
                 .map(row => {
@@ -379,6 +393,11 @@ export async function startFakeEden({
         const fail = message => ({ cola_reservations_create: { message, failure: true, returns: null } });
 
         if (!found || input.owner_id !== me.id) return fail('Location not found');
+
+        if (new Date(`${date}T00:00:00`).getTime() - Date.now() > window * 3_600_000) {
+          return fail('This date is outside of the reservation window');
+        }
+
         if (!freeOn(found.office, date).includes(found.desk)) return fail('This desk is not available');
         if (mineOn(found.office.id, date).length) return fail('You already have a desk reservation on this day');
         const row = { id: `res-${++seq}`, deskId: found.desk.id, date, cancelled: false };

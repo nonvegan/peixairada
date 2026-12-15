@@ -65,7 +65,7 @@ export default async function (ctx) {
 
     ctx.assert.deepEqual(
       { ...out.before, bar: undefined },
-      { bar: undefined, open: true, days: 5, day: days[1], seats: 10, faces: 2 },
+      { bar: undefined, open: true, days: days.length, day: days[1], seats: 10, faces: 2 },
     );
 
     // restarted, Eden slow to answer: the card as it was, all the way till the new server's look is in

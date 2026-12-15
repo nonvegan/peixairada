@@ -15,7 +15,7 @@
   overflow-y: auto;
   overscroll-behavior: contain;
 }
-:is(#sbar, #carp, #carDlg) .uhd {
+:is(#sbar, #carp, #carDlg, #edenDlg) .uhd {
   display: flex;
   justify-content: space-between;
   font-size: var(--fs-2xs);
@@ -23,10 +23,10 @@
   text-transform: uppercase;
   letter-spacing: 0.7px;
 }
-:is(#sbar, #carp, #carDlg) .uhd {
+:is(#sbar, #carp, #carDlg, #edenDlg) .uhd {
   align-items: center;
 }
-:is(#sbar, #carp, #carDlg) .uhd span:last-child {
+:is(#sbar, #carp, #carDlg, #edenDlg) .uhd span:last-child {
   display: inline-flex;
   align-items: center;
   gap: 2px;

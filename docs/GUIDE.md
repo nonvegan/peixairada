@@ -541,6 +541,16 @@ lasts while the board runs. *Sign out* forgets it.
   *Switch* moves your booking there in one step, so the day is never without a desk (*Keep*, or your own seat, puts
   it back). ← → walk the days; the arrows at the map's
   corner make it larger. Every booking and cancel is real.
+- **Book for me** (Settings › Eden, off at first) books each office day the minute Eden opens it, from your desks in
+  order — your usual ones till you change it — then, if you say so, any desk on your floor. **Keep trying** watches a
+  day none was free and books the first to free up, and on a day it had to settle switches you to a better desk as one
+  frees, in one step. The card marks the days it booked *auto*; the clock at its foot opens **What the board did**, a panel of
+  its own: what it will book next, the days it watches (*Stop*), and all it did, by day, each booking with *Undo*. On
+  any day you can *Watch for a desk* yourself. A day that had a desk of yours, booked by the board or by you, here or in Eden, is never
+  booked again by it: let one go and it stays let go.
+- **Not going**, under any day in the card: with a desk of yours it lets it go (asked once more, as *Cancel*); either way
+  the day says *not going*, and nothing books it, watches it, turns the bar amber or reminds you of it, till *I'm going*
+  or a desk you book there.
 - **Settings › Eden**: the office (till you pick one, the one you book most), its days, your floor — the map opens
   on it unless your desk that day is on another, and offers your usual desks there — and *Remind me*, a notification
   at that hour the day before an office day you have no desk for, once. *On the bar* shows how the bar reads, then

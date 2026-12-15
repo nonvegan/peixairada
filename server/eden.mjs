@@ -12,6 +12,17 @@ import { dayKey } from './lunch.mjs';
 import { setup } from './setup.mjs';
 import { broadcast } from './sse.mjs';
 import { edenAlerted, notificationsOn, saveState, setEdenAlerted } from './state.mjs';
+import {
+  autoForget,
+  autoIdle,
+  autoNote,
+  autoRoute,
+  autoSetupChanged,
+  autoSummary,
+  autoTick,
+  cleanAuto,
+  notGoing,
+} from './eden-auto.mjs';
 
 // Eden's public API (public-api.eden.io, a token an admin makes) reads bookings and makes none, so the board speaks
 // what Eden's own web app does: GraphQL at gapi.eden.io/customer, signed in by your session — the cookie
@@ -41,7 +52,9 @@ export const EDEN_TICK_MS = Number(process.env.EDEN_TICK_MS || 60_000);
 const LOOK_MS = 30 * 60_000; // the days asked again
 const HISTORY_MS = 6 * 3_600_000; // your bookings, for the usual desks and the office you go to
 const RENEW_MS = 15 * 60_000; // a renewed cookie written back at most this often
-const DAYS_SHOWN = 5;
+const DAYS_SHOWN = 5; // at least: then every office day Eden takes bookings for (`shownDays`)
+const DAYS_MAX = 25;
+const DAYS_AT_ONCE = 4; // days asked of Eden together, four questions each
 const USUAL_MAX = 5;
 const MARGIN_M = 2; // round a floor's desks, metres: the walls and the rooms beside them
 const PLAN_MAX = 1400; // a plan's long side, pixels, made small
@@ -50,7 +63,7 @@ const PIC_BYTES = 2 * 1024 * 1024;
 const PICS_KEPT = 400;
 const PIC_TYPES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
 
-const OPS = {
+export const OPS = {
   locations: `query CustomerColaBrowseLocationsQuery {
   me { id name locations(with_floor_plan: true) { edges { node { id address { id customer_display_name }
     computed_employee_visitor_type { id setting { id ts_reservation_window ts_days_of_week } } } } } } }`,
@@ -86,7 +99,7 @@ const OPS = {
   cola_reservations_edit(input: $input) { message failure returns { reservation { id title } } } }`,
 };
 
-const eden = {
+export const eden = {
   cookie: null,
   cookieAt: 0, // the file's mtime when read: another is read again
   renewedAt: 0,
@@ -120,6 +133,23 @@ export function officeDays(days, from = Date.now(), count = DAYS_SHOWN) {
     if (days.includes(date.getDay())) out.push(dayKey(date.getTime()));
   }
 
+  return out;
+}
+
+/** The days the card shows (2026-12-15): the next office days through the last one Eden takes bookings for — its
+ *  window, `ahead` hours from now, a day open from its 00:00 less that — and DAYS_SHOWN at least, the window unknown. */
+export function shownDays(office, now = Date.now()) {
+  const days = officeDays(officeDaysOf(office), now, DAYS_MAX);
+  const last = office?.ahead ? dayKey(now + office.ahead * 3_600_000) : '';
+
+  return days.filter((date, at) => at < DAYS_SHOWN || date <= last);
+}
+
+/** `each` over `list`, `size` at a time, in order. */
+async function inTurns(list, size, each) {
+  const out = [];
+
+  for (let at = 0; at < list.length; at += size) out.push(...(await Promise.all(list.slice(at, at + size).map(each))));
   return out;
 }
 
@@ -168,7 +198,8 @@ export function usualDesks(rows, officeId) {
     .map(({ id, desk, floor, count }) => ({ id, desk, floor, count }));
 }
 
-/** The setup's eden, shaped: {on?: false, office?: name, floor?: name, days?: [0–6], remind?: 'HH:MM'} — or why not. */
+/** The setup's eden, shaped: {on?: false, office?: name, floor?: name, days?: [0–6], remind?: 'HH:MM', auto?: {…}
+ *  (`cleanAuto`)} — or why not. */
 export function cleanEden(input) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) {
     return { error: 'expected {office?, floor?, days?, remind?}' };
@@ -193,6 +224,13 @@ export function cleanEden(input) {
     }
 
     out.remind = input.remind;
+  }
+
+  if (input.auto != null) {
+    const auto = cleanAuto(input.auto);
+
+    if (auto.error) return auto;
+    if (auto.auto) out.auto = auto.auto;
   }
 
   return { eden: out };
@@ -245,6 +283,7 @@ function forget() {
   pics.clear();
   Object.assign(eden, { lookedAt: 0, lookedOn: null, historyAt: 0 });
   rmSync(LOOK_FILE, { force: true });
+  autoForget(); // what the board booked and watches was that session's
 }
 
 /** The last look, kept beside the state (2026-12-10): a restart starts from it, not from nothing — the card and the bar
@@ -314,7 +353,7 @@ export function edenRestore(now = Date.now()) {
   }
 }
 
-async function edenAsk(op, query, variables = {}) {
+export async function edenAsk(op, query, variables = {}) {
   const cookie = readCookie();
 
   if (!cookie) throw Object.assign(new Error('not signed in to Eden'), { quiet: true });
@@ -356,7 +395,7 @@ async function edenAsk(op, query, variables = {}) {
 // ---- the look -------------------------------------------------------------------------------------------------------
 
 /** The office the board shows: the setup's by name, else the one most of your bookings are in, else the first. */
-function edenOffice() {
+export function edenOffice() {
   const named = setup.eden?.office;
 
   return (
@@ -367,7 +406,7 @@ function edenOffice() {
   );
 }
 
-const officeDaysOf = office => setup.eden?.days || office?.days || [1, 2, 3, 4, 5];
+export const officeDaysOf = office => setup.eden?.days || office?.days || [1, 2, 3, 4, 5];
 
 /** The office's floors by name: its plans' when the map is read, else the floors of the desks seen free or yours. */
 function floorNames(office) {
@@ -393,7 +432,7 @@ function pickOf(day, floor) {
   return pick ? { id: pick.id, desk: pick.desk, floor: pick.floor } : null;
 }
 
-async function freeOn(office, date) {
+export async function freeOn(office, date) {
   const data = await edenAsk('AvailableDesksQuery', OPS.free, { locationId: office.id, date });
 
   return (data.cola?.available_desks || []).map(desk => ({
@@ -402,6 +441,63 @@ async function freeOn(office, date) {
     title: desk.title, // as Eden has it: what a booking is named
     floor: desk.parent_floor_location?.title || null,
   }));
+}
+
+/** A booking of yours as the board says it: its id, the desk (by id: `seat`), its name and floor. */
+const mineOf = booking =>
+  booking
+    ? {
+        id: booking.id,
+        seat: booking.location?.id || null,
+        desk: String(booking.location?.title || '').trim(),
+        floor: booking.location?.parent_floor_location?.title || null,
+        canCancel: booking.can_cancel !== false,
+      }
+    : null;
+
+/** Your desk in an office on a day, or null. */
+export async function myDeskOn(office, date) {
+  const data = await edenAsk('CustomerColaBrowseMyDesksQuery', OPS.mine, {
+    locationId: office.id,
+    date,
+    customerId: eden.me.id,
+  });
+
+  return mineOf(data.cola?.my_reservations?.[0]);
+}
+
+/** A desk ({id, title}) booked for a day as Eden's client books it — a day ahead from 00:00, today from now, the
+ *  whole day: Eden's answer, `{failure, message, returns}`. */
+export async function bookDesk(desk, date) {
+  const made = await edenAsk('CustomerColaReservationsBookDeskMutation', OPS.book, {
+    input: {
+      location_id: desk.id,
+      owner_id: eden.me.id,
+      title: desk.title,
+      start_at_parts: { date, time: date === dayKey(Date.now()) ? hhmm() : '00:00' },
+      end_at_parts: { date, time: '23:59' },
+    },
+  });
+
+  return made.cola_reservations_create;
+}
+
+/** A booking moved to another desk ({id, title}), its day and hours as they were: Eden's answer. */
+export async function moveDesk(reservationId, desk) {
+  const made = await edenAsk('CustomerColaReservationsEditDeskMutation', OPS.edit, {
+    input: { reservation_id: reservationId, location_id: desk.id, title: desk.title },
+  });
+
+  return made.cola_reservations_edit;
+}
+
+/** A booking let go: Eden's answer. */
+export async function cancelDesk(reservationId) {
+  const made = await edenAsk('CustomerColaReservationsCancelDeskMutation', OPS.cancel, {
+    input: { reservation_id: reservationId },
+  });
+
+  return made.cola_reservations_cancel;
 }
 
 /** One day: your desk on it, how full the office is, the desks free, who sits where. */
@@ -427,20 +523,11 @@ async function dayLook(office, date) {
     if (row.location?.id && person) taken[row.location.id] = person;
   }
 
-  const booking = mine.cola?.my_reservations?.[0];
   const metrics = full.location?.address?.team_safety_metrics;
 
   return {
     date,
-    mine: booking
-      ? {
-          id: booking.id,
-          seat: booking.location?.id || null,
-          desk: String(booking.location?.title || '').trim(),
-          floor: booking.location?.parent_floor_location?.title || null,
-          canCancel: booking.can_cancel !== false,
-        }
-      : null,
+    mine: mineOf(mine.cola?.my_reservations?.[0]),
     booked: metrics?.reserved ?? null,
     total: metrics?.total_capacity ?? null,
     free: free.map(({ id, desk, floor }) => ({ id, desk, floor })),
@@ -721,7 +808,7 @@ export function edenLook({ history = false } = {}) {
         });
       }
 
-      eden.days = office ? await Promise.all(officeDays(officeDaysOf(office)).map(date => dayLook(office, date))) : [];
+      eden.days = office ? await inTurns(shownDays(office), DAYS_AT_ONCE, date => dayLook(office, date)) : [];
       eden.error = null;
       eden.at = Date.now();
       eden.lookedOn = dayKey(eden.at);
@@ -775,12 +862,13 @@ export function edenSummary() {
     at: eden.at,
     busy: !!eden.busy,
     remind: setup.eden?.remind || null,
+    auto: autoSummary(),
     n: eden.saidN, // the page takes no answer older than what it has: a GET in flight across a change (2026-12-10)
   };
 }
 
 /** Every page told, when what it would draw changed. */
-function edenSay() {
+export function edenSay() {
   const { n, ...summary } = edenSummary();
   const text = JSON.stringify(summary);
 
@@ -795,6 +883,8 @@ function edenSay() {
 export function edenSetupChanged(was = 'null') {
   const before = JSON.parse(was) || {};
   const now = setup.eden || {};
+
+  if (JSON.stringify(before.auto) !== JSON.stringify(now.auto)) autoSetupChanged(before.auto, now.auto);
 
   if (['on', 'office', 'days'].every(key => JSON.stringify(before[key]) === JSON.stringify(now[key]))) {
     edenSay();
@@ -815,6 +905,7 @@ export function edenTick(now = Date.now()) {
   const due = now - eden.lookedAt >= LOOK_MS || (eden.lookedOn && eden.lookedOn !== dayKey(now));
 
   if (!eden.busy && due) edenLook({ history: now - eden.historyAt >= HISTORY_MS });
+  else if (!eden.busy) autoTick(now); // Book for me and Keep trying, never beside a look (it puts the days back)
   edenRemind(now);
 }
 
@@ -827,7 +918,7 @@ function edenRemind(now) {
 
   due.setHours(Number(at.slice(0, 2)), Number(at.slice(3, 5)), 0, 0);
   if (now < due.getTime()) return;
-  const next = eden.days.find(day => day.date > dayKey(now));
+  const next = eden.days.find(day => day.date > dayKey(now) && !notGoing(day.date)); // a day you are not going: none
   const pick = next && pickOf(next, yourFloor(edenOffice()));
 
   if (!next || next.mine || edenAlerted === next.date) return;
@@ -854,13 +945,13 @@ function edenRemind(now) {
 
 // ---- the routes -----------------------------------------------------------------------------------------------------
 
-const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+export const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 const hhmm = (time = new Date()) =>
   `${String(time.getHours()).padStart(2, '0')}:${String(time.getMinutes()).padStart(2, '0')}`;
 
 /** A day of the days shown asked again after a booking or a cancel, in its place. */
-async function dayAgain(date) {
+export async function dayAgain(date) {
   const office = edenOffice();
   const fresh = await dayLook(office, date);
 
@@ -888,19 +979,9 @@ async function book(res, body) {
     return json(res, 409, { error: 'that desk is not free any more', eden: edenSummary() });
   }
 
-  // as Eden's client sends it: a day ahead from 00:00, today from now; a desk is the whole day
-  const made = await edenAsk('CustomerColaReservationsBookDeskMutation', OPS.book, {
-    input: {
-      location_id: desk.id,
-      owner_id: eden.me.id,
-      title: desk.title,
-      start_at_parts: { date: body.date, time: body.date === dayKey(Date.now()) ? hhmm() : '00:00' },
-      end_at_parts: { date: body.date, time: '23:59' },
-    },
-  });
+  const out = await bookDesk(desk, body.date);
 
-  const out = made.cola_reservations_create;
-
+  autoNote(body.date); // a day that had a desk of yours: never booked again by the board
   await dayAgain(body.date);
 
   if (!out || out.failure) {
@@ -915,10 +996,9 @@ async function cancel(res, body) {
 
   if (!day) return json(res, 404, { error: 'not a desk of yours the board shows' });
 
-  const out = (
-    await edenAsk('CustomerColaReservationsCancelDeskMutation', OPS.cancel, { input: { reservation_id: body.id } })
-  ).cola_reservations_cancel;
+  const out = await cancelDesk(body.id);
 
+  autoNote(day.date, { letGo: true }); // let go: not booked again, nor watched
   await dayAgain(day.date);
 
   if (!out || out.failure) {
@@ -949,11 +1029,7 @@ async function move(res, body) {
     return json(res, 409, { error: 'that desk is not free any more', eden: edenSummary() });
   }
 
-  const out = (
-    await edenAsk('CustomerColaReservationsEditDeskMutation', OPS.edit, {
-      input: { reservation_id: day.mine.id, location_id: desk.id, title: desk.title },
-    })
-  ).cola_reservations_edit;
+  const out = await moveDesk(day.mine.id, desk);
 
   await dayAgain(body.date);
   const now = eden.days.find(entry => entry.date === body.date)?.mine;
@@ -967,7 +1043,8 @@ async function move(res, body) {
   return json(res, 200, edenSummary());
 }
 
-/** `/api/eden`: GET the summary; POST {act: look | book {date, desk} | move {date, desk} | cancel {id}}. `/api/eden/session`: PUT {cookie},
+/** `/api/eden`: GET the summary; POST {act: look | book {date, desk} | move {date, desk} | cancel {id} | undo {id} |
+ *  off {date, on} | watch {date, on}} (the last three: eden-auto.mjs). `/api/eden/session`: PUT {cookie},
  *  write-only; DELETE signs the board out. `/api/eden/pic/<hash>`, `/api/eden/plan/<key>`: the map's pictures. */
 export async function edenRoute(req, res, url, path) {
   if (/^\/api\/eden\/(pic|plan)\//.test(path)) {
@@ -1012,6 +1089,7 @@ export async function edenRoute(req, res, url, path) {
 
   if (!readCookie() || eden.signedOut) return json(res, 409, { error: 'not signed in to Eden — Settings › Eden' });
   if (eden.busy) await eden.busy; // a look in flight would put back the days as they were
+  await autoIdle(); // and a booking of the board's under way
 
   try {
     if (body.act === 'look') {
@@ -1023,7 +1101,8 @@ export async function edenRoute(req, res, url, path) {
     if (body.act === 'book') return await book(res, body);
     if (body.act === 'move') return await move(res, body);
     if (body.act === 'cancel') return await cancel(res, body);
-    return json(res, 400, { error: 'expected {act: look | book | move | cancel}' });
+    if (['undo', 'off', 'watch'].includes(body.act)) return await autoRoute(res, body);
+    return json(res, 400, { error: 'expected {act: look | book | move | cancel | undo | off | watch}' });
   } catch (error) {
     return json(res, error.signedOut ? 401 : 502, {
       error: error.signedOut ? 'Eden signed the board out' : error.message,

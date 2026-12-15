@@ -18,5 +18,9 @@
   sent only by a press, its text `@user +N why #Value…` (`commandOf`: the values last; `whyText` tags nothing in the
   why), Nectar's doubts shown before it is sent again (`user_warned`), undone within a day. Claude's draft and
   Improve (`improve`, in `setup.nectar.style`) only fill the box. → `nectar.test.mjs`, `nectar.mjs`
+* **Book for me and Keep trying book without a press** (`server/eden-auto.mjs`, `setup.eden.auto`, off at first): each
+  office day as Eden opens it (`ahead` hours), your desks in order, then watched (`watch`) till one frees or a better
+  one does, switched by Eden's edit (`moveDesk`). **A day that had a desk of yours is never booked again by the board**
+  (`seen`), nor a day off; its state is `eden-auto.json` (0600). → `eden-auto.test.mjs`, `eden-auto.mjs`
 * **The desk shows today till `prefs.edenUntil`** (18:00), a desk or not, then the next office day (`edenFocus`).
   → `eden.mjs`

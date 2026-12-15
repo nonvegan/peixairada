@@ -4,7 +4,9 @@
 // the next office days, each one's desk or the desks free, booked and cancelled with a click. With the floors' plans
 // (the map, 2026-12-10), a day is a floor's plan: who sits where, their faces, and the desks free to pick. A day with
 // your desk on it still lets you pick a free one: Switch moves the booking there in one step (Eden's edit), never a
-// cancel and a book, so the day is never without a desk.
+// cancel and a book, so the day is never without a desk. Book for me and Keep trying (2026-12-15; server/eden-auto.mjs):
+// the board books each office day as Eden opens it and watches the days it could not, or did below your first desk —
+// the card says which days it booked and what it is watching, and lets you watch a day, or take one off, yourself.
 const edenUi = {
   open: false,
   sel: null,
@@ -26,6 +28,10 @@ const SMALL_SVG =
 
 const DESK_SVG =
   '<svg class="ic st" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 6.5h13M3 6.5v7M13 6.5v7M5.5 6.5V4.25c0-.97.78-1.75 1.75-1.75h1.5c.97 0 1.75.78 1.75 1.75V6.5"/></svg>';
+
+// Eden not read (2026-12-15): the desk struck through, and no words — the tip says what went wrong
+const DESK_OFF_SVG =
+  '<svg class="ic st" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 6.5h13M3 6.5v7M13 6.5v7M5.5 6.5V4.25c0-.97.78-1.75 1.75-1.75h1.5c.97 0 1.75.78 1.75 1.75V6.5M1.5 1.5l13 13"/></svg>';
 
 const edenSaid = () => state.eden || {};
 const edenToday = () => dayKeyOf(Date.now());
@@ -67,8 +73,11 @@ function edenFocus(said) {
 function edenWanting(said) {
   const from = edenFocus(said)?.date || edenToday();
 
-  return (said.days || []).find(day => day.date >= from && !day.mine) || null;
+  return (said.days || []).find(day => day.date >= from && !day.mine && !edenNotGoing(said, day.date)) || null;
 }
+
+/** A day you said you are not going (2026-12-15): it wants no desk — no amber, no reminder. */
+const edenNotGoing = (said, date) => !!said.auto?.off?.includes(date);
 
 // What the bar shows of it (2026-12-10; `prefs.edenParts`): each part a control of its kind — a choice of two, a pair,
 // a switch — in Settings › Eden's *On the bar*, and the same from a right-click on it. `desk` off: the icon alone, amber
@@ -133,19 +142,37 @@ function edenSeg() {
   const says = edenBarSays(said);
 
   return [
-    `<button class="seg desk${says.cls}${on}" id="sbDesk" title="${esc(says.tip)}"${says.words ? '' : ` aria-label="${esc(says.tip)}"`}>${DESK_SVG}${says.words ? `<span>${says.words}</span>` : ''}</button>`,
+    `<button class="seg desk${says.cls}${on}" id="sbDesk" title="${esc(says.tip)}"${says.words ? '' : ` aria-label="${esc(says.tip)}"`}>${says.icon || DESK_SVG}${says.words ? `<span>${says.words}</span>` : ''}</button>`,
   ];
 }
 
-/** What the segment says: `{cls, words (markup, '' for the icon alone), tip}`. */
+/** A floor as the bar says it, short (2026-12-15): 2nd Floor 2F, Floor 3 3F, Ground GF — any other name as it is. */
+function edenFloorShort(name) {
+  const text = String(name || '').trim();
+  const level = text.match(/^(\d+)(?:st|nd|rd|th)?\s*(?:floor|fl\.?)$/i) || text.match(/^(?:floor|level)\s*(\d+)$/i);
+
+  if (level) return `${level[1]}F`;
+  return /^ground(\s*floor)?$/i.test(text) ? 'GF' : text;
+}
+
+/** A desk as the bar says it, short (2026-12-15): Spot 23 is 23 — its number alone; any other name as it is. The tip
+ *  and the card keep the whole name. */
+function edenDeskShort(name) {
+  const text = String(name || '').trim();
+
+  return text.match(/^[A-Za-z]+\.?\s*(\d+[A-Za-z]?)$/)?.[1] || text;
+}
+
+/** What the segment says: `{cls, words (markup, '' for the icon alone), tip, icon?}`. */
 function edenBarSays(said) {
-  const seg = (cls, words, tip) => ({ cls, words, tip });
+  const seg = (cls, words, tip, icon = null) => ({ cls, words, tip, icon });
 
   if (said.signedOut) {
     return seg(' quiet', 'Eden: sign in', 'Eden signed the board out — a click goes to Settings › Eden');
   }
 
-  if (!said.days?.length) return seg(' quiet', said.error ? 'Desk: not read' : 'Desk…', said.error || 'Asking Eden…');
+  if (!said.days?.length && said.error) return seg(' quiet', '', `Eden not read: ${said.error}`, DESK_OFF_SVG);
+  if (!said.days?.length) return seg(' quiet', 'Desk…', 'Asking Eden…');
 
   const today = said.days.find(day => day.date === edenToday());
   const next = said.days.find(day => day.date > edenToday());
@@ -165,14 +192,19 @@ function edenBarSays(said) {
 
   // the day it is on, a desk of yours or not (2026-12-11): today till Settings › Eden's hour, then the next office day
   if (focus && edenHas('desk') && focus.mine) {
-    const floor = edenHas('floor') && focus.mine.floor ? ` · ${esc(focus.mine.floor)}` : '';
+    const floor = edenHas('floor') && focus.mine.floor ? ` · ${esc(edenFloorShort(focus.mine.floor))}` : '';
     const day = named(focus) ? `${esc(edenDayName(focus.date))}: ` : '';
 
     return seg(
       want ? ' lacks' : '',
-      `${day}<b>${esc(focus.mine.desk)}</b>${floor}${want ? '<i class="ddot"></i>' : ''}`,
+      `${day}<b>${esc(edenDeskShort(focus.mine.desk))}</b>${floor}${want ? '<i class="ddot"></i>' : ''}`,
       tip,
     );
+  }
+
+  // a day you are not going: said, never amber for itself (2026-12-15)
+  if (focus && edenHas('desk') && edenNotGoing(said, focus.date)) {
+    return seg(want ? ' lacks' : ' quiet', esc(`${edenDayName(focus.date)}: not going`), tip);
   }
 
   if (focus && edenHas('desk')) {
@@ -190,11 +222,23 @@ function edenBarSays(said) {
 function edenDayHtml(day) {
   const sel = day.date === edenUi.sel;
   const full = day.total ? Math.min(1, (day.booked || 0) / day.total) : 0;
-  const words = day.mine ? esc(day.mine.desk) : 'no desk';
+  const auto = edenSaid().auto || {};
+  const off = !day.mine && edenNotGoing(edenSaid(), day.date);
+  const watching = auto.watching?.[day.date];
+
+  // the board's booking, a watch, a day off: a word after the desk (2026-12-15)
+  const mark =
+    day.mine && auto.booked?.[day.date] === day.mine.id
+      ? '<em class="edby">auto</em>'
+      : watching
+        ? '<em class="edby">watching</em>'
+        : '';
+
+  const words = day.mine ? esc(day.mine.desk) : off ? 'not going' : 'no desk';
   // today without a desk is amber as any day wanting one, till Settings › Eden's hour; past it, nothing to do (2026-12-11)
   const over = day.date === edenToday() && edenFocus(edenSaid())?.date !== day.date;
 
-  return `<button type="button" class="edday${day.mine ? ' mine' : over ? ' today' : ''}" data-date="${day.date}" aria-pressed="${sel}" title="${esc(`${edenDayName(day.date, true)}: ${day.mine ? `${day.mine.desk} is yours` : 'no desk of yours'}${day.total ? ` — ${day.booked} of ${day.total} booked` : ''}`)}"><i>${esc(edenDayName(day.date))} <b>${esc(edenDayOf(day.date))}</b></i><span>${words}</span><s style="--p:${full.toFixed(2)}"></s></button>`;
+  return `<button type="button" class="edday${day.mine ? ' mine' : off ? ' off' : over ? ' today' : ''}" data-date="${day.date}" aria-pressed="${sel}" title="${esc(`${edenDayName(day.date, true)}: ${day.mine ? `${day.mine.desk} is yours` : off ? 'not going' : 'no desk of yours'}${day.total ? ` — ${day.booked} of ${day.total} booked` : ''}`)}"><i>${esc(edenDayName(day.date))} <b>${esc(edenDayOf(day.date))}</b></i><span>${words}</span>${mark}<s style="--p:${full.toFixed(2)}"></s></button>`;
 }
 
 // ---- the map --------------------------------------------------------------------------------------------------------
@@ -371,7 +415,7 @@ function edenMapHtml(day, said) {
           ? `<button type="button" class="btn go" data-book="${esc(chosen.id)}"${busy ? ' disabled' : ''}>${edenUi.busy === chosen.id ? 'Booking…' : `Book ${esc(chosen.desk)} · ${esc(edenDate(day.date))}`}</button>`
           : '';
 
-  return `${tabs}<div class="edmap" style="--ar:${floor.ar}">${ground}${seats}</div><div class="edseat"><span class="edsay" data-rest="${esc(rest)}">${esc(rest)}</span>${act}</div>`;
+  return `${tabs}<div class="edmap" style="--ar:${floor.ar}">${ground}${seats}</div><div class="edseat"><span class="edsay" data-rest="${esc(rest)}">${esc(rest)}</span>${edenGoingHtml(day, said)}${act}</div>`;
 }
 
 /** Your desk that day for the one picked: Keep puts it back, Switch moves the booking — one press, as a desk is still
@@ -392,12 +436,165 @@ function edenCancelHtml(day) {
   return `<button type="button" class="btn edcancel${sure ? ' danger sure' : ''}" data-cancel="${esc(day.mine.id)}"${edenUi.busy ? ' disabled' : ''} title="${sure ? 'Press again to let it go in Eden' : `Cancel your booking of ${esc(day.mine.desk)} on ${esc(when)}`}">${edenUi.busy === day.mine.id ? 'Cancelling…' : sure ? `Let ${esc(day.mine.desk)} go?` : `Cancel · ${esc(when)}`}</button>`;
 }
 
+/** Not going, on any day (2026-12-15), in the line of the day's other buttons: with a desk of yours it lets it go (asked
+ *  twice, as Cancel), and either way nothing books, watches or asks for that day till I'm going. A day off says so in
+ *  its own row (`edenAutoHtml`). */
+function edenGoingHtml(day, said) {
+  if (!said.auto || edenNotGoing(said, day.date)) return '';
+  const busy = edenUi.busy ? ' disabled' : '';
+
+  if (!day.mine) {
+    return `<button type="button" class="btn" data-off="on"${busy} title="Nothing is booked, watched or asked for ${esc(edenDate(day.date))}">Not going</button>`;
+  }
+
+  if (!day.mine.canCancel) return '';
+  const key = `off:${day.mine.id}`;
+  const sure = edenUi.sure === key;
+
+  return `<button type="button" class="btn${sure ? ' danger sure' : ''}" data-notgoing="${esc(day.mine.id)}"${busy} title="${sure ? 'Press again to let it go in Eden' : `Let ${esc(day.mine.desk)} go, and book nothing for ${esc(edenDate(day.date))}`}">${edenUi.busy === key ? 'Letting it go…' : sure ? `Let ${esc(day.mine.desk)} go?` : 'Not going'}</button>`;
+}
+
+/** Book for me and Keep trying on the day picked (2026-12-15): who booked it, what is watched, a watch to press; none
+ *  when there is nothing to say. Your first desk is Book for me's first, else your most booked. */
+function edenAutoHtml(day, said) {
+  const auto = said.auto;
+
+  if (!auto) return '';
+  const busy = edenUi.busy ? ' disabled' : '';
+  const watching = auto.watching?.[day.date];
+  const first = auto.desks?.[0];
+  const names = (auto.desks || []).slice(0, 3).map(desk => desk.desk);
+  const button = (data, on, words) => `<button type="button" class="btn" ${data}="${on}"${busy}>${words}</button>`;
+  const row = (words, act) => (words || act ? `<div class="edauto"><span>${words}</span>${act}</div>` : '');
+
+  if (day.mine) {
+    const who = auto.booked?.[day.date] === day.mine.id ? 'Booked by the board' : '';
+
+    if (watching) {
+      return row(`${who ? `${who} · ` : ''}<b>Watching for a better desk</b>`, button('data-watch', 'off', 'Stop'));
+    }
+
+    if (!first || first.id === day.mine.seat) return row(who, '');
+    return row(
+      who || `Not your first desk (${esc(first.desk)})`,
+      button('data-watch', 'on', 'Switch me when a better one frees'),
+    );
+  }
+
+  if (edenNotGoing(said, day.date)) {
+    return row('<b>Not going</b> — nothing is booked for it, watched or asked', button('data-off', 'off', 'I’m going'));
+  }
+
+  if (watching) {
+    return row(
+      `<b>Watching for a desk</b>${names.length ? ` — the first of ${esc(names.join(', '))} to free up` : ''}`,
+      button('data-watch', 'off', 'Stop'),
+    );
+  }
+
+  return row('None of yours free? The board can wait for one', button('data-watch', 'on', 'Watch for a desk'));
+}
+
+// ---- what the board did (2026-12-15): a panel of its own, as the car's history, off the card's foot ----------------------
+
+const EDEN_LOG_SVG =
+  '<svg class="ic st" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 8a5.5 5.5 0 1 0 1.7-4M2.5 2.5V5H5M8 5v3l2 1.5"/></svg>';
+
+/** An entry of the board's log, in words. */
+function edenLogWords(entry) {
+  const day = esc(edenDate(entry.date));
+
+  if (entry.what === 'book') {
+    return `Booked <b>${esc(entry.desk)}</b> for ${day}${entry.by === 'watch' ? ' — it freed up' : ''}`;
+  }
+
+  if (entry.what === 'switch') return `Switched ${esc(entry.from)} for <b>${esc(entry.desk)}</b> on ${day}`;
+  if (entry.what === 'none') return `None of yours free for ${day}`;
+  if (entry.what === 'undone') return `Undone: ${day}`;
+  return `${day}: ${esc(entry.why || 'Eden said no')}`;
+}
+
+/** The panel: what it is doing now — the next day Eden opens, the days watched — then everything it did, by day, the
+ *  newest first, a booking with Undo while it is still the board's. */
+function edenLogHtml() {
+  const said = edenSaid();
+  const auto = said.auto || {};
+  const today = edenToday();
+  const busy = edenUi.busy ? ' disabled' : '';
+  const head = `<div class="uhd"><span id="edenLogTitle">What the board did</span><span><button type="button" class="cib" data-edlog="close" title="Close · esc" aria-label="Close">×</button></span></div>`;
+
+  const now = [
+    auto.on && auto.next
+      ? `<li><time>next</time><span>Book for me books ${esc(edenDate(auto.next.date))} as Eden opens it, ${esc(edenDate(dayKeyOf(auto.next.at)))} at ${esc(hhmm(auto.next.at))}</span><span></span></li>`
+      : '',
+    ...Object.entries(auto.watching || {})
+      .sort(([left], [right]) => left.localeCompare(right))
+      .map(
+        ([date, kind]) =>
+          `<li><time>watching</time><span>${kind === 'better' ? 'A better desk' : 'A desk'} for <b>${esc(edenDate(date))}</b></span><button type="button" class="btn" data-watchoff="${date}"${busy}>Stop</button></li>`,
+      ),
+  ].join('');
+
+  const undo = entry =>
+    entry.what === 'book' && entry.id && entry.date >= today && auto.booked?.[entry.date] === entry.id
+      ? `<button type="button" class="btn" data-undo="${esc(entry.id)}"${busy}>${edenUi.busy === entry.id ? 'Undoing…' : 'Undo'}</button>`
+      : '<span></span>';
+
+  const log = [...(auto.log || [])].reverse();
+
+  const list = log.length
+    ? carByDay(
+        'edacts',
+        'What the board did',
+        log,
+        entry => entry.at,
+        entry => `<li><time>${esc(hhmm(entry.at))}</time><span>${edenLogWords(entry)}</span>${undo(entry)}</li>`,
+      )
+    : `<p class="krnone">Nothing yet. ${auto.on ? 'What Book for me books' : 'Turn on Book for me in Settings › Eden: what it books'}, and what Keep trying finds, is listed here.</p>`;
+
+  const err = edenUi.err ? `<div class="ederr" role="alert">${esc(edenUi.err)}</div>` : '';
+
+  return `${head}${err}${now ? `<ol class="ednow">${now}</ol>` : ''}${list}`;
+}
+
+function edenLogDraw() {
+  if ($('#edenDlg').open) setHtml($('#edenLog'), edenLogHtml());
+}
+
+/** The panel, from the card's foot: the card put away under it, as the car's. */
+function edenLogOpen() {
+  const dlg = $('#edenDlg');
+
+  if (dlg.open) return;
+  edenClose();
+  edenUi.err = null;
+  if (inApp) post({ type: 'focus' });
+  setHtml($('#edenLog'), edenLogHtml());
+  dlg.showModal();
+  repostPane();
+  dlg.focus();
+}
+
+$('#edenDlg').addEventListener('click', event => {
+  if (event.target === event.currentTarget) return event.currentTarget.close(); // the backdrop
+  const button = event.target.closest('button');
+
+  if (!button || button.disabled) return;
+  const { edlog, undo, watchoff } = button.dataset;
+
+  if (edlog === 'close') return $('#edenDlg').close();
+  if (undo) return edenAct({ act: 'undo', id: undo }, undo);
+  if (watchoff) return edenAct({ act: 'watch', date: watchoff, on: false }, `watch:${watchoff}`);
+});
+
+$('#edenDlg').addEventListener('close', () => repostPane());
+
 /** The day picked: your desk on it and how to let it go, or the desks free and how to take one. */
 function edenSelHtml(day, said) {
   const name = edenDayName(day.date, true);
   const busy = !!edenUi.busy;
 
-  if (said.floors?.length) return `<div class="edsel">${edenMapHtml(day, said)}</div>`;
+  if (said.floors?.length) return `<div class="edsel">${edenMapHtml(day, said)}${edenAutoHtml(day, said)}</div>`;
   const floors = new Map();
 
   for (const desk of day.free || []) {
@@ -420,16 +617,14 @@ function edenSelHtml(day, said) {
 
   // yours that day: it, Cancel, and the desks free to switch to
   if (day.mine) {
-    return `<div class="edsel"><div class="edmine"><b>${esc(day.mine.desk)}</b><span>${esc(day.mine.floor || '')}</span>${edenCancelHtml(
-      day,
-    )}</div>${chips ? `<p class="edfull">Or switch to one free:</p><div class="edfree">${chips}</div>` : ''}</div>`;
+    return `<div class="edsel"><div class="edmine"><b>${esc(day.mine.desk)}</b><span>${esc(day.mine.floor || '')}</span>${edenGoingHtml(day, said)}${edenCancelHtml(day)}</div>${chips ? `<p class="edfull">Or switch to one free:</p><div class="edfree">${chips}</div>` : ''}${edenAutoHtml(day, said)}</div>`;
   }
 
   const pick = day.pick
-    ? `<div class="edpick"><button type="button" class="btn go" data-book="${esc(day.pick.id)}"${busy ? ' disabled' : ''}>${edenUi.busy === day.pick.id ? 'Booking…' : `Book ${esc(day.pick.desk)} · ${esc(edenDate(day.date))}`}</button><span>${said.usual?.[0]?.id === day.pick.id ? 'your most booked' : 'one of yours'}, free${day.pick.floor ? ` · ${esc(day.pick.floor)}` : ''}</span></div>`
+    ? `<div class="edpick">${edenGoingHtml(day, said)}<button type="button" class="btn go" data-book="${esc(day.pick.id)}"${busy ? ' disabled' : ''}>${edenUi.busy === day.pick.id ? 'Booking…' : `Book ${esc(day.pick.desk)} · ${esc(edenDate(day.date))}`}</button><span>${said.usual?.[0]?.id === day.pick.id ? 'your most booked' : 'one of yours'}, free${day.pick.floor ? ` · ${esc(day.pick.floor)}` : ''}</span></div>`
     : '';
 
-  return `<div class="edsel">${pick}${chips ? `<div class="edfree">${chips}</div>` : '<p class="ednone">Nothing free that day.</p>'}</div>`;
+  return `<div class="edsel">${pick}${chips ? `<div class="edfree">${chips}</div>` : '<p class="ednone">Nothing free that day.</p>'}${edenAutoHtml(day, said)}</div>`;
 }
 
 /** The card's first line: what the days add up to. */
@@ -474,6 +669,10 @@ function edenCard() {
       : `<p class="ednone">${said.busy ? 'Asking Eden…' : 'Eden has said nothing yet.'}</p>`
   }<div class="edfoot">${
     day?.total != null ? `<span class="edfull">${day.booked} of ${day.total} booked</span>` : '' // the foot, a row saved
+  }${
+    said.auto
+      ? `<button type="button" class="cib" data-edlog="open" title="What the board did" aria-label="What the board did">${EDEN_LOG_SVG}</button>`
+      : ''
   }<button type="button" class="cib" data-set title="Settings › Eden" aria-label="Settings">${ICON.tune}</button></div>`;
 }
 
@@ -484,7 +683,7 @@ function edenDraw() {
 
   const same =
     had &&
-    ['date', 'book', 'move', 'cancel', 'eden', 'seat', 'floor', 'big']
+    ['date', 'book', 'move', 'cancel', 'eden', 'seat', 'floor', 'big', 'watch', 'off', 'notgoing', 'edlog']
       .map(name => had.dataset[name] && `[data-${name}="${CSS.escape(had.dataset[name])}"]`)
       .find(Boolean);
 
@@ -492,10 +691,56 @@ function edenDraw() {
 
   box.classList.toggle('wide', wide);
   box.classList.toggle('big', wide && !!prefs.edenBig);
+  const scrolled = $('#edenp .eddays')?.scrollLeft ?? null;
+
   if (!setHtml(box, edenCard())) return;
   edenPlace();
+  edenDaysAt(scrolled);
   if (had) ((same && box.querySelector(`${same}:not(:disabled)`)) || box).focus({ preventScroll: true });
 }
+
+/** The days' strip (2026-12-15): where it was scrolled to, else the day picked in view; its faded edges say there is
+ *  more. */
+function edenDaysAt(scrolled) {
+  const strip = $('#edenp .eddays');
+
+  if (!strip) return;
+
+  if (scrolled != null) strip.scrollLeft = scrolled;
+  else {
+    const sel = strip.querySelector('[aria-pressed="true"]');
+
+    if (sel && sel.offsetLeft + sel.offsetWidth > strip.clientWidth) strip.scrollLeft = sel.offsetLeft;
+  }
+
+  edenDaysEdges(strip);
+}
+
+function edenDaysEdges(strip) {
+  strip.classList.toggle('less', strip.scrollLeft > 1);
+  strip.classList.toggle('more', strip.scrollLeft + strip.clientWidth < strip.scrollWidth - 1);
+}
+
+// a wheel turned over the days scrolls them sideways; the strip's edges follow its scroll
+$('#edenp').addEventListener(
+  'wheel',
+  event => {
+    const strip = event.target.closest?.('.eddays');
+
+    if (!strip || Math.abs(event.deltaX) >= Math.abs(event.deltaY) || strip.scrollWidth <= strip.clientWidth) return;
+    event.preventDefault();
+    strip.scrollBy({ left: event.deltaY, behavior: 'instant' });
+  },
+  { passive: false },
+);
+
+$('#edenp').addEventListener(
+  'scroll',
+  event => {
+    if (event.target.classList?.contains('eddays')) edenDaysEdges(event.target);
+  },
+  true,
+);
 
 /** Over the bar, beside its segment: read, then written. */
 function edenPlace() {
@@ -550,6 +795,7 @@ function edenTake(said) {
   if (edenUi.open && (!said?.set || said.signedOut)) edenClose();
   renderBar();
   edenDraw();
+  edenLogDraw();
   renderEdenSet();
 }
 
@@ -558,6 +804,7 @@ async function edenAct(body, busy) {
   edenUi.busy = busy;
   edenUi.err = null;
   edenDraw();
+  edenLogDraw();
 
   try {
     edenTake(await api('POST', '/api/eden', body));
@@ -569,6 +816,7 @@ async function edenAct(body, busy) {
   edenUi.busy = null;
   renderBar();
   edenDraw();
+  edenLogDraw();
 }
 
 $('#edenp').addEventListener('click', event => {
@@ -622,6 +870,40 @@ $('#edenp').addEventListener('click', event => {
     return edenAct({ act: 'move', date: edenUi.sel, desk: move.dataset.move }, move.dataset.move);
   }
 
+  // Not going on a day with your desk: asked once more, as Cancel — then let go, and the day off (2026-12-15)
+  const notGoing = event.target.closest('[data-notgoing]');
+
+  if (notGoing && !notGoing.disabled) {
+    const id = notGoing.dataset.notgoing;
+
+    if (edenUi.sure !== `off:${id}`) {
+      edenUi.sure = `off:${id}`;
+      clearTimeout(edenUi.sureTimer);
+
+      edenUi.sureTimer = setTimeout(() => {
+        edenUi.sure = null;
+        edenDraw();
+      }, 4000);
+
+      return edenDraw();
+    }
+
+    edenUi.sure = null;
+    return edenAct({ act: 'off', date: edenUi.sel, on: true, cancel: id }, `off:${id}`);
+  }
+
+  // Keep trying and Not going on the day picked (2026-12-15)
+  const press = event.target.closest('[data-watch], [data-off]');
+
+  if (press && !press.disabled) {
+    const { watch, off } = press.dataset;
+
+    return edenAct(
+      { act: watch ? 'watch' : 'off', date: edenUi.sel, on: (watch || off) === 'on' },
+      `${watch ? 'watch' : 'off'}`,
+    );
+  }
+
   const cancel = event.target.closest('[data-cancel]');
 
   if (cancel && !cancel.disabled) {
@@ -643,6 +925,8 @@ $('#edenp').addEventListener('click', event => {
   }
 
   if (event.target.closest('[data-eden="look"]')) return edenAct({ act: 'look' }, 'look');
+
+  if (event.target.closest('[data-edlog="open"]')) return edenLogOpen();
 
   if (event.target.closest('[data-set]')) {
     edenClose();
@@ -833,7 +1117,7 @@ function edenSetHtml() {
       'Your desk',
       'The icon alone',
       why,
-    )}<div class="srow set${dim(why)}" id="edenUntilRow" data-kw="eden bar which day today next until hour evening time"><label class="sl" for="edenUntil"><b>Today’s till</b><small>${why || 'The bar and the card are on today, a desk or not, till then — then on the next office day'}</small></label><input type="time" id="edenUntil" value="${esc(prefs.edenUntil || '18:00')}"${why ? ' disabled' : ''}></div><div class="srow set${dim(why || !desk)}" data-kw="eden bar day name floor with"><span class="sl"><b>With it</b><small>${why || (desk ? 'Tomorrow: Spot 2 · 2nd Floor' : 'With your desk shown')}</small></span><span class="schecks">${[
+    )}<div class="srow set${dim(why)}" id="edenUntilRow" data-kw="eden bar which day today next until hour evening time"><label class="sl" for="edenUntil"><b>Today’s till</b><small>${why || 'The bar and the card are on today, a desk or not, till then — then on the next office day'}</small></label><input type="time" id="edenUntil" value="${esc(prefs.edenUntil || '18:00')}"${why ? ' disabled' : ''}></div><div class="srow set${dim(why || !desk)}" data-kw="eden bar day name floor with"><span class="sl"><b>With it</b><small>${why || (desk ? 'Tomorrow: 23 · 2F' : 'With your desk shown')}</small></span><span class="schecks">${[
       ['day', 'Its day'],
       ['floor', 'Its floor'],
     ]
@@ -869,8 +1153,113 @@ function edenSetHtml() {
         ? `Your office books whole days${said.rules.checkIn ? ' and asks for a check-in' : ', with no check-in'}${said.office?.ahead ? `, up to ${Math.round(said.office.ahead / 24)} days ahead` : ''}.`
         : '',
     ) + // the office first, then what the bar shows of it (2026-12-11)
+    edenAutoSetHtml(said, group) + // then what the board books by itself (2026-12-15)
     bar
   );
+}
+
+/** Settings › Eden › Book for me (2026-12-15): on or off, your desks in order (your usual ones till you change it),
+ *  your floor after them, Keep trying, and what it tells you. */
+function edenAutoSetHtml(said, group) {
+  const auto = said.auto;
+
+  if (!auto) return '';
+  const desks = auto.desks || [];
+  const days = auto.ahead ? Math.round(auto.ahead / 24) : null;
+
+  const sw = (id, label, small, on, kw) =>
+    `<div class="srow set" data-kw="${kw}"><label class="sl" for="${id}"><b>${label}</b><small>${small}</small></label><input type="checkbox" class="sw" role="switch" id="${id}"${on ? ' checked' : ''}></div>`;
+
+  const rows = desks
+    .map(
+      (desk, at) =>
+        `<li class="edrank"><b>${at + 1}</b><span>${esc(desk.desk)}${desk.floor ? ` <small>· ${esc(desk.floor)}</small>` : ''}</span><button type="button" class="cib" data-desk-up="${esc(desk.id)}" aria-label="${esc(`${desk.desk} up`)}"${at ? '' : ' disabled'}>↑</button><button type="button" class="cib" data-desk-down="${esc(desk.id)}" aria-label="${esc(`${desk.desk} down`)}"${at < desks.length - 1 ? '' : ' disabled'}>↓</button><button type="button" class="cib" data-desk-del="${esc(desk.id)}" aria-label="${esc(`${desk.desk} off the list`)}">×</button></li>`,
+    )
+    .join('');
+
+  // every desk the map knows, else every one seen free, by floor: those not on the list yet
+  const listed = new Set(desks.map(desk => desk.id));
+  const all = new Map();
+
+  for (const floor of said.floors || []) {
+    for (const seat of floor.seats) all.set(seat.id, { ...seat, floor: floor.name });
+  }
+
+  for (const day of said.days || []) for (const desk of day.free || []) if (!all.has(desk.id)) all.set(desk.id, desk);
+  const byFloor = new Map();
+
+  for (const desk of [...all.values()].filter(desk => !listed.has(desk.id))) {
+    if (!byFloor.has(desk.floor || '')) byFloor.set(desk.floor || '', []);
+    byFloor.get(desk.floor || '').push(desk);
+  }
+
+  const add = byFloor.size
+    ? `<span class="ssel"><select id="edenAutoAdd" aria-label="Add a desk"><option value="">Add a desk…</option>${[
+        ...byFloor.entries(),
+      ]
+        .map(
+          ([floor, list]) =>
+            `<optgroup label="${esc(floor || 'Desks')}">${list
+              .sort((left, right) => left.desk.localeCompare(right.desk, 'en', { numeric: true }))
+              .map(desk => `<option value="${esc(desk.id)}">${esc(desk.desk)}</option>`)
+              .join('')}</optgroup>`,
+        )
+        .join('')}</select></span>`
+    : '';
+
+  const deskRow = `<div class="srow set eddesks" id="edenAutoDesks" data-kw="desks order rank first usual book"><span class="sl"><b>Your desks, in order</b><small>${auto.mine ? 'The first one free is booked' : 'Your usual ones, most booked first — change them to make the order yours'}</small></span>${add}</div>${rows ? `<ol class="edranks">${rows}</ol>` : ''}`;
+
+  const tell = `<div class="srow set" data-kw="tell notify notification each"><span class="sl" id="slEdenTell"><b>Tell me</b><small>A notification, quiet when notifications are off</small></span><span class="sseg" role="radiogroup" aria-labelledby="slEdenTell">${[
+    ['each', 'Each booking'],
+    ['lack', 'Only if none free'],
+  ]
+    .map(
+      ([value, words]) =>
+        `<button type="button" role="radio" data-tell="${value}" aria-checked="${auto.tell === value}">${words}</button>`,
+    )
+    .join('')}</span></div>`;
+
+  const next = auto.next
+    ? `Next: ${esc(edenDate(auto.next.date))}, which Eden opens ${esc(edenDate(dayKeyOf(auto.next.at)))} at ${esc(hhmm(auto.next.at))}. `
+    : '';
+
+  return group(
+    'Book for me',
+    'eden auto book automatic watch keep trying better desk',
+    sw(
+      'edenAutoOn',
+      'Book my office days',
+      `Each one the minute Eden opens it${days ? ` — ${days} days ahead` : ''}: a real booking in Eden each time`,
+      auto.on,
+      'auto book automatic office days',
+    ) +
+      deskRow +
+      sw(
+        'edenAutoFloor',
+        `Then any desk on ${esc(auto.floorName || 'your floor')}`,
+        'When none of yours is free',
+        auto.floor,
+        'floor fallback any desk',
+      ) +
+      sw(
+        'edenAutoWatch',
+        'Keep trying',
+        'Watch a day none was free, and switch you to a better desk as one frees — never a day without one',
+        auto.watch,
+        'watch keep trying better upgrade switch',
+      ) +
+      tell,
+    `${next}A day that had a desk of yours — booked by the board or by you, here or in Eden — is never booked again by it.`,
+  );
+}
+
+/** The setup's auto as it would be with `patch`: a list of desks is always the whole of it, from the ones shown. */
+/** Book for me's setup changed, then its summary asked for: the stream's may come after the PUT's answer, and a row
+ *  drawn again by force in between would show the old order, kept while the focus stays in the box. */
+async function edenAutoPut(patch, anchor) {
+  if (await edenPut({ auto: { ...(state.config.eden?.auto || {}), ...patch } }, anchor)) {
+    await api('GET', '/api/eden').then(edenTake, () => {}); // the stream's copy comes all the same
+  }
 }
 
 function renderEdenSet(force = false) {
@@ -908,6 +1297,15 @@ $('#edenSet').addEventListener('change', event => {
   } // which day the bar and the card are on (2026-12-11)
 
   if (field.dataset.part) return setEdenPart(field.dataset.part, field.checked);
+  if (field.id === 'edenAutoOn') return edenAutoPut({ on: field.checked || undefined }, field);
+  if (field.id === 'edenAutoFloor') return edenAutoPut({ floor: field.checked || undefined }, field);
+  if (field.id === 'edenAutoWatch') return edenAutoPut({ watch: field.checked || undefined }, field);
+
+  if (field.id === 'edenAutoAdd' && field.value) {
+    const desks = (edenSaid().auto?.desks || []).map(desk => desk.id);
+
+    return edenAutoPut({ desks: [...desks, field.value] }, field).then(() => renderEdenSet(true));
+  }
 
   if (field.id === 'edenRemindOn') {
     return edenPut({ remind: field.checked ? $('#edenRemind').value || '17:00' : undefined }, field);
@@ -922,6 +1320,31 @@ $('#edenSet').addEventListener('click', async event => {
   if (choice && !choice.disabled) {
     setEdenPart(choice.dataset.part, choice.dataset.on === 'true');
     return $(`#edenSet .sseg [data-part="${choice.dataset.part}"][data-on="${choice.dataset.on}"]`)?.focus();
+  }
+
+  // Book for me's desks, in order, and what it tells (2026-12-15): the row drawn again, the key on the same button
+  const order = event.target.closest('[data-desk-up], [data-desk-down], [data-desk-del]');
+
+  if (order && !order.disabled) {
+    const desks = (edenSaid().auto?.desks || []).map(desk => desk.id);
+    const { deskUp, deskDown, deskDel } = order.dataset;
+    const id = deskUp || deskDown || deskDel;
+    const at = desks.indexOf(id);
+    const kind = deskUp ? 'up' : deskDown ? 'down' : 'del';
+
+    if (deskDel) desks.splice(at, 1);
+    else desks.splice(at + (deskUp ? -1 : 1), 0, ...desks.splice(at, 1));
+    await edenAutoPut({ desks }, order);
+    renderEdenSet(true);
+    return ($(`#edenSet [data-desk-${kind}="${CSS.escape(id)}"]:not(:disabled)`) || $('#edenAutoAdd'))?.focus();
+  }
+
+  const tell = event.target.closest('[data-tell]');
+
+  if (tell) {
+    await edenAutoPut({ tell: tell.dataset.tell === 'each' ? 'each' : undefined }, tell);
+    renderEdenSet(true);
+    return $(`#edenSet [data-tell="${tell.dataset.tell}"]`)?.focus();
   }
 
   const dayButton = event.target.closest('[data-day]');
