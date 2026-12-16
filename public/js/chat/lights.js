@@ -63,7 +63,7 @@ function layoutLights() {
   if (at) {
     const el = { list, head: chat, space }[where];
 
-    main.style.setProperty('--lights-bottom', `${at.under + 4}px`);
+    main.style.setProperty('--lights-bottom', `${at.under + 12}px`);
     el.style.setProperty('--lights-room', `${at.room}px`);
     if (where === 'list') el.style.setProperty('--lights-row', `${at.under}px`); // the project's tab, when shown, is taller
   }

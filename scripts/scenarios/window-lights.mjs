@@ -52,7 +52,7 @@ export default async function (ctx) {
   ctx.assert.ok(at, 'the page says where');
   ctx.assert.equal(at.x, 13, 'at the list’s left');
   ctx.assert.equal(at.y - TALL / 2, at.x, 'equal top and left margins');
-  ctx.assert.ok(fish.y >= at.y + TALL / 2 + 4, 'fish clears the controls');
+  ctx.assert.ok(fish.y >= at.y + TALL / 2 + 16, 'fish clears the controls');
   ctx.assert.ok(await ctx.evaluate(`document.documentElement.hasAttribute('data-lights')`), 'data-lights');
 
   ctx.assert.ok(list.y >= Math.ceil(at.y + TALL / 2 + 4), `the list starts under them: ${list.y}`);
