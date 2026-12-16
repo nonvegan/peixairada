@@ -546,7 +546,8 @@ lasts while the board runs. *Sign out* forgets it.
   day none was free and books the first to free up, and on a day it had to settle switches you to a better desk as one
   frees, in one step. The card marks the days it booked *auto*; the clock at its foot opens **What the board did**, a panel of
   its own: what it will book next, the days it watches (*Stop*), and all it did, by day, each booking with *Undo*. On
-  any day you can *Watch for a desk* yourself. A day that had a desk of yours, booked by the board or by you, here or in Eden, is never
+  any day you can *Watch for a desk* yourself. Switching desks yourself ends the watch on that day, and *Stop* also keeps
+  *Book for me* off it. Both are for the account you switched them on with. A day that had a desk of yours, booked by the board or by you, here or in Eden, is never
   booked again by it: let one go and it stays let go.
 - **Not going**, under any day in the card: with a desk of yours it lets it go (asked once more, as *Cancel*); either way
   the day says *not going*, and nothing books it, watches it, turns the bar amber or reminds you of it, till *I'm going*

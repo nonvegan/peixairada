@@ -16,6 +16,12 @@
 // `made` holds every booking, edit and cancel asked, `cookies` the cookie each request came with; `slow(ms)` has each
 // GraphQL answer wait that long, as Eden's own take a moment; `hold(op, date?)` keeps the next one of an operation
 // waiting — `await gate.reached`, then `gate.go()`; a date in `fixed` (a Set) has a booking Eden does not let go.
+// `lose(op)` does the next one of an operation and answers nothing; `broken` (a Map of operation, or `<operation> <date>`
+// → how) has each of them fail: 'error' no answer to speak of, 'null' the part asked for null beside an error, 'part' a
+// list with a hole, 'mute' a mutation not done and nothing said of it, 'again' the first page whatever the offset, 'short' twenty a page however many were asked for, 'less' a
+// list with one that says nothing of itself. The
+// cookie such an answer sets begins `broken-`.
+// `zone` is the office's, as `start_at` carries it ('+01:00'; by default this machine's).
 import { createServer } from 'node:http';
 import { pngWrite } from '../../lib/png.mjs';
 
@@ -144,16 +150,27 @@ export async function startFakeEden({
   cookie = 'fake-eden-session-0001',
   rules = { checkIn: false, release: true, hourly: false },
   window = 360, // hours ahead a day can be booked
+  zone = null,
 } = {}) {
   const calls = {};
   const made = [];
   let delay = 0;
   const fixed = new Set();
   const gates = [];
+  const lost = [];
+  const broken = new Map();
   const cookies = [];
   const valid = new Set([cookie]);
   let handed = 0;
   let seq = 0;
+
+  // a day's first moment at the office, its zone said
+  const startOf = date => {
+    const late = -new Date(`${date}T00:00:00`).getTimezoneOffset();
+    const two = number => String(Math.floor(Math.abs(number))).padStart(2, '0');
+
+    return `${date}T00:00:00${zone ?? `${late < 0 ? '-' : '+'}${two(late / 60)}:${two(late % 60)}`}`;
+  };
 
   const deskOf = id => {
     for (const office of offices) {
@@ -254,7 +271,7 @@ export async function startFakeEden({
               return {
                 id: row.id,
                 can_cancel: !fixed.has(row.date),
-                start_at: `${row.date}T00:00:00+00:00`,
+                start_at: startOf(row.date),
                 location: { id: desk.id, title: desk.title, parent_floor_location: floorOf(desk) },
               };
             }),
@@ -370,7 +387,7 @@ export async function startFakeEden({
                   return {
                     node: {
                       id: row.id,
-                      start_at: `${row.date}T00:00:00+00:00`,
+                      start_at: startOf(row.date),
                       is_cancelled: row.cancelled,
                       location: {
                         id: desk.id,
@@ -449,6 +466,11 @@ export async function startFakeEden({
 
         made.push({ op: 'cancel', id });
         if (!row) return { cola_reservations_cancel: { failure: true, message: 'Reservation not found' } };
+
+        if (fixed.has(row.date)) {
+          return { cola_reservations_cancel: { failure: true, message: 'This reservation cannot be cancelled' } };
+        }
+
         row.cancelled = true;
         return { cola_reservations_cancel: { failure: false, message: 'Reservation cancelled' } };
       }
@@ -493,10 +515,10 @@ export async function startFakeEden({
     req.on('end', () => setTimeout(respond, delay));
 
     function respond() {
-      const op = req.headers['x-gql-operation'] || '';
+      const op = String(req.headers['x-gql-operation'] || '');
       const sent = (req.headers.cookie || '').match(/(?:^|;\s*)_eden_session_production=([^;]*)/)?.[1] || null;
       const known = !!sent && valid.has(sent);
-      const fresh = known ? `${cookie}-r${++handed}` : `anonymous-session-${++handed}`; // signed out, a session of no one's
+      let fresh = known ? `${cookie}-r${++handed}` : `anonymous-session-${++handed}`; // signed out, a session of no one's
 
       calls[op] = (calls[op] || 0) + 1;
       cookies.push(sent);
@@ -538,14 +560,57 @@ export async function startFakeEden({
       }
 
       const vars = body.variables || {};
+      const about = vars.date || vars.input?.start_at_parts?.date;
 
       const say = () => {
+        const how = broken.get(`${op} ${about}`) ?? broken.get(op);
+
+        if (how === 'again') return send({ data: answer(op, { ...vars, offset: 0 }) });
+        if (how === 'short') return send({ data: answer(op, { ...vars, limit: 20 }) });
+
+        if (how === 'less') {
+          const data = answer(op, vars);
+          const [top] = Object.values(data);
+
+          Object.values(top)[0].edges.push({ node: {} });
+          return send({ data });
+        }
+
+        if (how) {
+          fresh = `broken-session-${++handed}`;
+          valid.add(fresh);
+        }
+
+        if (how === 'mute') {
+          const field = { Book: 'create', Edit: 'edit', Cancel: 'cancel' }[op.match(/Book|Edit|Cancel/)[0]];
+          const data = { [`cola_reservations_${field}`]: { failure: null, message: null, returns: null } };
+
+          return send({ data, errors: [{ message: 'Timeout' }] });
+        }
+
+        if (how === 'error') return send({ errors: [{ message: 'Internal server error' }] });
         const data = answer(op, vars);
+
+        if (how) {
+          const [top] = Object.keys(data);
+          const [field] = Object.keys(data[top]);
+
+          if (how === 'null') return send({ data: { [top]: { [field]: null } }, errors: [{ message: 'Timeout' }] });
+          const list = data[top][field].edges || data[top][field];
+
+          list.push(null);
+          return send({ data, errors: [{ message: 'Timeout' }] });
+        }
+
+        if (lost.includes(op)) {
+          lost.splice(lost.indexOf(op), 1);
+          return req.socket.destroy();
+        }
 
         send(data ? { data } : { errors: [{ message: `no such operation: ${op}` }] });
       };
 
-      const gate = gates.find(entry => entry.op === op && (!entry.date || entry.date === vars.date));
+      const gate = gates.find(entry => entry.op === op && (!entry.date || entry.date === about));
 
       if (!gate) return say();
       gates.splice(gates.indexOf(gate), 1);
@@ -570,6 +635,8 @@ export async function startFakeEden({
     bookings,
     taken,
     fixed,
+    broken,
+    lose: op => lost.push(op),
     hold: (op, date = null) => {
       const gate = { op, date, arrive: null, go: null, reached: null, open: null };
 

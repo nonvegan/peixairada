@@ -4,6 +4,8 @@
 // opened; Plan days off: two presses for a range, weekends and a holiday left out, a clash, a half day, more than there
 // is, the keys; asking off at first, then on: sent, waiting, cancelled with a second press; approved, its desks on the
 // desk's card — all let go but one kept; "I'm coming in"; the vacation cancelled, a desk found again.
+import { readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { BIG_HQ, startFakeEden } from '../fakes/fakeeden.mjs';
 import { startFakeBamboo } from '../fakes/fakebamboo.mjs';
 
@@ -170,6 +172,88 @@ export default async function (ctx) {
     await click('#bambooSet [data-go="no"]');
     await ctx.waitFor(`!document.querySelector('#bambooGoRow')`, { what: 'asking still' });
     ctx.assert.equal(await text('#bambooSet [data-desks][aria-checked="true"]'), 'Ask me');
+
+    // said yes to: kept, for whom the page shows; and taken back
+    const rule = `fetch('/api/config', { headers: ${key} }).then(r => r.json()).then(said => said.bamboo?.desks || 'ask')`;
+
+    // the question up, the keys in it, and BambooHR is another employee's by then: asked from the start
+    await click('#bambooSet [data-desks="go"]');
+    await ctx.waitFor(`!!document.querySelector('#bambooGoRow')`, { what: 'sure, of one' });
+    bamboo.id = '8';
+    await look('bamboo');
+    await ctx.waitFor(`!document.querySelector('#bambooGoRow')`, { what: 'not of the other' });
+
+    // Eden's side says whose before BambooHR's own does: not to be said yes to while the two differ
+    bamboo.id = '7';
+    const types = bamboo.hold('/meta/time_off/types');
+    const looking = look('bamboo');
+    const go = `document.querySelector('#bambooSet [data-desks="go"]')`;
+
+    // recorded, not looked for: the server's clock says it again within the second here
+    await ctx.evaluate(`(box => {
+      window.goWasOff = false;
+      new MutationObserver(() => (window.goWasOff ||= !!${go}?.disabled)).observe(box, { childList: true, subtree: true });
+    })(document.querySelector('#bambooSet'))`);
+
+    await types.reached;
+    await look('eden');
+    await ctx.waitFor('window.goWasOff', { what: 'not while they differ' });
+    types.go();
+    await looking;
+    await ctx.waitFor(`!${go}.disabled`, { what: 'the same one on both' });
+    await click('#bambooSet [data-desks="go"]');
+    await ctx.waitFor(`!!document.querySelector('#bambooGoRow')`, { what: 'sure, again?' });
+    await click('#bambooSet [data-go="yes"]');
+    await ctx.waitFor(`${rule}.then(desks => desks === 'go')`, { what: 'let go by itself' });
+    await ctx.waitFor(`!document.querySelector('#bambooGoRow')`, { what: 'the question gone' });
+    ctx.assert.equal(await text('#bambooSet [data-desks][aria-checked="true"]'), 'Let them go');
+
+    // another employee, and the setup could not be written: it says `go` still, and is not theirs till they say so
+    const setupFile = join(ctx.server.dir, 'config.json');
+    const was = readFileSync(setupFile, 'utf8');
+
+    writeFileSync(setupFile, '{ oops');
+    bamboo.id = '8';
+    await look('bamboo');
+
+    await ctx.waitFor(`document.querySelector('#bambooSet [data-desks="ask"]').ariaChecked === 'true'`, {
+      what: 'asks',
+    });
+
+    writeFileSync(setupFile, was);
+    await ctx.waitFor(`${rule}.then(desks => desks === 'go')`, { what: 'the setup says go still' });
+    await click('#bambooSet [data-desks="go"]');
+    await ctx.waitFor(`!!document.querySelector('#bambooGoRow')`, { what: 'asked first' });
+    await click('#bambooSet [data-go="yes"]');
+
+    // theirs now, the setup the same as before: the row says so
+    await ctx.waitFor(`document.querySelector('#bambooSet [data-desks="go"]').ariaChecked === 'true'`, {
+      what: 'let go for this one',
+    });
+
+    await ctx.waitFor(`document.activeElement?.dataset.desks === 'go'`, { what: 'the keys on it' });
+
+    // someone else's requests for an answer: on still, and said to wait; theirs again, as it was
+    const ruleSays = words =>
+      ctx.waitFor(`document.querySelector('#bambooDesksRow').innerText.includes(${JSON.stringify(words)})`, {
+        what: words,
+      });
+
+    const kinds = bamboo.hold('/meta/time_off/types');
+    const mixed = look('bamboo');
+
+    await kinds.reached;
+    bamboo.id = '7';
+    kinds.go();
+    await mixed;
+    await ruleSays('None is let go till BambooHR says who you are again');
+    bamboo.id = '8';
+    await look('bamboo');
+    await ruleSays('Let go in Eden as soon as a day off is approved');
+    bamboo.id = '7';
+    await look('bamboo');
+    await click('#bambooSet [data-desks="ask"]');
+    await ctx.waitFor(`${rule}.then(desks => desks === 'ask')`, { what: 'asked about again' });
     await ctx.evaluate(`document.querySelector('#settings').close()`);
 
     // the bar, the card

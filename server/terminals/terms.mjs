@@ -223,6 +223,7 @@ export const BOARD_ENV = new Set([
   'EDEN_API',
   'EDEN_TICK_MS',
   'EDEN_AUTO_MS',
+  'EDEN_RENEW_MS',
   'NECTAR_API',
   'NECTAR_TICK_MS',
   'BAMBOO_API',

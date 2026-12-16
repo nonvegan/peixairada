@@ -91,9 +91,23 @@ export default async function (ctx) {
       ),
     );
 
-    // every open day booked, the full one watched
+    // every open day booked, the full one watched: the weekdays after today whose 00:00 is within the fake's 360 hours
+    const open = [];
+
+    for (let ahead = 1; ahead < 20; ahead++) {
+      const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + ahead);
+      const two = number => String(number).padStart(2, '0');
+
+      if ([0, 6].includes(day.getDay()) || day.getTime() - Date.now() > 360 * 3_600_000) continue;
+      open.push(`${day.getFullYear()}-${two(day.getMonth() + 1)}-${two(day.getDate())}`);
+    }
+
+    const want = open.filter(date => date !== next);
+
+    ctx.assert.ok(want.length >= 8, JSON.stringify(want));
+
     await ctx.waitFor(
-      `fetch('/api/eden', { headers: ${key} }).then(r => r.json()).then(e => e.auto.watching['${next}'] === 'desk' && Object.keys(e.auto.booked).length > 3)`,
+      `fetch('/api/eden', { headers: ${key} }).then(r => r.json()).then(e => e.auto.watching['${next}'] === 'desk' && Object.keys(e.auto.booked).sort().join() === '${want.join()}')`,
       { what: 'the days booked, the full one watched', timeout: 30_000 },
     );
 
@@ -119,7 +133,7 @@ export default async function (ctx) {
     out.watching = await ctx.evaluate(card);
     ctx.assert.equal(out.watching.sel, next);
     ctx.assert.equal(out.watching.marks[days.findIndex(day => day.date === next)], 'watching');
-    ctx.assert.ok(out.watching.marks.filter(mark => mark === 'auto').length >= 3, 'the board’s bookings said');
+    ctx.assert.equal(out.watching.marks.filter(mark => mark === 'auto').length, want.length, 'each of them said');
 
     ctx.assert.match(out.watching.strip, /^Watching for a desk — the first of Spot 3, Spot 1, Spot 2 to free upStop$/);
 
@@ -169,7 +183,7 @@ export default async function (ctx) {
       'the full day, said',
     );
 
-    ctx.assert.ok(out.panel.undo >= 3, 'each booking of the board’s can be undone');
+    ctx.assert.equal(out.panel.undo, want.length + 1, 'each booking of the board’s can be undone');
     await ctx.settle();
     await ctx.shot('3-panel', await box('#edenDlg'));
 
