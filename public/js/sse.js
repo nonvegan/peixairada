@@ -405,14 +405,24 @@ async function connect() {
   });
 
   // Shown from outside (2026-12-14, POST /api/sessions/<id>/reveal): a chat a launcher started, opened here in its
-  // drawer as ⌥⌘C would — the server attached it already, so the drawer asked for is that one.
+  // drawer. The server already attached it. Never resume a chat if its drawer exits while the messages load.
   es.addEventListener('reveal', event => {
     const { sessionId } = JSON.parse(event.data);
 
-    if (!state.sessions.has(sessionId)) return;
+    const original = state.sessions.get(sessionId);
+
+    if (!termLive(original)) return;
+    const terminalId = original.terminal.id;
 
     openSession(sessionId, { locate: true }).then(() => {
-      if (state.current === sessionId) termAction(state.sessions.get(sessionId));
+      const session = state.sessions.get(sessionId);
+
+      if (state.current !== sessionId || !termLive(session) || session.terminal.id !== terminalId) return;
+      drawer.err = null;
+      showChat(session);
+      syncTerm(session);
+      renderHead(session);
+      focusTerm();
     });
   });
 
