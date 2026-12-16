@@ -83,8 +83,11 @@ export default async function (ctx) {
     'no state chips in the bar',
   );
 
-  // the connection's fish opens the About box
-  await ctx.evaluate(`document.querySelector('#rail .rlogo').click()`);
+  // the connection's fish opens the About on Option-click box
+  await ctx.evaluate(
+    `document.querySelector('#rail .rlogo').dispatchEvent(new MouseEvent('click', { bubbles: true, altKey: true }))`,
+  );
+
   await ctx.waitFor(`document.querySelector('#about').open`, { what: 'the About box from the rail' });
   await ctx.evaluate(`document.querySelector('#about').close()`);
 

@@ -309,7 +309,10 @@ export default async function (ctx) {
   });
 
   await again('About', async () => {
-    await ctx.evaluate(`document.querySelector('#rail .rlogo').click()`);
+    await ctx.evaluate(
+      `document.querySelector('#rail .rlogo').dispatchEvent(new MouseEvent('click', { bubbles: true, altKey: true }))`,
+    );
+
     await ctx.waitFor(`document.querySelector('#about').open`, { what: 'About' });
     await ctx.evaluate(`document.querySelector('#aboutTour').click()`);
   });

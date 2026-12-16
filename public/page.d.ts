@@ -79,7 +79,7 @@ interface Window {
   peixDone: (id: string) => void;
   peixReply: (id: string, text: string, at: string) => Promise<boolean>;
   peixDragging: (on: boolean) => void;
-  peixLights: (box: { w: number; h: number } | null) => void;
+  peixLights: (box: { inset?: number; w: number; h: number } | null) => void;
   peixLinkOut: (url: string) => boolean;
   peixPaneUrl: (key: string, url: string) => void;
   peixPaneFocus: (key: string) => void;

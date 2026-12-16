@@ -9,7 +9,11 @@ export default async function (ctx) {
   const clip = `window.__clip = []; navigator.clipboard.writeText = t => { window.__clip.push(t); return Promise.resolve(); }`;
 
   await ctx.evaluate(clip);
-  await ctx.evaluate(`document.querySelector('#rail .rlogo').click()`);
+
+  await ctx.evaluate(
+    `document.querySelector('#rail .rlogo').dispatchEvent(new MouseEvent('click', { bubbles: true, altKey: true }))`,
+  );
+
   await ctx.waitFor(`document.querySelector('#about').open`, { what: 'About' });
 
   ctx.assert.equal(
@@ -36,7 +40,7 @@ export default async function (ctx) {
 
   // The clipboard saying no: selected, for ⌘C, and the button says that.
   await ctx.evaluate(
-    `navigator.clipboard.writeText = () => Promise.reject(new Error('no')); document.execCommand = () => false; document.querySelector('#rail .rlogo').click()`,
+    `navigator.clipboard.writeText = () => Promise.reject(new Error('no')); document.execCommand = () => false; document.querySelector('#rail .rlogo').dispatchEvent(new MouseEvent('click', { bubbles: true, altKey: true }))`,
   );
 
   await ctx.waitFor(`document.querySelector('#about').open`, { what: 'About again' });
@@ -61,7 +65,10 @@ export default async function (ctx) {
 
   await ctx.reload();
   await ctx.openChat(plain.id);
-  await ctx.evaluate(`document.querySelector('#rail .rlogo').click()`);
+
+  await ctx.evaluate(
+    `document.querySelector('#rail .rlogo').dispatchEvent(new MouseEvent('click', { bubbles: true, altKey: true }))`,
+  );
 
   await ctx.waitFor(`document.querySelector('#about').open && window.__posts.some(m => m.type === 'details')`, {
     what: 'the shell asked',

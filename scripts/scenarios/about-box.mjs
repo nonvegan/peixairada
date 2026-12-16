@@ -1,4 +1,4 @@
-// The About box (2026-09-27; drawn anew 2026-12-12) and the fish that opens it, the rail's, on top: the box up and
+// The About box (2026-09-27; drawn anew 2026-12-12) and the fish that opens it on Option-click, the rail's, on top: the box up and
 // modal, its sea moving only while it is up, the version and the link as pills, the counts run up to the board's own,
 // every fact by its name, a path copied by a click. The status bar has no fish (2026-12-13): the rail's is the box and
 // the link — amber, belly-up and saying so while the stream is down, itself again once it is back.
@@ -20,8 +20,21 @@ export default async function (ctx) {
 
   await ctx.waitFor(`document.querySelectorAll('#slist > .card').length === 2`, { what: "the fixture's two chats" });
 
-  // ---- the rail's fish: the box ----
+  await ctx.openChat(ctx.fixture.chats[1].id);
   await ctx.evaluate(`document.querySelector('#rail .rlogo').click()`);
+
+  await ctx.waitFor(
+    `document.querySelector('#rail .rlogo.on[data-place="home"]') && !document.querySelector('#about').open`,
+    { what: 'the fish opens Home' },
+  );
+
+  ctx.assert.equal(await ctx.evaluate(`document.querySelectorAll('#rail [data-place="home"]').length`), 1);
+
+  // Option-click opens About.
+  await ctx.evaluate(
+    `document.querySelector('#rail .rlogo').dispatchEvent(new MouseEvent('click', { bubbles: true, altKey: true }))`,
+  );
+
   await ctx.waitFor(`document.querySelector('#about').open`, { what: 'About' });
 
   await ctx.waitFor(`[...document.querySelectorAll('#about .anums b')].every(b => b.textContent === b.dataset.n)`, {
@@ -75,9 +88,12 @@ export default async function (ctx) {
   out.on = await fish();
   ctx.assert.equal(out.on.bar, null, 'the status bar has no fish of its own');
   ctx.assert.equal(out.on.link, 'on');
-  ctx.assert.match(out.on.said, /^peixAIrada — about the board; connected/, `its name: ${out.on.said}`);
+  ctx.assert.match(out.on.said, /^Home — .* · ⌥⌘0 · Option-click for About · connected/, `its name: ${out.on.said}`);
 
-  await ctx.evaluate(`document.querySelector('#rail .rlogo').click()`);
+  await ctx.evaluate(
+    `document.querySelector('#rail .rlogo').dispatchEvent(new MouseEvent('click', { bubbles: true, altKey: true }))`,
+  );
+
   await ctx.waitFor(`document.querySelector('#about').open`, { what: 'About from the rail' });
   await ctx.evaluate(`document.querySelector('#about').close()`);
   await ctx.settle();

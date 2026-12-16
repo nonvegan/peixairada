@@ -230,9 +230,12 @@ export default async function (ctx) {
     '…and again lets go: ALL',
   );
 
-  // The fish, clicked, is the About box (2026-09-27): modal, centred, saying the package's version and what the
+  // The fish, Option-clicked, is the About box (2026-09-27): modal, centred, saying the package's version and what the
   // board touches; Esc closes it
-  await ctx.evaluate(`document.querySelector('#rail .rlogo').click()`);
+  await ctx.evaluate(
+    `document.querySelector('#rail .rlogo').dispatchEvent(new MouseEvent('click', { bubbles: true, altKey: true }))`,
+  );
+
   await ctx.settle(); // a dialog rises as it opens (2026-09-27, night): centred once it has
 
   out.about = await ctx

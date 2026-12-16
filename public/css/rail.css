@@ -1,5 +1,5 @@
 /* ---- the rail (Graphite's, 2026-12-12; rail.js): places down the window's left edge, on the frame — the
-     fish, Home, Chats, Skills and the saved views; the side columns' switches apart from them, Settings at its foot ---- */
+     fish for Home, Chats, Skills and the saved views; the side columns' switches apart from them, Settings at its foot ---- */
 #rail {
   display: flex;
   flex: none;
@@ -11,10 +11,9 @@
   background: var(--frame);
   color: var(--muted);
 }
-/* the window's lights on the list's row (layoutLights) stand over the rail's top: its places start under them, level
-     with the list's first row */
-:root[data-lights] main:not(.lhide, .space) > #rail {
-  padding-top: 50px;
+/* Keep the fish below the native controls even with the list hidden or replaced by Space. */
+:root[data-lights] #rail {
+  padding-top: var(--lights-bottom);
 }
 #rail svg {
   width: 16px;
@@ -25,7 +24,7 @@
   place-items: center;
   width: 30px;
   height: 30px;
-  margin-bottom: 6px;
+
   color: var(--accent);
 }
 #rail .rlogo svg {
@@ -33,8 +32,8 @@
   height: 20px;
   transition: scale 0.3s var(--g-quint);
 }
-/* the fish is the About box, and the link to the server (railLink) */
-#rail .rlogo:hover {
+/* the fish is Home, and the link to the server (railLink) */
+#rail .rlogo:is(:hover, .on) {
   color: var(--accent);
 }
 #rail .rlogo[data-link='off'] {
@@ -45,6 +44,10 @@
 } /* belly-up, as the bar's */
 #rail .rlogo[data-link='lost'] {
   color: var(--needs);
+}
+#rail .rlogo .rdot {
+  top: 2px;
+  right: 2px;
 }
 #rail .rgrow {
   flex: 1;

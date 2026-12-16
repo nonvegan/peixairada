@@ -2,7 +2,7 @@
 // Each place is a key the board already answers (runHotkey), so the rail holds no state of its own: Home — marked when
 // something wants you —, Chats, PRs — ⌥⌘Y: there while a chat holds an open PR of yours (2026-12-14) —, Skills, Loops and
 // Find; a saved view of the list (list/bar.js) as a button of its initials;
-// Space's switch over the list's; the launcher and the settings. The fish on top is About and the link to
+// Space's switch over the list's; the launcher and the settings. The fish on top is Home and the link to
 // the server (railLink). drawSides draws it, the list's bar (list/bar.js) and the open chat's properties
 // (chat/props.js) as the board stands, after every draw of the board and when a place comes or goes; the core calls
 // it when the column is left. The last part of the page before the stream and the boot, so the board's first draw
@@ -14,13 +14,6 @@ const railIcon = paths =>
 
 // [what it is, its glyph, the key it presses (code, map), the place it lights for]
 const RAIL = [
-  [
-    'Home — what wants you, and why · ⌥⌘0',
-    '<path d="M2.5 7.2 8 2.6l5.500 4.600v6.300h-11z"/><path d="M6.500 13.500v-3.500h3v3.500"/>',
-    'Digit0',
-    'altcmd',
-    'home',
-  ],
   [
     'Chats — every chat of every project, by state, and from Home the chat you left; Space’s nodes when it has the list’s place',
     '<path d="M2.500 4h11M2.500 8h11M2.500 12h7"/>',
@@ -95,23 +88,23 @@ const viewInitials = name =>
 
 {
   const button = ([title, paths, code, mods, place]) =>
-    `<button type="button" data-code="${code}" data-mods="${mods}"${place ? ` data-place="${place}"` : ''} title="${title}" aria-label="${title}">${railIcon(paths)}${place === 'home' || place === 'loops' ? '<i class="rdot" hidden></i>' : ''}</button>`;
+    `<button type="button" data-code="${code}" data-mods="${mods}"${place ? ` data-place="${place}"` : ''} title="${title}" aria-label="${title}">${railIcon(paths)}${place === 'loops' ? '<i class="rdot" hidden></i>' : ''}</button>`;
 
   const rail = document.getElementById('rail');
 
-  rail.innerHTML = `<button type="button" class="rlogo" aria-label="About peixAIrada"><svg viewBox="5 5 90 90" aria-hidden="true"><path d="M88.4 54 65 31 54 53 59 76Z M58 29 36 14.6 43 36 34 44 48 50Z M47 57 33 51 33 61 52 77.4Z M26 46 12.6 31.6 16 54 12.6 73.4 26 61Z M64.8 52a5.2 5.2 0 1 1 10.4 0a5.2 5.2 0 1 1 -10.4 0Z" fill="currentColor" stroke="currentColor" stroke-width="1" stroke-linejoin="round" fill-rule="evenodd"/></svg></button>${RAIL.map(button).join('')}<span id="gviews"></span><span class="rgrow"></span>${RAIL_SIDES}<i class="rsep"></i>${RAIL_FOOT.map(button).join('')}`;
+  rail.innerHTML = `<button type="button" class="rlogo" data-place="home" data-code="Digit0" data-mods="altcmd" aria-label="Home"><svg viewBox="5 5 90 90" aria-hidden="true"><path d="M88.4 54 65 31 54 53 59 76Z M58 29 36 14.6 43 36 34 44 48 50Z M47 57 33 51 33 61 52 77.4Z M26 46 12.6 31.6 16 54 12.6 73.4 26 61Z M64.8 52a5.2 5.2 0 1 1 10.4 0a5.2 5.2 0 1 1 -10.4 0Z" fill="currentColor" stroke="currentColor" stroke-width="1" stroke-linejoin="round" fill-rule="evenodd"/></svg><i class="rdot" hidden></i></button>${RAIL.map(button).join('')}<span id="gviews"></span><span class="rgrow"></span>${RAIL_SIDES}<i class="rsep"></i>${RAIL_FOOT.map(button).join('')}`;
 
   rail.addEventListener('click', event => {
     const el = /** @type {Element} */ (event.target).closest('button');
 
     if (!el) return;
+    if (el.dataset.place === 'home' && event.altKey) return aboutOpen();
 
     if (skillsOn() && el.dataset.place && el.dataset.place !== 'skills') skillsToggle(); // another place leaves Skills (2026-12-12)
     if (loopsOn() && el.dataset.place && el.dataset.place !== 'loops') lpClose(); // …and Loops (2026-12-14)
     if (prsOn() && (el.dataset.view || (el.dataset.place && el.dataset.place !== 'prs'))) ppClose(); // …and PRs
 
-    if (el.classList.contains('rlogo')) aboutOpen();
-    else if (el.dataset.rail === 'space') runHotkey('KeyX', 'altcmd');
+    if (el.dataset.rail === 'space') runHotkey('KeyX', 'altcmd');
     else if (el.dataset.rail === 'list') toggleList();
     else if (el.dataset.view) viewGo(prefs.gViews[+el.dataset.view]);
     else if (el.dataset.place === 'chats') {
@@ -151,17 +144,20 @@ const viewInitials = name =>
   });
 }
 
-// The fish on top is the board's own (2026-12-12, later): the About box, and the link to the server the status bar's
+// The fish on top is the board's own (2026-12-12, later): Home, and the link to the server the status bar's
 // fish said — the status bar has none since. Amber and belly-up while it tries again, red when the server turned it
 // away (its CSS), and said in its name. The stream calls it as it opens or drops (sse.js).
-function railLink() {
+function railLink(count = undefined) {
   const fish = /** @type {HTMLElement} */ (document.querySelector('#rail .rlogo'));
   const link = bar.conn ? 'on' : bar.lost ? 'lost' : 'off';
 
-  if (fish.dataset.link === link) return;
+  if (count !== undefined) fish.dataset.wants = String(count);
+  const wants = Number(fish.dataset.wants);
+  const status = wants ? `${wants} want${wants === 1 ? '' : 's'} you` : 'nothing wants you';
+
   fish.dataset.link = link;
 
-  fish.title = `peixAIrada — about the board; ${
+  fish.title = `Home — ${status} · ⌥⌘0 · Option-click for About · ${
     {
       on: 'connected to its server',
       off: 'its server is not answering, reconnecting',
@@ -172,8 +168,6 @@ function railLink() {
 
 /** The rail's lit place, its views, Home's mark and Space's and the list's switches, as the board stands. */
 function drawRail() {
-  railLink();
-
   const saved = prefs.listHidden || prefs.space ? -1 : viewAt();
 
   const place = skillsOn()
@@ -216,7 +210,7 @@ function drawRail() {
     ? `Loops — ${waiting.length === 1 ? 'one waits' : `${waiting.length} wait`} on you · ⌥⌘Z`
     : RAIL.find(entry => entry[4] === 'loops')[0];
 
-  homeEl.title = `Home — ${wants.length ? `${wants.length} want${wants.length === 1 ? 's' : ''} you` : 'nothing wants you'} · ⌥⌘0`;
+  railLink(wants.length);
 
   setHtml(
     document.getElementById('gviews'),

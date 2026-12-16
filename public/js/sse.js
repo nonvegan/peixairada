@@ -1,5 +1,5 @@
 // ---- SSE ----------------------------------------------------------------------------
-// The fish is the SSE light and, clicked, the About box (2026-09-27): what the board is, its version and process,
+// The fish is the SSE light and, Option-clicked, the About box (2026-09-27): what the board is, its version and process,
 // where it reads and writes, and the chats it holds. A modal <dialog>, so the pane goes down under it and Esc closes
 // it like any other. The fish is the rail's, on top (2026-12-12; rail.js). Drawn anew the same day: the icon
 // afloat in a sea of its own (dialogs.css), the name, the version and the link as pills — the link kept in step while

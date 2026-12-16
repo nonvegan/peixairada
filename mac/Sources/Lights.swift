@@ -103,7 +103,7 @@ extension AppDelegate {
 
   // ---- a window's lights on the board's top row ------------------------------------------------------
   // (2026-11-27) In a window the bar shows no title (wearBar): it is clear, the board runs up under it, and the page keeps
-  // room for the lights at its top left — the list's top, level with the chat's toolbar; the toolbar itself with the list
+  // room for the lights at its top left — the list's top; the toolbar itself with the list
   // hidden — and says where (`lights` → rowAt, in its px), as Chrome keeps them in its tab strip. They are drawn there
   // (rowLights, as the fill's strip draws its own): AppKit's own cannot be moved on macOS 27 — laid out again at every
   // turn, a frame set on one put back, the bar's container moved and the minimize and zoom buttons left behind after a
@@ -131,7 +131,7 @@ extension AppDelegate {
   func rowLightsBox() -> String {
     guard fillSaved == nil, !window.styleMask.contains(.fullScreen) else { return "null" }
     let size = rowLights.intrinsicContentSize
-    return "{w: \(size.width / zoom), h: \(size.height / zoom)}"
+    return "{inset: \(13 / zoom), w: \(size.width / zoom), h: \(size.height / zoom)}"
   }
   /// The size and the step of macOS's own lights, as this one lays them out (14 pt, 23 apart on macOS 27): the drawn
   /// ones are theirs.

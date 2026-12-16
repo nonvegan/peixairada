@@ -99,7 +99,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKScri
   static let lightsH: CGFloat = 28        // a title bar's
   // A window's lights on the board's own top row (2026-11-27), as Chrome keeps them in its tab strip: drawn where the
   // page keeps room for them; the bar's own hidden, shown in macOS's full screen (placeRowLights)
-  var rowAt = NSPoint(x: 13, y: 29)       // where the page wants them, in its px: the first one's left, the three's middle
+  var rowAt = NSPoint(x: 13, y: 20)       // where the page wants them, in its px: the first one's left, the three's middle
   var rowLights: LightsGroup!
   var rowLeftC: NSLayoutConstraint!
   var rowMidC: NSLayoutConstraint!

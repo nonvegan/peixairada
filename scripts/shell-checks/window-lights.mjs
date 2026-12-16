@@ -1,6 +1,6 @@
 // A window's lights on the board's own top row (2026-11-27), in the real shell: the title bar clear and its title hidden,
 // the board from the window's top, the bar's own lights hidden and the drawn three where the page keeps room for them —
-// at its x, level with the toolbar's row, its width the page's room — after a resize, at another zoom, with the list
+// at fixed corner insets, its width the page's room — after a resize, at another zoom, with the list
 // hidden; seen in the window's pixels; a press on the row reaching the board, never the bar. Filled, none on the row and
 // no room kept: the fill's lights come down with the menu bar, as they did.
 // The page's side, in Chrome: scenarios/window-lights.mjs.
@@ -18,6 +18,8 @@ export default async function (ctx) {
     const at = await ctx.until(`peix.state().lights?.at`, `${label}: the page says where`);
     const win = await waitPlaced(at, label);
     const [left, top, wide, tall] = win.lights.drawn;
+
+    ctx.assert.ok(near(left, 13) && near(top, 13), `${label}: controls anchored to the corner`);
     const box = await ctx.js(`return peix.state().lights`);
 
     ctx.assert.ok(!win.lights.close && !win.lights.zoom, `${label}: the bar's own hidden`);
@@ -93,12 +95,11 @@ export default async function (ctx) {
   await placed('at 125 %');
   await ctx.zoom(1);
 
-  // The list hidden: in the toolbar's own left.
+  // The list hidden: still in the corner.
   await ctx.key('KeyB');
   await ctx.until(`document.querySelector('#main').classList.contains('lhide')`, 'the list hidden');
-  const hidden = await placed('the list hidden');
+  await placed('the list hidden');
 
-  ctx.assert.ok(hidden.at.x > seen['a window'].at[0], 'moved into the toolbar');
   await ctx.key('KeyB');
   await placed('the list back');
 
@@ -114,5 +115,12 @@ export default async function (ctx) {
   // A window again: a new bar, its own hidden again.
   await ctx.full();
   await placed('a window again');
+  await ctx.js(`document.querySelector('#rail .rlogo').click(); return true`);
+
+  await ctx.until(
+    `document.querySelector('#rail .rlogo.on[data-place="home"]') && !document.querySelector('#about').open`,
+    'fish opens Home',
+  );
+
   return seen;
 }

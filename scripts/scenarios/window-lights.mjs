@@ -1,6 +1,5 @@
 // The window's lights on the board's own top row (2026-11-27): the shell says they are on the page and how big
-// (peixLights), the page says where (`{type: 'lights', x, y}`) and makes room — the list's top row level with the
-// chat's toolbar, the list's bar moved along it; the list hidden, the toolbar's left; Space, its bar's —, and a press
+// (peixLights), the page says where (`{type: 'lights', x, y}`) and makes room — the lights in the corner, the list's bar moved along it; the list hidden, the toolbar's left; Space, its bar's —, and a press
 // on the row's bare ground is the title bar's (`{type: 'bar', clicks}`), a press on a control the control's. The bridge
 // faked as window-title.mjs fakes it; the shell's side is shell-checks/window-lights.mjs.
 export const meta = { server: true, fixture: 'auto', prefs: { cards: 'compact', cardsEven: true } };
@@ -48,13 +47,12 @@ export default async function (ctx) {
   const head = await rect('#shead');
   const list = await rect('#slist');
 
-  const toolbar = await ctx.evaluate(
-    `(h => { const r = h.getBoundingClientRect(), cs = getComputedStyle(h), n = p => parseFloat(cs[p]) || 0; return r.top + (n('borderTopWidth') + n('paddingTop') + r.height - n('borderBottomWidth') - n('paddingBottom')) / 2 })(document.querySelector('#shead'))`,
-  );
+  const fish = await rect('#rail .rlogo');
 
   ctx.assert.ok(at, 'the page says where');
   ctx.assert.equal(at.x, 13, 'at the list’s left');
-  ctx.assert.ok(Math.abs(at.y - toolbar) <= 0.5, `level with the toolbar's row: ${at.y} against ${toolbar}`);
+  ctx.assert.equal(at.y - TALL / 2, at.x, 'equal top and left margins');
+  ctx.assert.ok(fish.y >= at.y + TALL / 2 + 4, 'fish clears the controls');
   ctx.assert.ok(await ctx.evaluate(`document.documentElement.hasAttribute('data-lights')`), 'data-lights');
 
   ctx.assert.ok(list.y >= Math.ceil(at.y + TALL / 2 + 4), `the list starts under them: ${list.y}`);
@@ -111,10 +109,9 @@ export default async function (ctx) {
   await ctx.key('KeyB');
   await ctx.settle();
   const hidden = await lastAt();
-  const head2 = await rect('#shead');
   const words = await rect('#shead h2');
 
-  ctx.assert.equal(hidden.x, head2.x + 13, `in the toolbar: ${hidden.x}`);
+  ctx.assert.deepEqual(hidden, at, 'fixed in the corner without the list');
   ctx.assert.ok(words.x >= hidden.x + WIDE + 12 - 0.5, `the toolbar's words after them: ${words.x}`);
   await ctx.shot('list hidden');
   await ctx.key('KeyB');
@@ -123,12 +120,10 @@ export default async function (ctx) {
   await ctx.key('KeyX');
   await ctx.settle();
   const spaced = await lastAt();
-  const bar = await rect('#space .sphd');
   const title = await rect('#space .sphd h1');
 
-  ctx.assert.equal(spaced.x, bar.x + 13, `in Space's bar: ${spaced.x}`);
+  ctx.assert.deepEqual(spaced, at, 'fixed in the corner in Space');
   ctx.assert.ok(title.x >= spaced.x + WIDE + 12 - 0.5, `its title after them: ${title.x}`);
-  ctx.assert.ok(Math.abs(spaced.y - (title.y + title.h / 2)) <= 0.5, "level with Space's title");
   await ctx.shot('space');
   await ctx.key('KeyX');
   await ctx.settle();
