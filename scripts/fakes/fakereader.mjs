@@ -4,8 +4,9 @@
 //   { reads: { <words in the prompt>: <a read: {isMenu, kind, days, price, closed}> }, slack: {places: [...]}, fail: <words> }
 // The first key of `reads` found in the prompt's text (a caption, a place's name) is the answer; none, not a menu. A
 // run with --allowedTools (the Slack read) answers `slack`. A prompt holding `fail`'s words ends with no answer. Every
-// run is a line in FAKEREADER_LOG: slack, or the key it answered with (none when none).
-import { appendFileSync, readFileSync } from 'node:fs';
+// run is a line in FAKEREADER_LOG: slack, or the key it answered with (none when none). With `keep`, a path, the last
+// prompt's text is written there.
+import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
 
 let data = {};
 
@@ -38,6 +39,7 @@ process.stdin.on('end', () => {
 
   const key = slack ? 'slack' : Object.keys(data.reads || {}).find(words => text.includes(words)) || 'none';
 
+  if (data.keep) writeFileSync(data.keep, text);
   if (process.env.FAKEREADER_LOG) appendFileSync(process.env.FAKEREADER_LOG, `${key}\n`);
 
   if (data.fail && text.includes(data.fail)) {

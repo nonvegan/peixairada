@@ -6,6 +6,7 @@
 // an expired token traded for a new one, a sign-out said.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
 import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { startTestServer, tmpDir, waitFor } from '../lib/testserver.mjs';
@@ -145,6 +146,22 @@ test('tokenMade: when a token was made, from its iat', () => {
   assert.equal(tokenMade(null), 0);
 });
 
+/** The card's presses: each send under a key of its own, with whose card it is; Undo of the one the card shows. */
+function presses(srv) {
+  const said = async () => (await srv.api('api/nectar')).body;
+
+  return {
+    said,
+    shout: async body =>
+      srv.post('api/nectar', { act: 'send', who: (await said()).me?.id, key: randomUUID(), points: 1, ...body }),
+    undo: async () => {
+      const { me, sent } = await said();
+
+      return srv.post('api/nectar', { act: 'undo', who: me?.id, key: sent?.key });
+    },
+  };
+}
+
 async function stream(srv) {
   const response = await fetch(`${srv.url}events?key=${srv.key}`);
   const dec = new TextDecoder();
@@ -264,7 +281,7 @@ test(
         srv.api('api/nectar/people', {
           method: 'PUT',
           headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ login, id }),
+          body: JSON.stringify({ who: summary.me.id, login, id }),
         });
 
       assert.equal((await pick('joel-gh', joel)).body.people['joel-gh'].how, 'you');
@@ -277,10 +294,17 @@ test(
       assert.ok(!JSON.stringify(found).includes('@acme.test'));
 
       // a shoutout: what Nectar's web app sends
-      const shout = body => srv.post('api/nectar', { act: 'send', ...body });
+      const { shout, undo } = presses(srv);
 
       assert.equal((await shout({ to: [ada], points: 5, value: 'Nope', why: 'x' })).status, 400, 'one of the values');
       assert.equal((await shout({ to: [ada], points: 5, value: 'Craft', why: '  ' })).status, 400, 'a line of why');
+
+      assert.equal(
+        (await shout({ to: [ada], value: 'Craft', why: 'x'.repeat(501) })).status,
+        400,
+        'not cut short unsaid',
+      );
+
       assert.equal((await shout({ to: ['999'], points: 5, value: 'Craft', why: 'x' })).status, 400);
       assert.equal((await shout({ to: [ada, joel], points: 30, value: 'Craft', why: 'x' })).status, 409, '60 of 50');
       assert.equal(nectar.sent.length, 0);
@@ -314,7 +338,7 @@ test(
       assert.equal(res.status, 200, JSON.stringify(res.body));
       assert.equal(nectar.sent[1].command.command, '@adalopes +1 for the pairing #Craft #Kindness #Ownership');
       assert.deepEqual(res.body.sent.values, ['Craft', 'Kindness', 'Ownership']);
-      res = await srv.post('api/nectar', { act: 'undo' });
+      res = await undo();
       assert.equal(res.status, 200);
       nectar.sent.pop();
 
@@ -322,7 +346,7 @@ test(
       res = await shout({ to: [joel], points: 2, value: 'Craft', why: 'a fair trade' });
       assert.equal(res.status, 409);
       assert.equal(res.body.warn, true);
-      assert.equal(res.body.suspicions[0].reason, 'This looks like a trade of points');
+      assert.equal(res.body.suspicions[0], 'This looks like a trade of points');
       assert.equal(nectar.sent.length, 1);
       res = await shout({ to: [joel], points: 2, value: 'Craft', why: 'a fair trade', warned: true });
       assert.equal(res.status, 200);
@@ -330,12 +354,12 @@ test(
       assert.equal(res.body.me.giveable, 43);
 
       // undone: gone from Nectar, the points back
-      res = await srv.post('api/nectar', { act: 'undo' });
+      res = await undo();
       assert.equal(res.status, 200);
       assert.equal(res.body.me.giveable, 45);
       assert.equal(res.body.sent, null);
       assert.ok(!nectar.feed.some(item => item.command.includes('a fair trade')));
-      assert.equal((await srv.post('api/nectar', { act: 'undo' })).status, 409, 'once');
+      assert.equal((await undo()).status, 409, 'once');
 
       // a draft from claude -p, never sent
       writeFileSync(
@@ -345,15 +369,19 @@ test(
 
       res = await srv.post('api/nectar', {
         act: 'draft',
-        name: 'Ada Lopes',
-        prs: [{ label: 'widgets#412', title: 'Ledger rounding', did: ['approved', 'commented'] }],
+        people: [
+          {
+            name: 'Ada Lopes',
+            prs: [{ label: 'widgets#412', title: 'Ledger rounding', did: ['approved', 'commented'] }],
+          },
+        ],
         value: 'Craft',
       });
 
       assert.equal(res.status, 200, JSON.stringify(res.body));
       assert.equal(res.body.why, 'Thanks for the careful review on widgets#412 #nice');
       assert.equal(nectar.sent.length, 2, 'a draft sends nothing');
-      assert.equal((await srv.post('api/nectar', { act: 'draft', name: 'Nobody Known' })).status, 502);
+      assert.equal((await srv.post('api/nectar', { act: 'draft', people: [{ name: 'Nobody Known' }] })).status, 502);
 
       // Drafts name the PR off, whatever the style: the prompt holds the PR's title, never its ref
       await srv.api('api/config', {
@@ -374,8 +402,7 @@ test(
 
       res = await srv.post('api/nectar', {
         act: 'draft',
-        name: 'Ada Lopes',
-        prs: [{ label: 'widgets#412', title: 'Ledger rounding', did: ['approved'] }],
+        people: [{ name: 'Ada Lopes', prs: [{ label: 'widgets#412', title: 'Ledger rounding', did: ['approved'] }] }],
       });
 
       assert.equal(res.status, 200, JSON.stringify(res.body));
@@ -512,7 +539,8 @@ test(
 
       assert.equal(put.status, 200);
       const [ada] = (await srv.api('api/nectar/people?q=Ada')).body;
-      const shout = why => srv.post('api/nectar', { act: 'send', to: [ada.id], points: 2, value: 'Craft', why });
+      const { shout: press, undo } = presses(srv);
+      const shout = why => press({ to: [ada.id], points: 2, value: 'Craft', why });
 
       // taken, the answer lost: on the feed, so it went
       nectar.silent = true;
@@ -552,7 +580,7 @@ test(
       nectar.hideSent = false;
       const before = nectar.feed.length;
 
-      res = await srv.post('api/nectar', { act: 'undo' });
+      res = await undo();
       assert.equal(res.status, 200, JSON.stringify(res.body));
       assert.equal(nectar.feed.length, before - 1);
 

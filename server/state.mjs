@@ -266,7 +266,7 @@ export function setEdenAlerted(value) {
 
 // Nectar (2026-12-10; server/nectar.mjs): the month the *points about to go* alert was for, the newest shoutout to you
 // already told, and the GitHub people matched to Nectar colleagues — {login: {id, username, name, how, cands?, at}}.
-export let nectarKept = { alerted: null, seen: 0, people: {} };
+export let nectarKept = { who: null, alerted: null, seen: null, seenIds: null, people: {} };
 
 export function setNectarKept(value) {
   nectarKept = value;
@@ -339,7 +339,10 @@ export function loadState() {
     if (st.nectar && typeof st.nectar === 'object') {
       nectarKept = {
         alerted: typeof st.nectar.alerted === 'string' ? st.nectar.alerted : null,
-        seen: Number(st.nectar.seen) || 0,
+        who: typeof st.nectar.who === 'string' ? st.nectar.who : null, // whose it all is
+        // null: no look yet. Kept before it said whose, 0 was that too
+        seen: Number(st.nectar.seen) || (st.nectar.who && st.nectar.seen === 0 ? 0 : null),
+        seenIds: Array.isArray(st.nectar.seenIds) ? st.nectar.seenIds.map(String) : null, // of that very second
         people: st.nectar.people && typeof st.nectar.people === 'object' ? st.nectar.people : {},
       };
     }

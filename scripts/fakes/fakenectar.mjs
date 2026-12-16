@@ -10,7 +10,10 @@
 // only with `user_warned`. `calls` holds each request as `METHOD path status`; `sent` each shoutout's body Nectar took.
 // Set on the returned fake: `silent` takes a shoutout and answers nothing, the connection dropped (a send that may
 // have gone); `hideSent` leaves your own out of the feed (one waiting there, or not listed yet); `slow` has every answer
-// wait that many ms.
+// wait that many ms; `uuids` has the feed say the uuid a send was answered with; `pageSize` is the feed's; `doubts` are what a suspicious one comes back with. `broken` is a Map of
+// `METHOD path` → {status, text, after}: answered so instead, `after` doing it first. `hold('METHOD path')` keeps the next
+// such request waiting: `await gate.reached`, then `gate.go()`. `join({id, username, full_name, …}, {values, company})` is
+// another account, in this company or its own, and returns its token.
 import { createServer } from 'node:http';
 
 const b64 = value => Buffer.from(JSON.stringify(value)).toString('base64url');
@@ -36,17 +39,20 @@ export async function startFakeNectar({
   const calls = [];
   const sent = [];
   const tokens = new Set([fakeToken(iat)]);
+  const accounts = new Map(); // token → {user, values, company}: the first one's otherwise
+  const holds = [];
+  const broken = new Map();
   const expired = new Set();
   let nextId = 9000;
   let tokenN = 1;
 
-  const user = Object.assign(
+  const first = Object.assign(
     { id: 101, username: 'me', full_name: 'Me Myself', department: 'Platform', giveable: 50, redeemable: 120 },
     me,
   );
 
   const folk = people.map((person, index) => ({ id: 201 + index, department: 'Engineering', ...person }));
-  const all = () => [user, ...folk];
+  const all = () => [first, ...[...accounts.values()].map(account => account.user), ...folk];
   const byName = name => all().find(person => person.username === name);
 
   const brief = person =>
@@ -59,7 +65,15 @@ export async function startFakeNectar({
     };
 
   const feed = [];
-  const fake = { silent: false, hideSent: false, slow: 0 };
+
+  const fake = {
+    silent: false,
+    hideSent: false,
+    slow: 0,
+    uuids: false,
+    pageSize: 10,
+    doubts: /** @type {unknown} */ ([{ reason: 'This looks like a trade of points' }]),
+  };
 
   const add = (sender, command, at = Date.now()) => {
     const mentioned = [...command.matchAll(/(?:^|\s)@([a-zA-Z0-9_]+)/g)].map(match => byName(match[1])).filter(Boolean);
@@ -87,7 +101,7 @@ export async function startFakeNectar({
   for (const gift of received) {
     add(
       byName(gift.from),
-      [`@${user.username}`, gift.points ? `+${gift.points}` : '', `#${gift.value || values[0]}`, gift.text || '']
+      [`@${first.username}`, gift.points ? `+${gift.points}` : '', `#${gift.value || values[0]}`, gift.text || '']
         .filter(Boolean)
         .join(' '),
       Date.now() - (gift.ago ?? 60) * 60_000,
@@ -99,15 +113,32 @@ export async function startFakeNectar({
     const path = url.pathname;
     const token = String(req.headers.a_nectar);
 
+    const what = `${req.method} ${path}`;
+
     const send = (status, body) => {
-      calls.push(`${req.method} ${path} ${status}`);
-      res.writeHead(status, { 'content-type': 'application/json' });
-      res.end(JSON.stringify(body));
+      const bad = broken.get(what);
+
+      calls.push(`${what} ${bad?.status ?? status}`);
+      res.writeHead(bad?.status ?? status, { 'content-type': bad ? 'text/html' : 'application/json' });
+      res.end(bad ? (bad.text ?? '') : JSON.stringify(body));
     };
 
     let raw = '';
 
     for await (const chunk of req) raw += chunk;
+    const gate = holds.findIndex(hold => hold.what === what);
+
+    if (gate >= 0) {
+      const [hold] = holds.splice(gate, 1);
+
+      hold.came();
+      await hold.open;
+    }
+
+    if (broken.has(what) && !broken.get(what).after) return send(200, null);
+    const account = accounts.get(token) || { user: first, values, company };
+    const { user } = account;
+
     if (fake.slow) await new Promise(resolve => setTimeout(resolve, fake.slow));
 
     if (expired.has(token) && path !== '/authentication/refresh-token') return send(401, { message: 'jwt expired' });
@@ -128,7 +159,7 @@ export async function startFakeNectar({
           shoutout_approval: 'DISABLED',
           hide_activity_points: true,
           core_values_name: 'Values',
-          ...company,
+          ...account.company,
         },
       });
     }
@@ -136,7 +167,7 @@ export async function startFakeNectar({
     if (req.method === 'GET' && path === '/company/core-values') {
       return send(
         200,
-        values.map((name, index) => ({ id: 30 + index, label: `#${name}`, position: index, active: true })),
+        account.values.map((name, index) => ({ id: 30 + index, label: `#${name}`, position: index, active: true })),
       );
     }
 
@@ -159,7 +190,8 @@ export async function startFakeNectar({
               users.includes(String(item.sender.id)) ||
               item.mentioned.some(person => users.includes(String(person.id))),
           )
-          .slice(0, 10),
+          .slice((Number(url.searchParams.get('page') || 1) - 1) * fake.pageSize)
+          .slice(0, fake.pageSize),
       );
     }
 
@@ -206,7 +238,7 @@ export async function startFakeNectar({
       if (points * to.length > user.giveable) return send(200, { error: 'Not enough points' });
 
       if (suspicious && command.includes(suspicious) && !body.user_warned) {
-        return send(200, { suspicions: [{ reason: 'This looks like a trade of points' }] });
+        return send(200, { suspicions: fake.doubts });
       }
 
       user.giveable -= points * to.length;
@@ -214,6 +246,7 @@ export async function startFakeNectar({
       const item = add(user, command);
 
       item.points_each = points;
+      if (fake.uuids) item.uuid = `a-${item.id}`;
 
       if (fake.silent) {
         calls.push(`${req.method} ${path} dropped`);
@@ -239,6 +272,7 @@ export async function startFakeNectar({
       const fresh = fakeToken(Math.floor(Date.now() / 1000), tokenN++);
 
       tokens.add(fresh);
+      if (accounts.has(token)) accounts.set(fresh, account);
       return send(200, { newToken: fresh });
     }
 
@@ -254,7 +288,34 @@ export async function startFakeNectar({
     calls,
     sent,
     feed,
-    me: user,
+    me: first,
+    broken,
+    folk,
+    hold: what => {
+      let came;
+      let go;
+      const reached = new Promise(resolve => (came = resolve));
+      const open = new Promise(resolve => (go = resolve));
+
+      holds.push({ what, came, open });
+      return { reached, go };
+    },
+    join: (person, own = {}) => {
+      const token = fakeToken(undefined, tokenN++);
+
+      tokens.add(token);
+
+      accounts.set(token, {
+        user: { department: 'Platform', giveable: 50, redeemable: 0, ...person },
+        values,
+        company,
+        ...own,
+      });
+
+      return token;
+    },
+    /** One of yours, sent from Nectar's own page so many minutes ago. */
+    sendAs: (command, ago = 0) => add(first, command, Date.now() - ago * 60_000),
     /** A shoutout from someone, as their own Nectar would send it. */
     give: (from, command) => add(byName(from), command),
     /** Every token refused from now on, as a sign-out elsewhere. */

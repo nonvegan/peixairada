@@ -13,7 +13,7 @@ import { KEY_FILE, keyFile, keyRequired, privateDir, requireKey, setBoardKey } f
 import { EDEN_TICK_MS, edenRestore, edenTick } from './eden.mjs';
 import { LUNCH_DIR, LUNCH_TICK_MS, lunchTick } from './lunch.mjs';
 import { MUSIC_TICK_MS, musicHeard, musicTick } from './music.mjs';
-import { NECTAR_TICK_MS, nectarTick } from './nectar.mjs';
+import { NECTAR_TICK_MS, nectarBoot, nectarTick } from './nectar.mjs';
 import { BAMBOO_TICK_MS, bambooRestore, bambooTick } from './bamboo.mjs';
 import { LOOPS_TICK_MS, loopsTick } from './loops/engine.mjs';
 import { hiddenRun, loadStore } from './loops/store.mjs';
@@ -230,6 +230,7 @@ export async function main() {
   setInterval(edenTick, EDEN_TICK_MS);
   setTimeout(edenTick, Math.min(4000, EDEN_TICK_MS)); // your desk (2026-12-10): the days asked, the reminder
 
+  nectarBoot();
   setInterval(nectarTick, NECTAR_TICK_MS);
   setInterval(bambooTick, BAMBOO_TICK_MS);
   setTimeout(bambooTick, Math.min(2000, BAMBOO_TICK_MS));

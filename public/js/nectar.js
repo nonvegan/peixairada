@@ -4,33 +4,43 @@
 // 1st), green a minute when someone shouts you out, a dot till you look. The card gives: who (the people on your PRs,
 // matched to Nectar by their GitHub names, or anyone found by name), the points, one of the company's values, a line of
 // why — drafted by Claude from what they did, yours to change — and what Nectar will read; sent, it can be undone a day.
-const nectarUi = {
-  open: false,
-  tab: 'give',
+
+/** A shoutout not begun: what the card holds of one, gone once it is sent or the account is another. */
+const nectarBlank = () => ({
   to: [], // [{id, name, username, login?}]
   points: null,
   ptsTyped: null, // the points box as typed (2026-12-11), kept over a redraw while it has the keys: '' and '05' too
   values: null, // the values picked (2026-12-11: one or more); null, the usual one
   why: '',
   edited: false, // the why typed by you: no draft writes over it
-  drafting: false,
-  improving: false, // Claude rewriting the why (2026-12-11), in Settings › Nectar's style
   written: null, // the draft or rewrite Claude gave back: while the box still says that, Undo puts `before` back
-  before: null, // the why as you wrote it, before Claude wrote
-  busy: null, // 'send' | 'undo' | 'look'
-  err: null,
-  warn: null, // Nectar's doubts about the one about to go: [reason]
+  before: null, // the why as it was, before Claude wrote…
+  beforeMine: false, // …and whether those words were yours
+  key: null, // {of, key, again}: the name this very shoutout is sent under, so the same pressed again is never a second
+  warn: null, // {of, says: [reason]}: Nectar's doubts about that one (`nectarMade`), and no other
+  again: null, // {of, key, says}: that one went already, or may have: sent again only at your word
   q: '',
   found: [],
-  finding: 0,
+  finding: false,
   pickFor: null, // the GitHub login whose Nectar self is being picked
+  mention: null, // an @ or # typed in the why (2026-12-11): {kind, at, q, list, sel} — who or which value it could be
+});
+
+const nectarUi = {
+  ...nectarBlank(),
+  open: false,
+  tab: 'give',
+  who: null, // whose Nectar the card was on last
+  drafting: false,
+  improving: false, // Claude rewriting the why (2026-12-11), in Settings › Nectar's style
+  busy: null, // 'send' | 'undo' | 'look'
+  err: null,
+  findAsk: 0,
   opener: null,
   shout: null, // {at, words}: the last one to you, green on the bar a minute
   unseen: false,
-  asked: new Set(), // the logins sent to be matched, once a load
+  asked: new Map(), // login → when it was sent to be matched
   allHelped: false, // every one who helped, not the first few
-  mention: null, // an @ or # typed in the why (2026-12-11): {kind, at, q, list, sel} — who or which value it could be
-  mentionAsk: 0,
 };
 
 const NECTAR_SVG =
@@ -43,6 +53,9 @@ const NECTAR_HELPED_FIRST = 3; // …the first few shown till asked for more (20
 const NECTAR_VALUES_MAX = 5; // the server's VALUES_MAX
 const NECTAR_OPEN_LOOK_MS = 15 * 60_000; // the card opened on an older look asks again (2026-12-11; the server's an hour)
 const NECTAR_PRESETS = [5, 10, 25];
+const NECTAR_WHY_MAX = 500; // the server's WHY_MAX
+const NECTAR_MATCH_AGAIN_MS = 60_000; // a match not answered is asked for again, so far apart at least
+const NECTAR_NONE_AGAIN_MS = 7 * 86_400_000; // and one not found then, this old: the server's
 
 /** How Claude writes the why (2026-12-11): Settings › Nectar's Style, the server's NECTAR_STYLES and `own`. */
 const NECTAR_STYLES = [
@@ -89,7 +102,7 @@ function nectarMonthEnd() {
 
   return {
     day: next.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }),
-    days: Math.ceil((next.getTime() - now.getTime()) / 86_400_000),
+    days: new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate() - now.getDate() + 1, // today one of them
   };
 }
 
@@ -174,18 +187,31 @@ function nectarHelped() {
 /** A login's Nectar self as the server matched it: `{how, id?, name?, username?, cands?}`, or null not asked yet. */
 const nectarMatch = login => nectarSaid().people?.[login] || null;
 
-/** The logins the card shows that the server has not matched yet: asked, once a load. */
+/** The logins the card shows that the server has not matched yet, or not found a while back: asked, not answered asked
+ *  again later. */
 function nectarAskMatches(people) {
-  const logins = people.map(person => person.login).filter(login => !nectarMatch(login) && !nectarUi.asked.has(login));
+  const now = Date.now();
+
+  const logins = people
+    .map(person => person.login)
+    .filter(login => {
+      const match = nectarMatch(login);
+      const wants = !match || (match.how === 'none' && now - (match.at || 0) > NECTAR_NONE_AGAIN_MS);
+
+      return wants && now - (nectarUi.asked.get(login) || 0) > NECTAR_MATCH_AGAIN_MS;
+    });
 
   if (!logins.length) return;
-  for (const login of logins) nectarUi.asked.add(login);
+  for (const login of logins) nectarUi.asked.set(login, now);
   api('POST', '/api/nectar', { act: 'match', logins }).then(nectarTake, () => {});
 }
 
 // ---- the card -----------------------------------------------------------------------------------------------------
 
 const nectarPoints = () => nectarUi.points ?? nectarCfg().points ?? 5;
+
+/** The points box holds something that is no number of points: kept as typed and said, never made into one. */
+const nectarPtsBad = () => nectarUi.ptsTyped != null && !/^\d{0,4}$/.test(nectarUi.ptsTyped.trim());
 
 /** The values picked, the company's alone: one or more (2026-12-11) — none picked yet, the usual one. */
 function nectarValues() {
@@ -197,11 +223,33 @@ function nectarValues() {
   return first ? [first] : [];
 }
 
+/** What the card would send, as one string: what is known of one (its key, Nectar's doubts) is of no other. */
+const nectarMade = () =>
+  JSON.stringify([
+    nectarSaid().me?.id,
+    nectarUi.to.map(person => person.id),
+    nectarPoints(),
+    nectarValues(),
+    nectarUi.why,
+  ]);
+
+/** What Claude's words are written from: changed meanwhile, they are let go. */
+const nectarAbout = () => JSON.stringify([nectarUi.to.map(person => person.id), nectarValues(), nectarUi.why]);
+
+/** Who it is for changed: words of Claude's for the others are not for these, a draft or yours rewritten. Yours are. */
+function nectarToChanged() {
+  const claudes = nectarUi.written != null && nectarUi.why === nectarUi.written;
+
+  if (claudes) nectarUi.edited = nectarUi.beforeMine;
+  if (claudes || !nectarUi.edited) nectarUi.why = (claudes && nectarUi.beforeMine && nectarUi.before) || '';
+  Object.assign(nectarUi, { written: null, before: null, beforeMine: false });
+}
+
 /** What Nectar will read, as the server will write it (commandOf): the people, the points, the why, the values last. */
 const nectarCommand = () =>
   [
     ...(nectarUi.to.length ? nectarUi.to.map(person => `@${person.username}`) : ['@…']),
-    nectarPoints() ? `+${nectarPoints()}` : '',
+    nectarPtsBad() ? '+…' : nectarPoints() ? `+${nectarPoints()}` : '',
     nectarUi.why.trim().replace(/\s+/g, ' ') || '…',
     ...(nectarValues().length ? nectarValues().map(name => `#${name}`) : ['#…']),
   ]
@@ -214,10 +262,12 @@ function nectarWhyNot(said = nectarSaid()) {
   const cost = nectarPoints() * nectarUi.to.length;
 
   if (!nectarUi.to.length) return 'Pick who it is for';
+  if (nectarPtsBad()) return 'Points: a whole number';
   if (cost > left) return `${cost} points — you have ${left}`;
   if (!nectarPoints() && said.company?.requirePoints) return 'Your company wants points in each';
   if (!nectarValues().length) return `Pick a value`;
   if (!nectarUi.why.trim()) return 'Say why';
+  if (nectarUi.why.trim().length > NECTAR_WHY_MAX) return `The why: ${NECTAR_WHY_MAX} characters at most`;
   return '';
 }
 
@@ -228,7 +278,7 @@ function nectarHeadHtml(said) {
   const tab = (key, words) =>
     `<button type="button" role="tab" data-nxtab="${key}" aria-selected="${nectarUi.tab === key}">${words}</button>`;
 
-  return `<div class="nxhd"><b>Nectar</b><span class="nxtabs" role="tablist" aria-label="Give or received">${tab('give', 'Give')}${tab('got', `Received${got ? ` <i>${got}</i>` : ''}`)}</span><span class="nxat">${said.busy ? 'asking…' : said.at ? `as of ${esc(whenPast(said.at))}` : ''}<button type="button" class="cib" data-nx="look" title="Ask Nectar again" aria-label="Ask Nectar again"${said.busy ? ' disabled' : ''}>${ICON.reload}</button></span></div>`;
+  return `<div class="nxhd"><b>Nectar</b><span class="nxtabs" role="tablist" aria-label="Give or received">${tab('give', 'Give')}${tab('got', `Received${got ? ` <i>${got}</i>` : ''}`)}</span><span class="nxat">${said.busy ? 'asking…' : said.at ? `as of ${esc(whenPast(said.at))}` : ''}<button type="button" class="cib" data-nx="look" title="Ask Nectar again" aria-label="Ask Nectar again"${said.busy || nectarUi.busy ? ' disabled' : ''}>${ICON.reload}</button></span></div>`;
 }
 
 /** The foot, as the car's: what you have to redeem, then Nectar's own page and Settings › Nectar. */
@@ -302,7 +352,7 @@ function nectarGiveHtml(said) {
   const sentValues = sent ? sent.values || (sent.value ? [sent.value] : []) : [];
 
   const done = sent
-    ? `<div class="nxsent" role="status"><span>✓ ${esc(nectarNames(sent.to.map(nectarFirst)))} ${sent.to.length > 1 ? 'each got' : 'got'} ${sent.points ? `${sent.points} · ` : ''}${esc(sentValues.map(name => `#${name}`).join(' '))} — ${sent.pending ? 'waiting for approval' : 'on Nectar now'}</span>${sent.undo ? `<button type="button" class="btn sm" data-nx="undo"${nectarUi.busy ? ' disabled' : ''}>Undo</button>` : ''}</div>`
+    ? `<div class="nxsent" role="status"><span>✓ ${esc(nectarNames(sent.to.map(nectarFirst)))} ${sent.to.length > 1 ? 'each got' : 'got'} ${sent.points ? `${sent.points} · ` : ''}${esc(sentValues.map(name => `#${name}`).join(' '))} — ${sent.pending ? 'waiting for approval' : 'on Nectar now'}</span>${sent.undo ? `<button type="button" class="btn sm" data-nx="undo" data-key="${esc(sent.key)}"${nectarUi.busy ? ' disabled' : ''}>Undo</button>` : ''}</div>`
     : '';
 
   const chips = nectarUi.to
@@ -333,8 +383,9 @@ function nectarGiveHtml(said) {
 
   const presets = [...new Set([...NECTAR_PRESETS, nectarCfg().points].filter(Boolean))].sort((one, two) => one - two);
 
-  const costSays =
-    count > 1
+  const costSays = nectarPtsBad()
+    ? 'A whole number'
+    : count > 1
       ? `${count} × ${points} = ${cost}${short ? ` — you have ${left}` : ` · ${left - cost} left after`}`
       : short
         ? `You have ${left}`
@@ -345,11 +396,11 @@ function nectarGiveHtml(said) {
   const pointsRow = `<div class="nxrow"><span class="nxl">Points</span><span class="nxchips">${presets
     .map(
       each =>
-        `<button type="button" class="nxpick" data-pts="${each}" aria-pressed="${points === each}">+${each}</button>`,
+        `<button type="button" class="nxpick" data-pts="${each}" aria-pressed="${points === each && !nectarPtsBad()}">+${each}</button>`,
     )
     .join(
       '',
-    )}<input type="text" inputmode="numeric" class="nxpts" id="nxPts" role="spinbutton" aria-valuemin="0" aria-valuemax="${left}" aria-valuenow="${points}" value="${esc(nectarUi.ptsTyped ?? String(points))}" autocomplete="off" spellcheck="false" aria-label="Points each"></span><small class="nxcost${short ? ' short' : ''}">${esc(costSays)}</small></div>`;
+    )}<input type="text" inputmode="numeric" class="nxpts" id="nxPts" role="spinbutton" aria-valuemin="0" aria-valuemax="${left}" aria-valuenow="${points}" value="${esc(nectarUi.ptsTyped ?? String(points))}" autocomplete="off" spellcheck="false" aria-label="Points each"${nectarPtsBad() ? ' aria-invalid="true"' : ''}></span><small class="nxcost${short || nectarPtsBad() ? ' short' : ''}">${esc(costSays)}</small></div>`;
 
   const values = said.values || [];
   const full = picked.length >= NECTAR_VALUES_MAX;
@@ -394,9 +445,16 @@ function nectarGiveHtml(said) {
   // send row under it says what goes and has Send
   const whyRow = `<div class="nxrow why"><label class="nxl" for="nxWhy">Why</label><textarea id="nxWhy" rows="2" maxlength="500" placeholder="${count ? `What ${esc(nectarNames(nectarUi.to.map(person => nectarFirst(person.name))))} did, and why it mattered` : 'What they did, and why it mattered — @ someone, # a value'}" spellcheck="true" aria-autocomplete="list" aria-controls="nxMention">${esc(nectarUi.why)}</textarea>${nectarMentionHtml()}<div class="nxwhyb"><small class="nxsaid">${whySaid}</small>${whyBtns}</div></div>`;
 
-  const warn = nectarUi.warn
-    ? `<div class="nxwarn" role="alert"><b>Nectar’s check has doubts about it</b>${nectarUi.warn.map(reason => `<span>${esc(reason)}</span>`).join('')}<button type="button" class="btn sm" data-nx="anyway">Send anyway</button></div>`
-    : '';
+  // of this very shoutout alone: another word in it, and it is another
+  const made = nectarMade();
+  const still = nectarUi.busy ? ' disabled' : '';
+
+  const warn =
+    nectarUi.again?.of === made
+      ? `<div class="nxwarn" role="alert"><b>${esc(nectarUi.again.says)}</b><button type="button" class="btn sm" data-nx="again"${still}>Send it again</button></div>`
+      : nectarUi.warn?.of === made
+        ? `<div class="nxwarn" role="alert"><b>Nectar’s check has doubts about it</b>${nectarUi.warn.says.map(reason => `<span>${esc(reason)}</span>`).join('')}<button type="button" class="btn sm" data-nx="anyway"${still}>Send anyway</button></div>`
+        : '';
 
   const whyNot = nectarWhyNot(said);
   const ready = !whyNot && !nectarUi.busy;
@@ -404,7 +462,7 @@ function nectarGiveHtml(said) {
   // the button says what it sends (2026-12-11: no ⏎ on it; ⏎ in the why still sends); beside it, condensed into one row,
   // what Nectar will read and what Send still wants
   const sendWords = count
-    ? `Send ${points ? `${points}${count > 1 ? ' each' : ''} ` : ''}to ${nectarNames(nectarUi.to.map(person => nectarFirst(person.name)))}`
+    ? `Send ${points && !nectarPtsBad() ? `${points}${count > 1 ? ' each' : ''} ` : ''}to ${nectarNames(nectarUi.to.map(person => nectarFirst(person.name)))}`
     : 'Send';
 
   const goes = said.company?.approval ? 'Goes to approval first · undo for 24 h' : 'Public at once · undo for 24 h';
@@ -419,7 +477,7 @@ function nectarGotHtml(said) {
     ? got
         .map(
           item =>
-            `<div class="nxg"><i class="nxface">${esc(nectarInitials(item.from?.name))}</i><div><p><b>${esc(item.from?.name || 'Someone')}</b>${item.points ? ` <span class="nxpt">+${item.points}</span>` : ''}${item.values.map(name => ` <span class="nxval">#${esc(name)}</span>`).join('')}<time>${esc(dayOf(item.at) === 'Today' ? hhmm(item.at) : dayOf(item.at))}</time></p><p class="nxtext">${esc(item.text)}</p></div>${item.from?.id ? `<button type="button" class="btn sm" data-back="${esc(item.from.id)}" title="${esc(`Give ${nectarFirst(item.from.name)} a shoutout back`)}">Thank back</button>` : ''}</div>`,
+            `<div class="nxg"><i class="nxface">${esc(nectarInitials(item.from?.name))}</i><div><p><b>${esc(item.from?.name || 'Someone')}</b>${item.points ? ` <span class="nxpt">+${esc(item.points)}</span>` : ''}${item.values.map(name => ` <span class="nxval">#${esc(name)}</span>`).join('')}<time>${esc(dayOf(item.at) === 'Today' ? hhmm(item.at) : dayOf(item.at))}</time></p><p class="nxtext">${esc(item.text)}</p></div>${item.from?.id ? `<button type="button" class="btn sm" data-back="${esc(item.from.id)}" title="${esc(`Give ${nectarFirst(item.from.name)} a shoutout back`)}">Thank back</button>` : ''}</div>`,
         )
         .join('')
     : '<p class="nxempty">Nothing has come to you lately.</p>';
@@ -550,7 +608,7 @@ function nectarMentionSeek(field) {
     if (whole) {
       was.q = typed[1];
       was.list = [{ id: whole, name: whole }];
-      return nectarMentionPick(whole, 1);
+      if (nectarMentionPick(whole, 1)) return;
     }
 
     if (was) {
@@ -563,18 +621,17 @@ function nectarMentionSeek(field) {
 
   const same = was && was.at === found.at && was.kind === found.kind;
 
-  nectarUi.mention = { ...found, found: same ? was.found : [], asking: false, sel: 0, list: [] };
-  nectarUi.mention.list = found.kind === '#' ? nectarValueList(found.q) : nectarMentionList(found.q);
-  nectarMentionDraw();
+  if (same && was.q === found.q) return; // the caret back where it was
+  const mention = { ...found, found: same ? was.found : [], asking: false, sel: 0, list: [] };
 
+  nectarUi.mention = mention; // the list of now: an answer for another is let go
+  mention.list = found.kind === '#' ? nectarValueList(found.q) : nectarMentionList(found.q);
+  mention.asking = found.kind === '@' && found.q.length >= 3 && !mention.list.length;
+  nectarMentionDraw();
   if (found.kind === '#' || found.q.length < 3) return;
-  const asked = ++nectarUi.mentionAsk;
-
-  nectarUi.mention.asking = !nectarUi.mention.list.length;
-  nectarMentionDraw();
 
   setTimeout(async () => {
-    if (asked !== nectarUi.mentionAsk) return;
+    if (nectarUi.mention !== mention) return;
     let answer = [];
 
     try {
@@ -583,43 +640,57 @@ function nectarMentionSeek(field) {
       // not asked: the list says nobody, and the next letter asks again
     }
 
-    const now = nectarUi.mention;
+    if (nectarUi.mention !== mention) return;
+    const on = mention.list[mention.sel]; // who ⏎ would pick stays who it picks, wherever they are in the list now
 
-    if (asked !== nectarUi.mentionAsk || !now || now.at !== found.at) return;
-    now.found = Array.isArray(answer) ? answer : [];
-    now.asking = false;
-    now.list = nectarMentionList(now.q);
-    now.sel = Math.min(now.sel, Math.max(0, now.list.length - 1));
+    mention.found = Array.isArray(answer) ? answer : [];
+    mention.asking = false;
+    mention.list = nectarMentionList(mention.q);
+
+    if (on && !mention.list.some(person => person.id === on.id)) mention.list.splice(-1, 1, on);
+
+    mention.sel = Math.max(
+      0,
+      mention.list.findIndex(person => person.id === on?.id),
+    );
+
     nectarMentionDraw();
   }, 250);
 }
 
 /** One picked. A person: theirs is the @ and what was typed after it — their first name now — and the shoutout goes to
  *  them. A value: one of the shoutout's, the # and what was typed after it gone from the why (`more`: the space typed
- *  after a value typed whole, gone too). */
+ *  after a value typed whole, gone too). False when it does not fit: said, the why as it was. */
 function nectarMentionPick(id, more = 0) {
   const mention = nectarUi.mention;
   const person = mention?.list.find(one => one.id === id);
   const field = $('#nxWhy');
 
-  if (!person || !field) return;
+  if (!person || !field) return false;
+
+  const no = words => {
+    nectarUi.mention = null;
+    nectarMentionDraw();
+    note(field, words, true);
+    return false;
+  };
 
   if (mention.kind === '#') {
     const head = field.value.slice(0, mention.at);
     const tail = field.value.slice(mention.at + 1 + mention.q.length + more);
     const now = nectarValues();
 
+    if (!now.includes(id) && now.length >= NECTAR_VALUES_MAX) return no(`${NECTAR_VALUES_MAX} values at most`);
     nectarUi.why = head + (head === '' || /\s$/.test(head) ? tail.replace(/^\s/, '') : tail);
     nectarUi.edited = !!nectarUi.why.trim();
     nectarUi.mention = null;
-    nectarUi.warn = null;
-    if (!now.includes(id)) nectarUi.values = [...now, id].slice(0, NECTAR_VALUES_MAX);
+    if (!now.includes(id)) nectarUi.values = [...now, id];
     nectarDraw();
     const box = $('#nxWhy');
 
     box?.focus({ preventScroll: true });
     box?.setSelectionRange(head.length, head.length);
-    return;
+    return true;
   }
 
   const name = nectarFirst(person.name || person.username);
@@ -627,10 +698,10 @@ function nectarMentionPick(id, more = 0) {
   const after = field.value.slice(end);
   const glue = /^\s/.test(after) ? '' : ' ';
 
-  nectarUi.why = `${field.value.slice(0, mention.at)}${name}${glue}${after}`;
-  nectarUi.edited = true;
-  nectarUi.mention = null;
-  nectarUi.warn = null;
+  const why = `${field.value.slice(0, mention.at)}${name}${glue}${after}`;
+
+  if (why.length > NECTAR_WHY_MAX) return no(`Too long with their name: ${NECTAR_WHY_MAX} characters at most`);
+  Object.assign(nectarUi, { why, edited: true, mention: null });
 
   if (!nectarUi.to.some(one => one.id === person.id)) {
     nectarUi.to.push({ id: person.id, name: person.name || person.username, username: person.username });
@@ -643,6 +714,7 @@ function nectarMentionPick(id, more = 0) {
 
   box?.focus({ preventScroll: true });
   box?.setSelectionRange(caret, caret);
+  return true;
 }
 
 /** Those chosen who came from the PRs: the draft's facts. */
@@ -699,8 +771,7 @@ function nectarOpen(tab = null, to = null) {
 
   if (to && !nectarUi.to.some(person => person.id === to.id)) {
     nectarUi.to.push(to);
-    nectarUi.warn = null;
-    if (!nectarUi.edited) nectarUi.why = '';
+    nectarToChanged();
   }
 
   if (tab) nectarUi.tab = tab;
@@ -722,7 +793,7 @@ function nectarOpen(tab = null, to = null) {
   repostPane(); // the app's pages go down under it, as under a dialog
   if (inApp) post({ type: 'focus' });
   (to ? $('#nxWhy') : $('#nectarp')).focus({ preventScroll: true });
-  if (to && !nectarUi.why && nectarFrom().length) nectarDraft();
+  if (to && !nectarUi.why && nectarFrom().length && nectarCfg().drafts !== false) nectarDraft();
   if (!said.busy && Date.now() - (said.at || 0) > NECTAR_OPEN_LOOK_MS) nectarAct({ act: 'look' }, 'look');
 }
 
@@ -743,6 +814,18 @@ function nectarClose(back = false) {
 /** The server's word: the bar, the card, the settings. */
 function nectarTake(said) {
   if (!said || typeof said !== 'object') return;
+  if (said.rev < state.nectar?.rev) return; // an answer later than the stream's word after it
+
+  // signed out, or in as someone else: what was being written was for the other's colleagues, with the other's points
+  const gone = !said.set || said.signedOut || (said.me && nectarUi.who && said.me.id !== nectarUi.who);
+
+  if (gone && nectarUi.who) {
+    Object.assign(nectarUi, nectarBlank(), { err: null, shout: null, unseen: false });
+    nectarUi.asked.clear();
+  }
+
+  if (gone) nectarUi.who = null;
+  if (said.me) nectarUi.who = said.me.id;
   state.nectar = said;
   if (nectarUi.open && (!said.set || said.signedOut || said.on === false)) nectarClose();
   renderBar();
@@ -750,39 +833,36 @@ function nectarTake(said) {
   renderNectarSet();
 }
 
-/** Sent, undone or asked again: real, in Nectar, so the card says what it does while it does it. */
-async function nectarAct(body, busy) {
+/** Sent, undone or asked again: real, in Nectar, so the card says what it does while it does it, one at a time. `made`:
+ *  what is sent (`nectarMade`): the form is cleared of that alone, not of what was typed since. */
+async function nectarAct(body, busy, made = null) {
+  if (nectarUi.busy) return;
   nectarUi.busy = busy;
   nectarUi.err = null;
   renderBar();
   nectarDraw();
 
   try {
-    nectarTake(await api('POST', '/api/nectar', body));
+    const said = await api('POST', '/api/nectar', body);
 
-    if (busy === 'send') {
-      Object.assign(nectarUi, {
-        to: [],
-        why: '',
-        edited: false,
-        written: null,
-        before: null,
-        warn: null,
-        q: '',
-        found: [],
-        points: null,
-        ptsTyped: null,
-        values: null,
-      });
-    }
+    if (made && made === nectarMade()) Object.assign(nectarUi, nectarBlank());
+    nectarTake(said);
   } catch (error) {
-    if (error.body?.warn) nectarUi.warn = (error.body.suspicions || []).map(nectarDoubt);
+    if (error.body?.warn) nectarUi.warn = { of: made, says: (error.body.suspicions || []).map(nectarDoubt) };
+    else if (error.body?.again) nectarUi.again = { of: made, key: error.body.again, says: error.message };
+    else if (made && !error.status) nectarUi.err = await nectarLost();
     else nectarUi.err = error.message;
+  } finally {
+    nectarUi.busy = null;
+    renderBar();
+    nectarDraw();
   }
+}
 
-  nectarUi.busy = null;
-  renderBar();
-  nectarDraw();
+/** The board's answer to a send lost on its way: Nectar may have it. Pressed again as it is, it is the same one (`key`). */
+async function nectarLost() {
+  await api('GET', '/api/nectar').then(nectarTake, () => {});
+  return 'The board did not answer: it may have been sent. Send it again as it is, and the board looks before it does';
 }
 
 /** One of Nectar's doubts, in words: its own, as it gives them. */
@@ -791,31 +871,50 @@ const nectarDoubt = doubt =>
     ? doubt
     : String(doubt?.reason || doubt?.message || doubt?.description || doubt?.type || 'It looks unusual to Nectar');
 
-function nectarSend(warned = false) {
+/** `warned`: said yes to over Nectar's doubts; `again`: to one like it that went, or may have. Both only of the one they
+ *  were said of. */
+function nectarSend({ warned = false, again = false } = {}) {
+  const made = nectarMade();
+
   if (nectarWhyNot() || nectarUi.busy) return;
+  if ((warned && nectarUi.warn?.of !== made) || (again && nectarUi.again?.of !== made)) return nectarDraw();
+
+  // the same shoutout is sent under the same name till it is another; one said to go again is another
+  if (nectarUi.key?.of !== made) nectarUi.key = { of: made, key: crypto.randomUUID(), again: null };
+  if (again) nectarUi.key = { of: made, key: crypto.randomUUID(), again: nectarUi.again.key };
+  nectarUi.again = null;
 
   nectarAct(
     {
       act: 'send',
-      to: nectarUi.to.map(person => person.id),
+      who: nectarSaid().me.id,
+      key: nectarUi.key.key,
+      ...(nectarUi.key.again && { again: nectarUi.key.again }),
+      to: nectarUi.to.map(({ id, username }) => ({ id, username })),
       points: nectarPoints(),
       values: nectarValues(),
       why: nectarUi.why,
       ...(warned && { warned: true }),
     },
     'send',
+    made,
   );
 }
 
-/** A line of thanks from Claude, from what those chosen did on your PRs — into the box, never sent. */
+/** A line of thanks from Claude, from what each of those chosen did on your PRs — into the box, never sent. */
 async function nectarDraft() {
-  const from = nectarFrom();
-  const names = nectarUi.to.map(person => person.name);
-
+  const about = nectarAbout();
   const why = nectarUi.why;
-  const recipients = nectarUi.to.map(person => person.id);
+  const helped = nectarHelped();
 
-  if (!names.length || nectarUi.drafting || nectarUi.improving) return;
+  if (!nectarUi.to.length || nectarUi.drafting || nectarUi.improving) return;
+
+  // each with their own PRs: whose work is whose is not for Claude to guess
+  const people = nectarUi.to.map(person => ({
+    name: person.name,
+    prs: (person.login && helped.find(one => one.login === person.login)?.prs.slice(0, 2)) || [],
+  }));
+
   nectarUi.err = null;
   nectarUi.drafting = true;
   nectarDraw();
@@ -823,35 +922,36 @@ async function nectarDraft() {
   try {
     const out = await api('POST', '/api/nectar', {
       act: 'draft',
-      name: nectarNames(names),
-      prs: from.flatMap(person => person.prs.slice(0, 2)).slice(0, 3),
+      people,
       values: nectarValues(),
     });
 
     // Draft may replace text already there at the click, never edits made while Claude was writing.
-    if (
-      nectarUi.why === why &&
-      recipients.length === nectarUi.to.length &&
-      recipients.every((id, index) => nectarUi.to[index].id === id)
-    ) {
-      if (nectarUi.written !== why || nectarUi.before == null) nectarUi.before = why || null;
+    if (nectarAbout() === about) {
+      if (nectarUi.written !== why || nectarUi.before == null) {
+        Object.assign(nectarUi, { before: why || null, beforeMine: nectarUi.edited });
+      }
+
       nectarUi.why = out.why;
       nectarUi.written = out.why;
       nectarUi.edited = false;
-      nectarUi.warn = null;
     }
   } catch (error) {
-    nectarUi.err = `No draft: ${error.message}`;
+    if (nectarAbout() === about) nectarUi.err = `No draft: ${error.message}`;
+  } finally {
+    nectarUi.drafting = false;
+    nectarDraw();
   }
 
-  nectarUi.drafting = false;
-  nectarDraw();
+  // for others by now, and nothing of yours in the box: drafted for these, as it would have been
+  if (nectarAbout() !== about && nectarUi.to.length && !nectarUi.why && nectarCfg().drafts !== false) nectarDraft();
 }
 
 /** Your why, rewritten by Claude in the style Settings › Nectar says (2026-12-11) — into the box, never sent; Undo
  *  puts yours back. Typed over meanwhile, the answer is let go. */
 async function nectarImprove() {
   const why = nectarUi.why;
+  const about = nectarAbout();
 
   if (!nectarCanImprove()) return;
   nectarUi.improving = true;
@@ -861,20 +961,22 @@ async function nectarImprove() {
   try {
     const out = await api('POST', '/api/nectar', { act: 'improve', why });
 
-    if (nectarUi.why === why) {
+    if (nectarAbout() === about) {
       // again on a rewrite keeps the words you wrote first, for Undo
-      if (nectarUi.written !== why || nectarUi.before == null) nectarUi.before = why;
+      if (nectarUi.written !== why || nectarUi.before == null) {
+        Object.assign(nectarUi, { before: why, beforeMine: nectarUi.edited });
+      }
+
       nectarUi.why = out.why;
       nectarUi.written = out.why;
       nectarUi.edited = true;
-      nectarUi.warn = null;
     }
   } catch (error) {
-    nectarUi.err = `Not improved: ${error.message}`;
+    if (nectarAbout() === about) nectarUi.err = `Not improved: ${error.message}`;
+  } finally {
+    nectarUi.improving = false;
+    nectarDraw();
   }
-
-  nectarUi.improving = false;
-  nectarDraw();
 }
 
 let nectarFindTimer = 0;
@@ -883,26 +985,25 @@ let nectarFindTimer = 0;
 function nectarFind(typed) {
   const words = typed.replace(/^@/, ''); // @ada finds Ada (2026-12-11)
 
-  nectarUi.q = typed;
-  clearTimeout(nectarFindTimer);
+  const asked = ++nectarUi.findAsk; // whatever is on its way was for other words
 
-  if (words.trim().length < 3) {
-    nectarUi.found = [];
-    return nectarDraw();
-  }
+  // those found for the words before go at once: ⏎ would bring in the first of them
+  Object.assign(nectarUi, { q: typed, found: [], finding: words.trim().length >= 3 });
+  clearTimeout(nectarFindTimer);
+  if (!nectarUi.finding) return nectarDraw();
 
   nectarFindTimer = setTimeout(async () => {
-    const asked = ++nectarUi.finding;
+    let found = [];
+    let failed = null;
 
     try {
-      const found = await api('GET', `/api/nectar/people?q=${encodeURIComponent(words.trim())}`);
-
-      if (asked === nectarUi.finding && nectarUi.q === typed) nectarUi.found = found;
+      found = await api('GET', `/api/nectar/people?q=${encodeURIComponent(words.trim())}`);
     } catch (error) {
-      nectarUi.err = error.message;
+      failed = error.message;
     }
 
-    if (asked === nectarUi.finding) nectarUi.finding = 0;
+    if (asked !== nectarUi.findAsk || nectarUi.q !== typed) return;
+    Object.assign(nectarUi, { found, finding: false, ...(failed && { err: failed }) });
     nectarDraw();
   }, 250);
 
@@ -919,8 +1020,7 @@ function nectarTip(login) {
   if (at >= 0) nectarUi.to.splice(at, 1);
   else nectarUi.to.push({ id: match.id, name: match.name || login, username: match.username, login });
 
-  nectarUi.warn = null;
-  if (!nectarUi.edited) nectarUi.why = '';
+  nectarToChanged();
   nectarDraw();
   if (at < 0 && !nectarUi.edited && nectarCfg().drafts !== false) nectarDraft();
 }
@@ -928,7 +1028,7 @@ function nectarTip(login) {
 /** A GitHub login's Nectar self set by hand: someone found, or nobody. */
 async function nectarPickFor(login, id, anchor) {
   try {
-    nectarTake(await api('PUT', '/api/nectar/people', { login, id: id || null }));
+    nectarTake(await api('PUT', '/api/nectar/people', { who: nectarSaid().me?.id, login, id: id || null }));
   } catch (error) {
     note(anchor, error.message, true);
   }
@@ -957,7 +1057,6 @@ $('#nectarp').addEventListener('click', event => {
   if (pts) {
     nectarUi.points = Number(pts.dataset.pts);
     nectarUi.ptsTyped = null;
-    nectarUi.warn = null;
     return nectarDraw();
   }
 
@@ -969,7 +1068,6 @@ $('#nectarp').addEventListener('click', event => {
     const name = val.dataset.val;
 
     nectarUi.values = now.includes(name) ? now.filter(one => one !== name) : [...now, name].slice(0, NECTAR_VALUES_MAX);
-    nectarUi.warn = null;
     return nectarDraw();
   }
 
@@ -977,8 +1075,7 @@ $('#nectarp').addEventListener('click', event => {
 
   if (drop) {
     nectarUi.to = nectarUi.to.filter(person => person.id !== drop.dataset.drop);
-    nectarUi.warn = null;
-    if (!nectarUi.edited) nectarUi.why = '';
+    nectarToChanged();
     return nectarDraw();
   }
 
@@ -988,8 +1085,13 @@ $('#nectarp').addEventListener('click', event => {
     const person = nectarUi.found.find(one => one.id === add.dataset.add);
 
     if (nectarUi.pickFor && person) return nectarPickFor(nectarUi.pickFor, person.id, add);
-    if (person && !nectarUi.to.some(one => one.id === person.id)) nectarUi.to.push(person);
-    Object.assign(nectarUi, { q: '', found: [], warn: null });
+
+    if (person && !nectarUi.to.some(one => one.id === person.id)) {
+      nectarUi.to.push(person);
+      nectarToChanged();
+    }
+
+    Object.assign(nectarUi, { q: '', found: [], finding: false });
     nectarDraw();
     return $('#nxFind')?.focus();
   }
@@ -1028,6 +1130,7 @@ $('#nectarp').addEventListener('click', event => {
 
     if (item && !nectarUi.to.some(one => one.id === item.from.id)) {
       nectarUi.to.push({ id: item.from.id, name: item.from.name, username: item.from.username });
+      nectarToChanged();
     }
 
     nectarUi.tab = 'give';
@@ -1039,18 +1142,24 @@ $('#nectarp').addEventListener('click', event => {
 
   if (act === 'look') return nectarAct({ act: 'look' }, 'look');
   if (act === 'send') return nectarSend();
-  if (act === 'anyway') return nectarSend(true);
-  if (act === 'undo') return nectarAct({ act: 'undo' }, 'undo');
+  if (act === 'anyway') return nectarSend({ warned: true });
+  if (act === 'again') return nectarSend({ again: true });
+
+  if (act === 'undo') {
+    // the one that button is of, whatever was sent since
+    return nectarAct({ act: 'undo', who: nectarSaid().me?.id, key: target.closest('[data-key]').dataset.key }, 'undo');
+  }
+
   if (act === 'draft') return nectarDraft();
   if (act === 'improve') return nectarImprove();
 
   if (act === 'unimprove') {
     Object.assign(nectarUi, {
       why: nectarUi.before ?? nectarUi.why,
+      edited: nectarUi.beforeMine,
       before: null,
+      beforeMine: false,
       written: null,
-      edited: true,
-      warn: null,
     });
 
     nectarDraw();
@@ -1086,7 +1195,7 @@ $('#nectarp').addEventListener('focusout', event => {
   // the points box left: it says the points again, not what was typed (after a redraw it has the keys back at once)
   if (event.target.id === 'nxPts' && nectarUi.ptsTyped != null) {
     setTimeout(() => {
-      if (document.activeElement?.id === 'nxPts' || nectarUi.ptsTyped == null) return;
+      if (document.activeElement?.id === 'nxPts' || nectarUi.ptsTyped == null || nectarPtsBad()) return;
       nectarUi.ptsTyped = null;
       // A redraw here replaces the button being pressed before its click reaches the card.
       const points = $('#nxPts');
@@ -1109,8 +1218,10 @@ $('#nectarp').addEventListener('input', event => {
   if (field.id === 'nxWhy') {
     nectarUi.why = field.value;
     nectarUi.edited = !!field.value.trim();
-    nectarUi.warn = null;
     nectarMentionSeek(field);
+    if (nectarUi.why !== field.value) return; // a value typed whole went into the values, and the card was drawn
+    $('#nectarp .nxwarn')?.remove(); // what was said of it was said of other words
+    $('#nectarp')._drawn = null;
     // what Nectar gets and whether Send can go, without drawing the box under the caret
     const gets = $('#nectarp .nxgets code');
 
@@ -1154,21 +1265,11 @@ $('#nectarp').addEventListener('input', event => {
     return;
   }
 
-  // the points: digits alone, kept as typed while the box has the keys — the card drawn round it, its caret put back
-  // (2026-12-11: a number box redrawn took its caret to the start, and 25 typed read 52)
+  // the points: kept as typed while the box has the keys — the card drawn round it, its caret put back (2026-12-11: a
+  // number box redrawn took its caret to the start, and 25 typed read 52). 1.5 is no 15: not a number of points, it says so
   if (field.id === 'nxPts') {
-    const digits = field.value.replace(/\D/g, '').slice(0, 4);
-
-    if (digits !== field.value) {
-      const caret = Math.max(0, field.selectionStart - (field.value.length - digits.length));
-
-      field.value = digits;
-      field.setSelectionRange(caret, caret);
-    }
-
-    nectarUi.ptsTyped = digits;
-    nectarUi.points = Number(digits || 0);
-    nectarUi.warn = null;
+    nectarUi.ptsTyped = field.value;
+    if (!nectarPtsBad()) nectarUi.points = Number(field.value.trim() || 0);
     nectarDraw();
   }
 });
@@ -1188,7 +1289,9 @@ $('#nectarp').addEventListener('keydown', event => {
       return nectarMentionDraw();
     }
 
-    return nectarMentionPick(mention.list[mention.sel].id);
+    if (event.repeat) return;
+    nectarMentionPick(mention.list[mention.sel].id);
+    return;
   }
 
   if (mention && event.key === 'Enter') return event.preventDefault(); // nothing to pick yet: not a send
@@ -1200,7 +1303,6 @@ $('#nectarp').addEventListener('keydown', event => {
 
     nectarUi.points = Math.max(0, Math.min(left, nectarPoints() + step));
     nectarUi.ptsTyped = String(nectarUi.points);
-    nectarUi.warn = null;
     nectarDraw();
     const box = $('#nxPts');
 
@@ -1210,12 +1312,13 @@ $('#nectarp').addEventListener('keydown', event => {
   // ⏎ in the why sends (it is one line); in the finder, the first found comes in
   if (event.key === 'Enter' && !event.shiftKey && !event.isComposing && event.target.id === 'nxWhy') {
     event.preventDefault();
+    if (event.repeat) return; // held: one press
     return nectarSend();
   }
 
-  if (event.key === 'Enter' && event.target.id === 'nxFind') {
+  if (event.key === 'Enter' && !event.isComposing && event.target.id === 'nxFind') {
     event.preventDefault();
-    $('#nectarp [data-add]')?.click();
+    if (!event.repeat) $('#nectarp [data-add]')?.click();
   }
 });
 
@@ -1471,12 +1574,21 @@ function renderNectarSet(force = false) {
   drawSetup($('#nectarSet'), nectarSetHtml(), force);
 }
 
+/** Drawn at once, the keys in it or not, and left on the same control. */
+function nectarSetAnew() {
+  const had = document.activeElement?.closest('#nectarSet') && document.activeElement.id;
+
+  renderNectarSet(true);
+  if (had) $(`#${had}`)?.focus({ preventScroll: true });
+}
+
 function loadNectarSet() {
   api('GET', '/api/nectar').then(nectarTake, () => {});
 }
 
-/** The setup's nectar as it would be with `patch`: the whole of it, as a PUT replaces it. */
-const nectarPut = (patch, anchor) => putConfig({ nectar: { ...nectarCfg(), ...patch } }, anchor);
+/** Settings of Nectar's changed, `undefined` for the default: those alone, as the server has the rest — another page may
+ *  have changed some since this one heard. */
+const nectarPut = (patch, anchor) => putConfig({ nectarSet: edenNulls(patch) }, anchor);
 
 $('#nectarSet').addEventListener('focusout', event => {
   if ($('#nectarSet')._stale && !$('#nectarSet').contains(event.relatedTarget)) renderNectarSet();
@@ -1486,7 +1598,7 @@ $('#nectarSet').addEventListener('keydown', event => {
   if (event.key === 'Enter' && event.target.id === 'nectarToken') $('#nectarSet [data-nxs="save"]')?.click();
 });
 
-$('#nectarSet').addEventListener('change', event => {
+$('#nectarSet').addEventListener('change', async event => {
   const field = event.target;
 
   const flips = {
@@ -1508,8 +1620,17 @@ $('#nectarSet').addEventListener('change', event => {
   }
 
   if (field.id === 'nectarValue') return nectarPut({ value: field.value }, field);
-  if (field.id === 'nectarStyle') return nectarPut({ style: field.value === 'warm' ? undefined : field.value }, field);
-  if (field.id === 'nectarStyleOwn') return nectarPut({ styleOwn: field.value.trim() || undefined }, field);
+
+  if (field.id === 'nectarStyle') {
+    await nectarPut({ style: field.value === 'warm' ? undefined : field.value }, field);
+    return nectarSetAnew(); // the box for yours comes and goes with it
+  }
+
+  if (field.id === 'nectarStyleOwn') {
+    await nectarPut({ styleOwn: field.value.trim() || undefined }, field);
+    return nectarSetAnew();
+  }
+
   if (field.dataset.login) return nectarPickFor(field.dataset.login, field.value === '-' ? null : field.value, field);
 });
 
@@ -1521,6 +1642,7 @@ $('#nectarSet').addEventListener('click', async event => {
   if (button.dataset.nxs === 'out') {
     try {
       nectarTake(await api('DELETE', '/api/nectar/token'));
+      renderNectarSet(true);
     } catch (error) {
       note(button, error.message, true);
     }
@@ -1536,6 +1658,7 @@ $('#nectarSet').addEventListener('click', async event => {
   try {
     nectarTake(await api('PUT', '/api/nectar/token', { token: box.value }));
     box.value = '';
+    renderNectarSet(true); // signed in, the keys in the box or not
   } catch (error) {
     note(button, error.message, true);
     if (error.body?.set != null) nectarTake(error.body);

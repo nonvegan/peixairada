@@ -114,6 +114,12 @@ export async function setupRoutes(req, res, url, path) {
       delete body.edenSet;
     }
 
+    // and Nectar's
+    if (body.nectarSet && typeof body.nectarSet === 'object') {
+      body.nectar = { ...(setup.nectar || {}), ...body.nectarSet };
+      delete body.nectarSet;
+    }
+
     const result = cleanSetup(body, true, toMake);
 
     if (result.error) return json(res, 400, { error: result.error });

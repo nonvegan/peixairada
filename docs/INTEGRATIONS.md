@@ -16,12 +16,20 @@
 * **Nectar's shoutouts** (`server/nectar.mjs`, setup.nectar): its web app's backend with the `a_nectar` token in
   `<state dir>/nectar-token` (0600, written only by `PUT /api/nectar/token`, never logged). **A shoutout is real**:
   sent only by a press, its text `@user +N why #Value…` (`commandOf`: the values last; `whyText` tags nothing in the
-  why), Nectar's doubts shown before it is sent again (`user_warned`), undone within a day. Claude's draft and
-  Improve (`improve`, in `setup.nectar.style`) only fill the box. → `nectar.test.mjs`, `nectar.mjs`
+  why) read back with `parseCommand` first, Nectar's doubts shown before it is sent again (`user_warned`, of that very
+  one), undone within a day. **Never twice**: each send is written down before Nectar is asked (`nectar-sends.json`,
+  0600) under the page's `key`; the same key again is that one, and one like it that went or may have goes again only
+  at your word (`again`). **To a person, not a username**: who each is
+  is asked of Nectar by id right before it goes, and before the second go a new token gets (`lookUp`, `same`).
+  Anything but Nectar's clear yes or no (`tookIt`) is looked for on the feed (`findSent`), then
+  said to be unsure. **One account's is never another's**: a call runs under the session it began in (`within`), every
+  press says whose card it is (`who`), what is kept is that account's (`keptFor`). Off, nothing is asked. Claude's draft
+  and Improve (`improve`, in `setup.nectar.style`) only fill the box. → `nectar*.test.mjs`, `nectar.mjs`,
+  `nectar-edges.mjs`
 * **Book for me and Keep trying book without a press** (`server/eden-auto.mjs`, `setup.eden.auto`, off at first): each
   office day as Eden opens it (`ahead` hours), your desks in order, then watched (`watch`) till one frees or a better
   one does, switched by Eden's edit (`moveDesk`). **A day that had a desk of yours is never booked again by the board**
-  (`seen`), nor a day off; your bookings ahead are read whole, in every office, right before each (`hadDesk`). A watch is its office's and waits while another is shown or its weekday is off (`restWhy`); it ends with a desk of yours, a switch of your own, or Stop, after which Book for me leaves the day be too (`stopped`). With Keep trying off a full day is looked at once. **Both are the account's that switched them on** (`mayAct`, `auto.for`), and letting desks go unasked is that account's and that employee's (`mayFree`, `auto.go`): anyone else finds them off (`askFirst`), and a page that still shows the last one cannot switch them on (`claimWhy`). A watch for a better desk is for the one booking it was asked for (`id`, `seat`). A day Eden garbles holds up no other (`eachDay`). What cannot be written down stops everything unasked till it can (`unsaved`). Its state is `eden-auto.json` (0600). → `eden-auto.test.mjs`, `eden-auto.mjs`
+  (`seen`), nor a day off; your bookings ahead are read whole, in every office, right before each (`hadDesk`). A watch is its office's and waits while another is shown or its weekday is off (`restWhy`); it ends with a desk of yours, a switch of your own, or Stop, after which Book for me leaves the day be too (`stopped`). With Keep trying off a full day is looked at once. **Both are the account's that switched them on** (`mayAct`, `auto.for`), and letting desks go unasked is that account's and that employee's (`mayFree`, `auto.go`), once BambooHR has said since the start whose days off they are (`awayWho`): anyone else finds them off (`askFirst`), and a page that still shows the last one cannot switch them on (`claimWhy`). A watch for a better desk is for the one booking it was asked for (`id`, `seat`). A day Eden garbles holds up no other (`eachDay`). What cannot be written down stops everything unasked till it can (`unsaved`). Its state is `eden-auto.json` (0600). → `eden-auto.test.mjs`, `eden-auto.mjs`
 * **The desk shows today till `prefs.edenUntil`** (18:00), a desk or not, then the next office day (`edenFocus`).
   → `eden.mjs`
 * **BambooHR's days off** (`server/bamboo.mjs`, `setup.bamboo`): its public API, signed in by your web session, as an employee may have no API key: `<company> <cookies>` in `<state dir>/bamboo-session` (0600, written by `PUT /api/bamboo/session` and, with what an answer sets, `renew`; never logged, sent to `<company>.bamboohr.com` alone). **A session refused is tried once**, then not again till another is pasted: BambooHR shuts the API on repeats. An
