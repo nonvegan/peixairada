@@ -20,7 +20,6 @@
   place-items: center;
   width: 30px;
   height: 30px;
-  margin-bottom: 6px;
   color: var(--accent);
 }
 #rail .rlogo svg {

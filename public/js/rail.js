@@ -107,6 +107,7 @@ function railBuild() {
     const el = /** @type {HTMLElement} */ (/** @type {Element} */ (event.target).closest('button'));
 
     if (!el) return;
+    if (el.dataset.place === 'home' && event.altKey) return aboutOpen();
     const spec = PLACES.find(entry => entry.rail && entry.id === el.dataset.place);
 
     if (spec && railPlugin(spec) && railUnder(spec).length) return railMenu(el, spec); // the place open stays till a row is pressed
