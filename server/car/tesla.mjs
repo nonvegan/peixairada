@@ -5,7 +5,9 @@
 // The sign-in is OAuth's code flow, its redirect a loopback listener made for it and closed after (`teslaLogin`), on a
 // port of its own, 7334 — so the board's port keeps its rules; the address is registered whole with the app at Tesla,
 // as `localhost` since its form takes no other http host. A refresh token is good for one use: the new one is on disk
-// before the access token with it is used. Every call Tesla bills (any it answers under 500) is counted (`onSpend`).
+// before the access token with it is used. What is under way is one sign-in's (`at`): signed out, switched off or signed
+// in anew meanwhile, it goes no further. Every call Tesla bills (any it answers under 500) is counted before it leaves
+// (`onSpend`), and uncounted where it did not.
 import { createHash, createPublicKey, generateKeyPairSync, randomBytes, timingSafeEqual } from 'node:crypto';
 import { existsSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -13,9 +15,21 @@ import { dirname, join } from 'node:path';
 import { STATE_FILE } from '../env.mjs';
 import { privateDir } from '../key.mjs';
 import { setup } from '../setup.mjs';
-import { carText } from './said.mjs';
+import { carText, reasonOf } from './said.mjs';
 
-const { TESLA_API, TESLA_ACCOUNTS, TESLA_TOKENS, TESLA_KEYS } = process.env; // the tests' stand-ins, one server's each
+/** The tests' stand-ins, one server's each: this machine's alone, as your secrets go to them. */
+const standIn = name => {
+  const said = process.env[name] || '';
+
+  if (!said || /^http:\/\/(127\.0\.0\.1|localhost|\[::1\])(:\d+)?(\/|$)/.test(said)) return said;
+  console.error(`[peixairada] Tesla: ${name} is not a loopback address: not used`);
+  return '';
+};
+
+const TESLA_API = standIn('TESLA_API');
+const TESLA_ACCOUNTS = standIn('TESLA_ACCOUNTS');
+const TESLA_TOKENS = standIn('TESLA_TOKENS');
+const TESLA_KEYS = standIn('TESLA_KEYS');
 
 export const REGIONS = {
   eu: { name: 'Europe, Middle East, Africa', api: 'https://fleet-api.prd.eu.vn.cloud.tesla.com' },
@@ -50,16 +64,21 @@ export const CLIENT_ID_RE = /^[\w-]{8,100}$/; // a UUID as its dashboard hands t
 
 const tesla = {
   token: null, // {access, refresh, expiresAt}
-  refreshing: null, // the one refresh in flight
-  login: null, // a sign-in under way: {state, redirect, app, server, timer}
+  refreshing: null, // the one refresh in flight: {refresh, done}
+  login: null, // a sign-in under way: {state, redirect, app, server, timer, turn}
+  turn: 0, // the last sign-in begun or let go of: an older one's answer is nobody's
   portTaken: false,
   loginError: null,
-  onSpend: /** @type {(kind: string) => void} */ (() => {}), // a call Tesla bills
-  onChange: /** @type {(why: string) => void} */ (() => {}), // the sign-in came, went or moved
+  onSpend: /** @type {(kind: string, auto?: boolean) => () => void} */ (() => () => {}), // a call Tesla bills; what it returns takes it back; it throws for one that is not to go
+  mayRead: () => true, // whether the month has the money for one more by itself
+  onChange: /** @type {(why: string, who?: string | null) => void} */ (() => {}), // the sign-in came or was renewed (`who`: the account's print), went or moved
 };
 
 /** For car.mjs: who counts the calls, and who hears of a sign-in. */
 export const teslaHears = heard => Object.assign(tesla, heard);
+
+const isOff = () => !!setup.car?.off;
+const offNow = () => failure(409, 'off', 'the car is off on the board — Settings › Tesla');
 
 export const failure = (status, why, words) => Object.assign(new Error(words), { status, why });
 
@@ -114,16 +133,21 @@ export function keepSecret(secret) {
   keepPrivate(APP_FILE, JSON.stringify({ clientId, secret: said }));
 }
 
+/** A public key's point as Tesla says it: 04, x and y in hex. Throws for what is no P-256 key. */
+function pointOf(key) {
+  const { crv, x, y } = key.export({ format: 'jwk' });
+
+  if (crv !== 'P-256') throw new Error('another curve');
+  return `04${Buffer.from(x, 'base64url').toString('hex')}${Buffer.from(y, 'base64url').toString('hex')}`;
+}
+
 /** The public half of the key here, as a PEM, its point as Tesla says it (04, x and y in hex) and a short print of it; or
  *  null with no key, or one that cannot be read. */
 export function publicKey() {
   try {
     if (statSync(PEM_FILE).mode & 0o077) return null; // a key others can read is not used: the page says so
     const open = createPublicKey(readFileSync(PEM_FILE, 'utf8'));
-    const { crv, x, y } = open.export({ format: 'jwk' });
-
-    if (crv !== 'P-256') return null;
-    const point = `04${Buffer.from(x, 'base64url').toString('hex')}${Buffer.from(y, 'base64url').toString('hex')}`;
+    const point = pointOf(open);
 
     return {
       pem: open.export({ type: 'spki', format: 'pem' }),
@@ -149,7 +173,7 @@ export function makeKey() {
   keepPrivate(PEM_FILE, made.export({ type: 'sec1', format: 'pem' }));
 }
 
-/** What is published at the app's address, held against the key here: `match` · `differs` · `missing`, with words. */
+/** What is published at the app's address, held against the key here: `match` · `differs` · `missing` · `private`, with words. */
 export async function lookAtKey() {
   const domain = setup.car?.domain;
   const here = publicKey();
@@ -170,11 +194,20 @@ export async function lookAtKey() {
     return { is: 'missing', words: `${domain} did not answer: ${error.cause?.code || error.message}` };
   }
 
-  try {
-    const { x, y } = createPublicKey(said).export({ format: 'jwk' });
-    const point = `04${Buffer.from(x, 'base64url').toString('hex')}${Buffer.from(y, 'base64url').toString('hex')}`;
+  if (/PRIVATE KEY/.test(said)) {
+    return {
+      is: 'private',
+      words: `${domain} serves a PRIVATE key, which lets anyone command the car. Take it down, remove that key from the car (Controls › Locks), delete ${PEM_FILE} and make another`,
+    };
+  }
 
-    if (point === here.point) return { is: 'match', words: 'Published, and it is this computer’s' };
+  try {
+    if (!/^\s*-----BEGIN PUBLIC KEY-----[^-]+-----END PUBLIC KEY-----\s*$/.test(said)) throw new Error('not one key');
+
+    if (pointOf(createPublicKey(said)) === here.point) {
+      return { is: 'match', words: 'Published, and it is this computer’s' };
+    }
+
     return { is: 'differs', words: `${domain} has another key than this computer’s` };
   } catch {
     return { is: 'missing', words: `${domain} has something there that is no public key` };
@@ -202,23 +235,31 @@ async function tokenCall(form) {
 
   if (response.ok && typeof answer?.access_token === 'string') return answer;
 
+  const code = reasonOf(answer?.error);
+
   const words =
-    carText(answer?.error_description, 200) || carText(answer?.error, 200) || `Tesla answered ${response.status}`;
+    code === 'invalid_client'
+      ? 'the client ID or the client secret is not this app’s'
+      : `Tesla answered ${response.status}${code ? ` (${code})` : ''}`;
 
   throw Object.assign(failure(502, 'tesla', words), {
     over: ['login_required', 'invalid_grant'].includes(answer?.error) || (response.status === 401 && !answer?.error),
   });
 }
 
-/** The scopes an access token carries: its `scp`. It came from Tesla over TLS; nothing here trusts it for more. */
-function scopesOf(access) {
+/** What an access token says of itself: its scopes (`scp`), and whose it is (`sub`), as a print of it. It came from Tesla
+ *  over TLS; nothing here trusts it for more. */
+function claimsOf(access) {
   try {
-    const { scp } = JSON.parse(Buffer.from(access.split('.')[1], 'base64url').toString('utf8'));
+    const { scp, sub } = JSON.parse(Buffer.from(access.split('.')[1], 'base64url').toString('utf8'));
     const list = Array.isArray(scp) ? scp : String(scp || '').split(/\s+/);
 
-    return list.filter(scope => /^[a-z_]{1,40}$/.test(scope)).slice(0, 40);
+    return {
+      scopes: list.filter(scope => /^[a-z_]{1,40}$/.test(scope)).slice(0, 40),
+      who: typeof sub === 'string' && sub ? createHash('sha256').update(sub).digest('hex').slice(0, 24) : null,
+    };
   } catch {
-    return [];
+    return { scopes: [], who: null };
   }
 }
 
@@ -236,16 +277,59 @@ export function signedIn() {
 export const allowed = what => !!signedIn()?.scopes?.includes(SCOPES[what]);
 
 const keepToken = (kept, answer) => {
-  const scopes = scopesOf(answer.access_token);
-  const next = { ...kept, refresh: answer.refresh_token || kept.refresh, scopes: scopes.length ? scopes : kept.scopes };
+  const { scopes, who } = claimsOf(answer.access_token);
+
+  const next = {
+    ...kept,
+    refresh: answer.refresh_token || kept.refresh,
+    scopes: scopes.length ? scopes : kept.scopes,
+    who: who || kept.who || null,
+  };
 
   keepPrivate(TOKEN_FILE, JSON.stringify(next)); // before the access token is used: the refresh token before it is spent
   tesla.token = { access: answer.access_token, refresh: next.refresh, expiresAt: Date.now() + lives(answer) };
   return next;
 };
 
-/** An access token, refreshed within five minutes of its end — one refresh at a time, whoever asks. A sign-in Tesla no
- *  longer takes (three months unused, the account's password changed, the app's access taken back) is forgotten. */
+/** The sign-in there is now, by when it was made; null without one. */
+const loginNow = () => signedIn()?.at ?? null;
+
+/** What that sign-in's refresh token is traded for. Spent as it is sent, so what comes back is written down for the app and
+ *  the region it was of, whatever the setup says by now; a sign-in gone or made anew meanwhile has no use for it. A
+ *  sign-in Tesla no longer takes (three months unused, the account's password changed, the app's access taken back) is
+ *  forgotten. */
+async function renew(kept) {
+  const still = () => readJson(TOKEN_FILE)?.refresh === kept.refresh;
+  let answer;
+
+  try {
+    answer = await tokenCall({
+      grant_type: 'refresh_token',
+      client_id: kept.clientId,
+      refresh_token: kept.refresh,
+    });
+  } catch (error) {
+    if (!error.over) throw error;
+
+    if (still()) {
+      rmSync(TOKEN_FILE, { force: true });
+      tesla.token = null;
+      tesla.onChange('over');
+    }
+
+    throw failure(409, 'signin', 'Tesla let the sign-in go — sign in again');
+  }
+
+  if (!still()) throw failure(409, 'signin', 'signed out meanwhile');
+  const next = keepToken(kept, answer);
+
+  tesla.onChange('who', next.who);
+  if (signedIn()?.refresh !== next.refresh) throw failure(409, 'signin', 'another app or region meanwhile');
+  if (String(next.scopes) !== String(kept.scopes)) tesla.onChange('scopes');
+  return answer.access_token;
+}
+
+/** An access token, refreshed within five minutes of its end — one refresh at a time of a sign-in, whoever asks. */
 async function accessToken() {
   const kept = signedIn();
 
@@ -255,37 +339,17 @@ async function accessToken() {
     return tesla.token.access;
   }
 
-  tesla.refreshing ||= (async () => {
-    try {
-      const answer = await tokenCall({
-        grant_type: 'refresh_token',
-        client_id: kept.clientId,
-        refresh_token: kept.refresh,
-      });
+  if (tesla.refreshing?.refresh !== kept.refresh) {
+    const mine = { refresh: kept.refresh, done: null };
 
-      const now = signedIn();
+    mine.done = renew(kept).finally(() => {
+      if (tesla.refreshing === mine) tesla.refreshing = null;
+    });
 
-      if (now?.refresh !== kept.refresh) throw failure(409, 'signin', 'signed out meanwhile');
-      const next = keepToken(kept, answer);
+    tesla.refreshing = mine;
+  }
 
-      if (String(next.scopes) !== String(kept.scopes)) tesla.onChange('scopes');
-      return tesla.token.access;
-    } catch (error) {
-      if (!error.over) throw error;
-
-      if (signedIn()?.refresh === kept.refresh) {
-        rmSync(TOKEN_FILE, { force: true });
-        tesla.token = null;
-        tesla.onChange('over');
-      }
-
-      throw failure(409, 'signin', 'Tesla let the sign-in go — sign in again');
-    } finally {
-      tesla.refreshing = null;
-    }
-  })();
-
-  return tesla.refreshing;
+  return tesla.refreshing.done;
 }
 
 // ---- a call -------------------------------------------------------------------------------------------------------------
@@ -295,11 +359,14 @@ const SAID = {
   405: ['tesla', 'Tesla does not take that for this car'],
 };
 
-/** Why a call came to nothing, as the page can say it. */
+/** Why a call came to nothing, as the page can say it. `maybe`: something between gave up, and the car may have done it
+ *  (Tesla's own client reads an answer so: pkg/connector/inet/inet.go). */
 function refused(status, answer, headers) {
-  const said = carText(answer?.error_description, 200) || carText(answer?.error, 200);
+  const raw = carText(answer?.error_description, 500) || carText(answer?.error, 500);
+  const code = reasonOf(raw);
+  const said = code ? `Tesla says no: ${code}` : '';
 
-  if (status === 408 || (status === 503 && /offline|asleep/i.test(said))) {
+  if (status === 408 || (status === 503 && /offline|asleep/i.test(raw))) {
     return failure(409, 'asleep', 'the car is asleep or out of reach');
   }
 
@@ -312,7 +379,7 @@ function refused(status, answer, headers) {
     return Object.assign(failure(503, 'rate', `Tesla asks the board to wait ${wait} s`), { wait });
   }
 
-  if (status === 412 && /regist/i.test(said)) {
+  if (status === 412 && /regist/i.test(raw)) {
     return failure(409, 'register', 'the app is not registered in this region yet — Settings › Tesla');
   }
 
@@ -322,18 +389,31 @@ function refused(status, answer, headers) {
     return failure(409, 'region', 'your Tesla account is in the other region — Settings › Tesla');
   }
 
-  if (status === 403 && /scope/i.test(said)) {
+  if (status === 403 && /scope/i.test(raw)) {
     return failure(409, 'scope', 'your sign-in does not let the board do that — sign in again, with it ticked');
   }
 
-  if (status === 403 && /billing|payment|suspend|disabled/i.test(said)) return failure(409, ...SAID[402]);
+  if (status === 403 && /billing|payment|suspend|disabled/i.test(raw)) return failure(409, ...SAID[402]);
   const [why, words] = SAID[status] || ['tesla', said || `Tesla answered ${status}`];
 
-  return Object.assign(failure(502, why, words), { answered: status });
+  return Object.assign(failure(502, why, words), {
+    answered: status,
+    maybe: status >= 500 && status !== 503,
+    wantsSigned: /protocol required/i.test(raw), // a car that takes plain commands no more
+  });
 }
 
-async function apiCall(base, method, path, access, body) {
+// what never reached Tesla: no name, no way there, nobody at home, or somebody else
+const NEVER_LEFT =
+  /^(ECONNREFUSED|ENOTFOUND|EAI_AGAIN|ENETUNREACH|EHOSTUNREACH|EADDRNOTAVAIL|UND_ERR_CONNECT_TIMEOUT|CERT_.*|ERR_TLS_.*|.*SELF_SIGNED.*|UNABLE_TO_.*)$/;
+
+/** One call, its answer read. `kind` is what Tesla bills it as, counted before it goes: one whose answer is lost may be on
+ *  the bill all the same. `goes` is asked last of all, and throws for one that is not to go any more. */
+async function apiCall(base, method, path, access, { body = null, kind = null, auto = false, goes = () => {} } = {}) {
   let response;
+
+  goes();
+  const uncount = kind ? tesla.onSpend(kind, auto) : () => {};
 
   try {
     response = await fetch(new URL(path, base), {
@@ -344,34 +424,52 @@ async function apiCall(base, method, path, access, body) {
       signal: AbortSignal.timeout(30_000),
     });
   } catch (error) {
+    const never = NEVER_LEFT.test(error.cause?.code || '');
+
+    if (never) uncount();
+
     // gone out and not come back: a command may have been done all the same
-    throw Object.assign(failure(502, 'network', `Tesla did not answer: ${error.cause?.code || error.message}`), {
-      maybe: error.name === 'TimeoutError',
+    throw Object.assign(failure(502, 'network', `Tesla did not answer: ${error.cause?.code || error.name}`), {
+      maybe: !never,
     });
   }
 
+  if (response.status >= 500) uncount();
   const answer = await response.json().catch(() => null);
 
   return { response, answer };
 }
 
-/** One call to the Fleet API as you: its `response` out, a throw that says why. `kind` is what Tesla bills it as. */
-export async function teslaAsk(method, path, { body = null, kind = 'read', again = true } = {}) {
-  const region = regionOf();
+/** One call to the Fleet API as you: its `response` out, a throw that says why — `maybe` where it may have been done. `kind`
+ *  is what Tesla bills it as; `auto` one the board makes by itself, for which the month has to have the money; `check`
+ *  throws when what it is for is over, and is asked again right before anything goes. */
+export async function teslaAsk(method, path, { body = null, kind = 'read', auto = false, check = () => {} } = {}) {
+  const login = loginNow();
 
-  if (!region) throw failure(409, 'region', 'no region yet — Settings › Tesla');
-  const access = await accessToken();
-  const { response, answer } = await apiCall(apiBase(region), method, path, access, body);
+  const goes = () => {
+    if (isOff()) throw offNow();
+    if (login !== loginNow()) throw failure(409, 'signin', 'signed out of Tesla meanwhile');
+    if (auto && !tesla.mayRead()) throw failure(409, 'held', 'the month’s money is spent');
+    check();
+  };
 
-  if (response.status < 500) tesla.onSpend(kind);
-  if (response.ok) return answer?.response ?? null;
+  for (let again = true; ; again = false) {
+    const region = regionOf();
 
-  if (response.status === 401 && again) {
-    tesla.token = null; // one no longer taken before its time, or with the scopes of before: a fresh one, once
-    return teslaAsk(method, path, { body, kind, again: false });
+    if (isOff()) throw offNow();
+    if (!region) throw failure(409, 'region', 'no region yet — Settings › Tesla');
+    const access = await accessToken();
+    const { response, answer } = await apiCall(apiBase(region), method, path, access, { body, kind, auto, goes });
+
+    if (response.ok) {
+      if (answer && typeof answer === 'object' && 'response' in answer) return answer.response;
+      throw Object.assign(failure(502, 'tesla', 'Tesla’s answer does not read'), { maybe: true });
+    }
+
+    if (response.status !== 401 || !again) throw refused(response.status, answer, response.headers);
+    // one no longer taken before its time, or with the scopes of before: a fresh one, once
+    if (tesla.token?.access === access) tesla.token = null;
   }
-
-  throw refused(response.status, answer, response.headers);
 }
 
 // ---- registering the app --------------------------------------------------------------------------------------------------
@@ -382,10 +480,21 @@ export async function register() {
   const app = appKept();
   const domain = setup.car?.domain;
 
+  if (isOff()) throw offNow();
   if (!region || !app) throw failure(409, 'secret', 'the region, the client ID and the secret first');
+
+  const goes = () => {
+    const now = setup.car || {};
+
+    if (isOff() || now.region !== region || now.domain !== domain || now.clientId !== app.clientId) {
+      throw failure(409, 'late', 'the app, its region or its address changed meanwhile: register again');
+    }
+  };
+
   const look = await lookAtKey();
 
   if (look.is !== 'match') throw failure(409, 'key', look.words);
+  goes();
 
   const { access_token: access } = await tokenCall({
     grant_type: 'client_credentials',
@@ -395,7 +504,10 @@ export async function register() {
     audience: audience(region),
   });
 
-  const told = await apiCall(apiBase(region), 'POST', '/api/1/partner_accounts', access, { domain });
+  const told = await apiCall(apiBase(region), 'POST', '/api/1/partner_accounts', access, {
+    body: { domain },
+    goes,
+  });
 
   if (!told.response.ok) throw refused(told.response.status, told.answer, told.response.headers);
 
@@ -404,7 +516,10 @@ export async function register() {
     'GET',
     `/api/1/partner_accounts/public_key?domain=${encodeURIComponent(domain)}`,
     access,
+    { goes },
   );
+
+  goes();
 
   // registered, and not read back: Tesla may keep that from an app; the registration stands
   const point = carText(back.answer?.response?.public_key, 200).toLowerCase();
@@ -425,6 +540,12 @@ function endLogin() {
   clearTimeout(login.timer);
   login.server.close();
   setTimeout(() => login.server.closeAllConnections(), 2000).unref(); // the tab's own answer first
+}
+
+/** No sign-in under way is wanted any more: one whose code is being traded comes to nothing. */
+export function teslaStop() {
+  endLogin();
+  tesla.turn++;
 }
 
 /** The page the browser lands on after Tesla's: plain words, nothing of the request's said back. */
@@ -456,6 +577,7 @@ async function callback(req, res) {
   }
 
   endLogin(); // once: a second landing with the same state is no sign-in either
+  const gone = () => login.turn !== tesla.turn;
   const code = url.searchParams.get('code');
 
   if (!code) {
@@ -478,12 +600,15 @@ async function callback(req, res) {
       redirect_uri: redirect,
     });
 
+    if (gone()) return landing(res, 409, 'The board let go of this sign-in meanwhile. You can close this tab.');
     if (typeof answer.refresh_token !== 'string') throw new Error('it gave nothing to stay signed in with');
-    keepToken({ clientId: app.clientId, region, scopes: [], at: Date.now() }, answer);
+    const now = keepToken({ clientId: app.clientId, region, scopes: [], at: Date.now() }, answer);
+
     tesla.loginError = null;
     landing(res, 200, 'Signed in to Tesla. You can close this tab and go back to the board.');
-    tesla.onChange('in');
+    tesla.onChange('in', now.who);
   } catch (error) {
+    if (gone()) return landing(res, 409, 'The board let go of this sign-in meanwhile. You can close this tab.');
     tesla.loginError = `Tesla refused the sign-in: ${error.message}`;
     landing(res, 502, 'Tesla refused the sign-in — the board says why.');
     tesla.onChange('refused');
@@ -496,8 +621,10 @@ export async function teslaLogin() {
   const region = regionOf();
   const app = appKept();
 
+  if (isOff()) throw offNow();
   if (!region || !app) throw failure(409, 'secret', 'the region, the client ID and the secret first');
-  endLogin();
+  teslaStop();
+  const { turn } = tesla;
   const state = randomBytes(24).toString('base64url');
 
   const server = createServer((req, res) =>
@@ -522,6 +649,12 @@ export async function teslaLogin() {
   });
 
   server.on('error', error => console.error('[peixairada] the Tesla sign-in listener:', error.message));
+
+  if (turn !== tesla.turn) {
+    server.close();
+    throw failure(409, 'late', 'another sign-in began meanwhile, or the car was switched off');
+  }
+
   const redirect = `http://localhost:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}/callback`;
 
   tesla.portTaken = false;
@@ -533,6 +666,7 @@ export async function teslaLogin() {
     app,
     region,
     server,
+    turn,
     timer: setTimeout(() => {
       endLogin();
       tesla.onChange('late');
@@ -556,7 +690,7 @@ export async function teslaLogin() {
 
 /** Signed out here: the token goes. The app's own access to your account is Tesla's to end (`consentUrl`). */
 export function teslaLogout() {
-  endLogin();
+  teslaStop();
   rmSync(TOKEN_FILE, { force: true });
   tesla.token = null;
   tesla.loginError = null;
@@ -564,7 +698,7 @@ export function teslaLogout() {
 
 /** The app or the region is another: what was under way was the old one's. */
 export function teslaReset() {
-  endLogin();
+  teslaStop();
   tesla.token = null;
   tesla.loginError = null;
 }

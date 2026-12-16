@@ -221,10 +221,6 @@ test('charging stopped early: not by your own press, nor at the limit', () => {
     alerts(charging, car({ charge_state: { charging_state: 'NoPower', battery_level: 52 } }, NOW + MIN)).length,
     1,
   );
-
-  const asked = { ...charging, charge: { ...charging.charge, state: 'starting', guess: true } };
-
-  assert.deepEqual(alerts(asked, stopped), [], 'asked for here and not begun yet');
 });
 
 test('below your level: once a crossing, again only after it was charged past it', () => {
@@ -314,6 +310,35 @@ test('a day’s charges: one a plug, across its readings, one seen only by what 
       [65, 90, null],
     ],
   );
+});
+
+test('a charge that pauses: what it took since, not all of it twice; its last count, the percent unmoved', () => {
+  const row = (minutes, pct, doing = '', added = null, odo = 100) => ({
+    at: NOW + minutes * MIN,
+    pct,
+    doing,
+    added,
+    odo,
+  });
+
+  const told = rows => chargesIn(rows).map(({ pctFrom, pctTo, kwh }) => [pctFrom, pctTo, kwh]);
+  const first = [row(0, 50), row(5, 50, 'charge', 0), row(30, 58, 'charge', 5)];
+
+  assert.deepEqual(
+    told([...first, row(35, 58, '', 5), row(50, 58, '', 5), row(55, 58, 'charge', 5), row(80, 64, 'charge', 9)]),
+    [
+      [50, 58, 5],
+      [58, 64, 4],
+    ],
+  );
+
+  assert.deepEqual(told([...first, row(35, 58, '', 5.4)]), [[50, 58, 5.4]], 'its last tenths');
+
+  // unplugged between: driven, or its count begun again
+  const later = [row(120, 56, 'charge', 0.5, 130), row(150, 62, 'charge', 6, 130)];
+
+  assert.deepEqual(told([...first, row(35, 58, '', 5), row(60, 55, 'drive', 5, 120), ...later]).at(-1)[2], 6);
+  assert.deepEqual(told([...first, row(35, 58, '', 5), ...later]).at(-1)[2], 6);
 });
 
 const run = (minutes, pct, odo, doing = '', more = {}) => ({

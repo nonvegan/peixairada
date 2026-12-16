@@ -11,18 +11,13 @@ const carCfg = () => state.config?.car || null;
 
 const CAR_KEY_PATH = '/.well-known/appspecific/com.tesla.3p.public-key.pem';
 
-/** The setup's `car` with what is given changed: `{key: value}`, a part of one by its own keys — a PUT replaces the key
- *  whole. One at a time, each from what the one before left: a number typed and a switch clicked are two in a row, and
- *  the boxes stay as you left them till the last of them is in (`carPutting`). */
+/** The setup's `car` with what is given changed and nothing else: `{key: value}`, a part of one by its own keys, undefined
+ *  to take one away. The server puts it into what it has by then, so a page that fell behind turns nothing back on. One at
+ *  a time, and the boxes stay as you left them till the last of them is in (`carPutting`). */
 const putCar = (change, anchor) => {
   const put = async () => {
-    const car = { ...(carCfg() || {}) };
-
-    for (const [key, value] of Object.entries(change)) {
-      car[key] = value && typeof value === 'object' ? { ...car[key], ...value } : value;
-    }
-
-    const saved = await putConfig({ car }, anchor);
+    const carSet = Object.fromEntries(Object.entries(change).map(([key, value]) => [key, value ?? null]));
+    const saved = await putConfig({ carSet }, anchor);
 
     carPutting--;
     if (!carPutting) carSetSync();
@@ -147,7 +142,7 @@ const CAR_SCOPES = [
 ];
 
 /** The steps as they stand: the first not done is open, the rest folded to a line; all done, one row for them. */
-function carPhasesSync(cfg, said) {
+function carPhasesSync(said) {
   const phases = carPhases();
   const ready = phases.every(({ done, skipped }) => done || skipped);
   const next = phases.find(({ done, skipped }) => !done && !skipped);
@@ -207,8 +202,6 @@ function carPhasesSync(cfg, said) {
     : carKeyed(app)
       ? 'The board shows the car and works its controls'
       : 'The board shows the car. Its controls are off: step 5';
-
-  $('#carOutBtn').disabled = !!cfg.off;
 }
 
 function carAppSync(cfg, said) {
@@ -300,8 +293,11 @@ function carAppSync(cfg, said) {
 
   $('#carSignRow small').classList.toggle('serr', !off && !app.signedIn && !login.waiting && !!login.error);
   $('#carSign').textContent = app.signedIn || login.waiting ? 'Sign in again…' : 'Sign in…';
+  // whatever else is still to do, and off too
+  $('#carSignOut').hidden = !app.signedIn;
+  $('#carSignOut').disabled = false;
   carListenSync(login, off);
-  carPhasesSync(cfg, said);
+  carPhasesSync(said);
 }
 
 /** The callback server's mark (2026-12-08), as Settings › Music has it: on while a sign-in waits for Tesla's page to send you
@@ -505,13 +501,15 @@ function carMonthSync({ month }) {
   const day = `${String(ends.getUTCDate()).padStart(2, '0')}-${String(ends.getUTCMonth() + 1).padStart(2, '0')}`;
 
   const words =
-    month.held === 'spent'
-      ? `Spent: the board reads again on the 1st, or when you press ↻`
-      : month.held
-        ? 'Ahead of the month’s pace: it waits till the days catch up'
-        : month.ahead == null
-          ? 'What the month comes to is said after its first day of readings'
-          : `At this pace $${month.ahead.toFixed(2)} by ${day}${month.ahead > month.budget ? ': past it, so the board slows itself' : ''}`;
+    month.held === 'uncounted'
+      ? 'The count cannot be written down on this computer: the board reads only when you press ↻'
+      : month.held === 'spent'
+        ? `Spent: the board reads again on the 1st, or when you press ↻`
+        : month.held
+          ? 'Ahead of the month’s pace: it waits till the days catch up'
+          : month.ahead == null
+            ? 'What the month comes to is said after its first day of readings'
+            : `At this pace $${month.ahead.toFixed(2)} by ${day}${month.ahead > month.budget ? ': past it, so the board slows itself' : ''}`;
 
   setHtml(
     $('#carMonth'),
@@ -570,7 +568,7 @@ function carSetSync() {
     carRow(sel, off, words);
   }
 
-  carRow('#carLowAtRow', off, 'Under it the status bar has a !, whether or not it calls you');
+  carRow('#carLowAtRow', off, 'Only for the alert: on the bar it is yellow from 20% down and red under 10%, always');
 
   carRow(
     '#carLeftRow',
@@ -777,7 +775,7 @@ $('#spCar').addEventListener('click', async event => {
     const said = await carPost('login', {}, button);
 
     if (said) carOut(said.url);
-  } else if (button.id === 'carOutBtn') carPost('logout', {}, button);
+  } else if (button.id === 'carOutBtn' || button.id === 'carSignOut') carPost('logout', {}, button);
   else if (button.id === 'carPairCopy') {
     copySay(button, `https://tesla.com/_ak/${cfg.domain}`, 'Copied: open it on your phone');
   } else if (button.id === 'carPairLook') {

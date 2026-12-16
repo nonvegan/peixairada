@@ -12,17 +12,23 @@ const carUi = {
   open: false,
   opener: null,
   err: null, // why the last press came to nothing
-  ask: null, // what is asked first, on the card: {what, args, wake}
+  pick: null, // the car all of this is of, as the server names it (`state.car.pick`): another one starts over
+  ask: null, // what is asked first, on the card: {what, args, wake, pick}
   temp: null, // the temperature being stepped, not sent yet
   tempTimer: 0,
+  tempAt: 0, // and when it was: it does not wait for ever for what the car is at
   limit: null, // the charge limit being dragged, the same
   limitTimer: 0,
+  limitAt: 0,
   sliding: false, // the pointer has it: nothing is drawn over it
   side: 'days', // what the dialog shows: its days, or the log
   log: null, // the commands, as the server gave them last
+  logFor: null, // the last of them it was asked for
   days: null, // the history as loaded: {days, points, drives, charges, km…}
   daysBusy: false,
+  daysAgain: false, // something came as they were read: once more
   daysFor: 0,
+  daysOn: '', // the day they were drawn on
 };
 
 // what the segment can say, in its order: each ticked in Settings › Tesla, or from a right-click on it
@@ -100,8 +106,9 @@ const carAsleep = said => said.awake === false;
 /** Asleep, and yours to wake: Tesla's tick for the commands is enough, the key is not asked for. */
 const carWakes = said => carAsleep(said) && !!said.car?.charge && said.app.scopes.cmds;
 
-/** Left open or unlocked where it matters: not at home. */
-const carLeft = car => (car?.left && car.where?.at !== 'home' ? car.left : null);
+/** Left open or unlocked where it matters: not at home, and by its own word, not for having just been asked to. */
+const carLeft = car =>
+  car?.left && !car.body?.guess?.includes('locked') && car.where?.at !== 'home' ? car.left : null;
 
 const TYRE_NAMES = ['front left', 'front right', 'back left', 'back right'];
 const lowTyres = car => TYRE_NAMES.filter((name, index) => car.body?.low?.[index]);
@@ -279,7 +286,13 @@ function carSub(said) {
     carAsleep(said) && said.asleepAt ? `For ${howLong(Date.now() - said.asleepAt)}` : '',
     road,
     power,
-    car.driving || body?.locked == null ? '' : body.locked ? 'Locked' : carLeft(car) ? '' : 'Unlocked', // left so, said above
+    car.driving || body?.locked == null || carGuess(body, 'locked')
+      ? ''
+      : body.locked
+        ? 'Locked'
+        : carLeft(car)
+          ? ''
+          : 'Unlocked', // left so, said above
     open.length
       ? carSays(`${open.slice(0, 2).join(', ')}${open.length > 2 ? ` and ${open.length - 2} more` : ''} open`)
       : '',
@@ -409,6 +422,7 @@ const CAN_NOT = {
   signin: 'Not signed in to Tesla',
   scope: 'Not ticked when you signed in to Tesla',
   pair: 'The car does not have the board’s key',
+  wait: 'Tesla has not said yet that this account has the car',
 };
 
 const CHARGE_STANDS = {
@@ -422,6 +436,9 @@ const CHARGE_STANDS = {
 
 const NOT_DRIVING = 'Not while it drives';
 const carStands = (is, yes, no) => (is == null ? 'Not known' : is ? yes : no);
+
+/** What the car was asked to come to, and has not said it did. */
+const carGuess = (part, says) => !!part?.guess?.includes(says);
 
 /** Each as the car has it now: its mark, lit while on, open or unlocked; how it stands; what a press does, whose switch
  *  lets it (`by`), and why there is nothing to press just now (`not`). */
@@ -445,7 +462,9 @@ const BUTTON_OF = {
     name: 'Windows',
     icon: body?.windows ? 'windowOpen' : 'window',
     lit: body?.windows,
-    says: carStands(body?.windows, 'Open', 'Closed'),
+    says: carGuess(body, 'windows')
+      ? carStands(body.windows, 'Asked to open', 'Asked to close')
+      : carStands(body?.windows, 'Open', 'Closed'),
     what: body?.windows ? 'windowsClose' : 'windowsVent',
     not: driving && NOT_DRIVING,
   }),
@@ -453,7 +472,9 @@ const BUTTON_OF = {
     name: 'Doors',
     icon: body?.locked === false ? 'unlocked' : 'locked',
     lit: body?.locked === false,
-    says: carStands(body?.locked, 'Locked', 'Unlocked'),
+    says: carGuess(body, 'locked')
+      ? carStands(body.locked, 'Asked to lock', 'Asked to unlock')
+      : carStands(body?.locked, 'Locked', 'Unlocked'),
     what: body?.locked ? 'unlock' : 'lock',
     by: body?.locked && can.doors === 'on' ? 'unlock' : 'doors',
     not: body?.locked && driving && NOT_DRIVING,
@@ -521,15 +542,19 @@ const ACT_SAYS = {
 const actWords = (act, units) => ACT_SAYS[act.what]?.(act.value, units) || act.what;
 
 async function carLogLoad() {
+  const { pick } = carUi;
   const id = state.car?.last?.id ?? 0;
 
   if (carUi.logFor === id) return;
   carUi.logFor = id;
 
   try {
-    carUi.log = await api('GET', '/api/car/log');
+    const log = await api('GET', '/api/car/log');
+
+    if (pick !== carUi.pick || carUi.logFor !== id) return; // another car's, or a later look is out
+    carUi.log = log;
   } catch {
-    carUi.logFor = null; // asked again with the next word of the car
+    if (pick === carUi.pick) carUi.logFor = null; // asked again with the next word of the car
   }
 
   if ($('#carDlg').open) carDaysDraw();
@@ -617,6 +642,7 @@ function carCard(said) {
   const wrong =
     (carUi.err && carSays(carUi.err)) ||
     (said.error && `Not read: ${said.error.words}`) ||
+    (month.held === 'uncounted' && 'The month’s count cannot be written down here: it is read only when you ask') ||
     (month.held === 'spent' && `This month’s $${month.budget} is spent: it is read only when you ask`) ||
     '';
 
@@ -685,6 +711,21 @@ function carDraw() {
 function carTake(said) {
   if (said?.turn < state.car?.turn) return; // said before what is shown, and late
   state.car = said;
+
+  if ((said?.pick ?? null) !== carUi.pick) {
+    Object.assign(carUi, {
+      pick: said?.pick ?? null,
+      sliding: false,
+      err: null,
+      log: null,
+      logFor: null,
+      days: null,
+      daysFor: null,
+    });
+
+    carAnswered(); // of another car, of another sign-in, or of other switches
+  }
+
   if (said?.car?.climate?.set === carUi.temp) carUi.temp = null; // done
   if (said?.car?.charge?.limit === carUi.limit && !carUi.sliding) carUi.limit = null;
   if (carUi.ask?.wake && said?.awake !== false) carAnswered(); // up by itself
@@ -804,7 +845,7 @@ function carAskFirst(what, args = {}) {
   carOpen();
   if (!carUi.open) return;
   carUi.err = null;
-  carUi.ask = { what, args, wake: carAsleep(state.car) };
+  carUi.ask = { what, args, wake: carAsleep(state.car), pick: carUi.pick };
   carDraw();
   if (what !== 'chargeLimit') $('#carp [data-car="yes"]')?.focus({ preventScroll: true }); // its slider keeps the keys
 }
@@ -812,12 +853,12 @@ function carAskFirst(what, args = {}) {
 const carWakeAsk = () => carWakes(state.car) && !state.car.doing && carAskFirst('wake');
 
 function carYes() {
-  const { what, args, wake } = carUi.ask;
+  const { what, args, wake, pick } = carUi.ask;
 
   carUi.ask = null;
   $('#carp').focus({ preventScroll: true }); // the question goes with its buttons
-  if (what === 'wake') carSend('/api/car/wake', {});
-  else carSend('/api/car/act', { do: what, ...args, wake });
+  if (what === 'wake') carSend('/api/car/wake', { car: pick });
+  else carSend('/api/car/act', { car: pick, do: what, ...args, wake });
 }
 
 function carNo() {
@@ -826,21 +867,31 @@ function carNo() {
   $('#carp').focus({ preventScroll: true });
 }
 
-/** One control, as it is pressed. */
-function carDo(what, args = {}) {
+/** One control, as it is pressed, or as of `at`, when it was set.
+ *  @param {string} what
+ *  @param {{ at?: number, celsius?: number, percent?: number }} [args] */
+function carDo(what, { at = Date.now(), ...args } = {}) {
+  // asked first, *Yes* is the press
   if (what === 'unlock' || carAsleep(state.car)) carAskFirst(what, args);
-  else carSend('/api/car/act', { do: what, ...args, wake: false });
+  else carSend('/api/car/act', { car: carUi.pick, do: what, ...args, at, wake: false });
 }
 
-/** Sent. Why not is said on the card; that put away meanwhile, at the bar: it does not come back over your keys. */
+// the board's server went as it was asked: whether it got as far as the car is not known here
+const CAR_WENT = 'the board went away as this was sent: look at the car first';
+
+/** Sent, as of this moment and of the car it was pressed on (`body.car`): with no server there it is not kept for later.
+ *  Why not is said on the card; that put away meanwhile, at the bar: it does not come back over your keys. */
 async function carSend(path, body) {
   carUi.err = null;
   carDraw();
 
   try {
-    carTake(await api('POST', path, body));
+    if (!bar.conn) throw new Error('the board is not connected: nothing was sent');
+    carTake(await api('POST', path, { at: Date.now(), ...body }));
   } catch (error) {
-    const { do: what, wake: _wake, ...args } = body;
+    const { do: what, wake: _wake, at: _at, car, ...args } = body;
+
+    if (car !== carUi.pick) return; // of one no longer here
 
     if (error.body?.why === 'wake' && carUi.open) {
       state.car.awake = false; // asleep since it was read
@@ -849,8 +900,11 @@ async function carSend(path, body) {
 
     if (what === 'temperature') carUi.temp = null;
     if (what === 'chargeLimit') carUi.limit = null;
-    if (carUi.open) carUi.err = error.message;
-    else note($('#sbCar'), carSays(error.message), true);
+
+    const why = error instanceof TypeError ? CAR_WENT : error.message;
+
+    if (carUi.open) carUi.err = why;
+    else note($('#sbCar'), carSays(why), true);
     carDraw();
   }
 }
@@ -859,21 +913,53 @@ async function carSend(path, body) {
 function carStep(by) {
   const { climate, units } = state.car?.car || {};
 
-  if (!climate) return;
+  if (!climate || carCut()) return;
   const to = degStep(carUi.temp ?? climate.set, by, units);
 
   carUi.temp = Math.min(climate.range[1], Math.max(climate.range[0], to));
+  carUi.tempAt = Date.now();
   clearTimeout(carUi.tempTimer);
   carDraw();
 
   carUi.tempTimer = setTimeout(carStepped, 900);
 }
 
+const CAR_WAIT_MS = 20_000;
+
+/** What waited for the car to be done with something else, too long: not what you want any more, and said so. */
+function carTooLate(since) {
+  if (Date.now() - since < CAR_WAIT_MS) return false;
+  carAnswered();
+  carUi.err = 'too long ago to be sent by now: set it again';
+  carDraw();
+  return true;
+}
+
+/** With no server there nothing is set: the slider goes back, and the card says why. */
+function carCut() {
+  if (bar.conn) return false;
+  $('#carp')._drawn = null; // the slider moved by hand
+  carUi.err = 'the board is not connected: nothing was sent';
+  carDraw();
+  return true;
+}
+
+/** The board's server gone: what was set and not sent yet is not sent to the next one. */
+function carOffline() {
+  if (carUi.temp == null && carUi.limit == null) return;
+  carAnswered();
+  carUi.sliding = false;
+  $('#carp')._drawn = null; // the slider moved by hand
+  // one that may have gone is the one to say, whichever of the two is heard of first
+  if (carUi.err !== CAR_WENT) carUi.err = 'the board is not connected: nothing was sent';
+  carDraw();
+}
+
 /** Sent after what the car is at: *Warm to 22°C* pressed right on the step is asked first. */
 function carStepped() {
   const celsius = carUi.temp;
 
-  if (celsius == null) return;
+  if (celsius == null || carTooLate(carUi.tempAt)) return;
 
   if (state.car?.doing) {
     carUi.tempTimer = setTimeout(carStepped, 900);
@@ -881,13 +967,15 @@ function carStepped() {
   }
 
   if (celsius === state.car?.car?.climate?.set) carUi.temp = null;
-  else carDo('temperature', { celsius });
+  else carDo('temperature', { celsius, at: carUi.tempAt });
 }
 
 /** The limit dragged, or stepped by the arrows: said as it goes, sent once you let go of it. */
 function carSlide(slider) {
+  if (carCut()) return;
   carUi.ask = null; // of another limit
   carUi.limit = Number(slider.value);
+  carUi.limitAt = Date.now();
   slider.setAttribute('aria-valuetext', `${carUi.limit}%`);
   slider.closest('.uw').querySelector('.clim .upn').textContent = `${carUi.limit}%`;
   if (!carUi.sliding) carDraw(); // by its keys
@@ -900,12 +988,14 @@ function carSlid() {
 
   if (percent == null) return;
 
+  if (!carUi.sliding && carTooLate(carUi.limitAt)) return;
+
   if (carUi.sliding || state.car?.doing) {
     carUi.limitTimer = setTimeout(carSlid, 700);
     return;
   }
 
-  if (percent !== state.car?.car?.charge?.limit) return carDo('chargeLimit', { percent });
+  if (percent !== state.car?.car?.charge?.limit) return carDo('chargeLimit', { percent, at: carUi.limitAt });
   carUi.limit = null;
   carDraw();
 }
@@ -959,13 +1049,21 @@ $('#carp').addEventListener('pointerdown', event => {
   if (event.target.matches('.climit:not(:disabled)')) carUi.sliding = true;
 });
 
-for (const gone of ['pointerup', 'pointercancel']) {
-  addEventListener(gone, () => {
-    if (!carUi.sliding) return;
-    carUi.sliding = false;
-    setTimeout(carDraw); // what came meanwhile — after the press's click, which the card has to hear
-  });
-}
+addEventListener('pointerup', () => {
+  if (!carUi.sliding) return;
+  carUi.sliding = false;
+  setTimeout(carDraw); // what came meanwhile — after the press's click, which the card has to hear
+});
+
+// the drag taken away, not let go of: nothing is sent, and the limit is where it was
+addEventListener('pointercancel', () => {
+  if (!carUi.sliding) return;
+  carUi.sliding = false;
+  clearTimeout(carUi.limitTimer);
+  carUi.limit = null;
+  $('#carp')._drawn = null; // the slider moved by hand
+  carDraw();
+});
 
 // one of the cards over the bar (status-bar.js): a click anywhere else puts it away
 barCard('car', () => carUi.open && carClose(), ['carp', 'sbCar']);
@@ -1001,13 +1099,18 @@ const carSpan = () => (Object.hasOwn(CAR_SPANS, prefs.carDays) ? prefs.carDays :
 
 async function carDaysLoad() {
   const days = carSpan();
+  const { pick } = carUi;
 
+  carUi.daysAgain = carUi.daysBusy;
   if (carUi.daysBusy) return;
   carUi.daysBusy = true;
   carUi.daysFor = state.car?.readAt || 0;
+  carUi.daysOn = new Date().toDateString();
 
   try {
-    carUi.days = { days, ...(await api('GET', `/api/car/history?days=${days}`)) };
+    const history = await api('GET', `/api/car/history?days=${days}`);
+
+    if (pick === carUi.pick) carUi.days = { days, ...history };
   } catch {
     // the curve is what it was; the card beside it says what is wrong
   } finally {
@@ -1015,7 +1118,15 @@ async function carDaysLoad() {
   }
 
   carDaysDraw();
-  if (carSpan() !== days) carDaysLoad(); // the other picked meanwhile
+  if (carUi.daysAgain || carSpan() !== days || pick !== carUi.pick) carDaysLoad(); // another reading, span or car meanwhile
+}
+
+/** The clock's tick: how long it has slept, on the card; in the dialog the days' names, and another span at midnight. */
+function carAges() {
+  if (carUi.open) carDraw();
+  if (!$('#carDlg').open) return;
+  carDaysDraw();
+  if (carUi.daysOn !== new Date().toDateString()) carDaysLoad();
 }
 
 const CV = { w: 736, h: 206, x0: 4, x1: 704, y0: 10, y1: 180 };
@@ -1233,7 +1344,7 @@ function carRows() {
     return [{ name: 'Set up your Tesla', sub: ' — Settings › Tesla', fn: () => carSettings() }];
   }
 
-  const { car, can } = said;
+  const { car, can, pick } = said;
   const name = said.name || 'the car';
 
   /** @type {CarRow[]} */
@@ -1256,7 +1367,8 @@ function carRows() {
 
   if (!car?.charge) return rows;
   if (carWakes(said)) rows.push({ name: `Wake ${name}`, sub: ' — and read it again', fn: () => carWakeAsk() });
-  const does = (words, what) => rows.push({ name: words, fn: () => carDo(what) });
+  // of the car the row names: another picked since, it is looked at first
+  const does = (words, what) => rows.push({ name: words, fn: () => (pick === carUi.pick ? carDo(what) : carOpen()) });
 
   if (can.climate === 'on' && car.climate) {
     does(

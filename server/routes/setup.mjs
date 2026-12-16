@@ -120,6 +120,20 @@ export async function setupRoutes(req, res, url, path) {
       delete body.nectarSet;
     }
 
+    // and the car's, each part of it by its own keys
+    if (body.carSet && typeof body.carSet === 'object') {
+      const was = setup.car || {};
+
+      body.car = { ...was, ...body.carSet }; // null takes one away
+
+      for (const part of ['poll', 'alerts', 'controls']) {
+        if (body.carSet[part]) body.car[part] = { ...(was[part] || {}), ...body.carSet[part] };
+      }
+
+      for (const key of Object.keys(body.car)) if (body.car[key] === null) delete body.car[key];
+      delete body.carSet;
+    }
+
     const result = cleanSetup(body, true, toMake);
 
     if (result.error) return json(res, 400, { error: result.error });

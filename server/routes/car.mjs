@@ -8,6 +8,7 @@ import {
   chooseCar,
   homeGone,
   homeHere,
+  keptIsYours,
   loadCars,
   lookAtPublished,
   registerApp,
@@ -22,8 +23,8 @@ import { json, jsonBody, NEXT } from '../http.mjs';
 const POSTS = {
   '/api/car/open': () => carOpened(), // the card opened: what is old is asked again
   '/api/car/read': () => carAsk(), // ↻: the car itself, never by waking it
-  '/api/car/wake': () => carWake(), // a sleeping car woken, then read: 2¢ and up to a minute
-  '/api/car/act': body => carAct(body), // {do: climateOn | climateOff | temperature {celsius} | chargeStart | chargeStop | chargeLimit {percent} | windowsVent | windowsClose | lock | unlock, wake}
+  '/api/car/wake': body => carWake(body), // {car, at}: a sleeping car woken, then read: 2¢ and up to a minute
+  '/api/car/act': body => carAct(body), // {car: the `pick` it was pressed on, at: when, do: climateOn | climateOff | temperature {celsius} | chargeStart | chargeStop | chargeLimit {percent} | windowsVent | windowsClose | lock | unlock, wake}
   '/api/car/secret': body => keepSecret(body.secret), // kept in the state folder, never said again
   '/api/car/key': () => makeKey(), // a key pair, once
   '/api/car/key/look': () => lookAtPublished(), // what the key's address serves
@@ -41,10 +42,10 @@ export async function carRoutes(req, res, url, path) {
   if (req.method === 'GET' && path === '/api/car') return json(res, 200, carSummary());
 
   if (req.method === 'GET' && path === '/api/car/history') {
-    return json(res, 200, carHistory(url.searchParams.get('days')));
+    return json(res, 200, carHistory(url.searchParams.get('days'), keptIsYours()));
   }
 
-  if (req.method === 'GET' && path === '/api/car/log') return json(res, 200, carLog()); // the commands, and what came of each
+  if (req.method === 'GET' && path === '/api/car/log') return json(res, 200, carLog(keptIsYours())); // the commands, and what came of each
   if (req.method !== 'POST' || !Object.hasOwn(POSTS, path)) return NEXT;
 
   try {

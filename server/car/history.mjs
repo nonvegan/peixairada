@@ -1,14 +1,16 @@
 // The car's days (2026-12-07): each reading's battery and what the car was doing, in the board's own database, for the
 // curve, the drives and the charges of ⌥⌘H, and what this board asked of the car (2026-12-08): each command that went out,
 // and what came of it. Beside what ⌥⌘H shows, a reading keeps what has a history of its own: the range, the charger's
-// power, the tyres, the software. Never where the car was. Kept KEEP_DAYS, gone with a sign-out or another car.
-import { dbOpen, dropValue, migrate, scrubDb, stmt } from '../db.mjs';
+// power, the tyres, the software. Never where the car was. Kept KEEP_DAYS, gone with a sign-out or another car: whose they
+// are is beside them (`ownReads`), so one that could not be deleted at the time is at the next start.
+import { dbOpen, dropValue, keepValue, keptValue, migrate, scrubDb, stmt } from '../db.mjs';
 import { isCharging, isDriving } from './said.mjs';
 
 const DAY_MS = 86_400_000;
 const KEEP_DAYS = 365;
 const GAP_MS = 3 * 3600_000; // two readings further apart say nothing of what was between: a charge is not carried over it
 const HOLE_MS = 2 * 3600_000; // and the curve is dashed
+const NEAR_MS = 15 * 60_000; // what the car was seen at so lately, it is taken to be at still
 const ROAD_MS = 3600_000; // on the road at a reading, and at the next within this: one drive
 const LEAST_KM = 0.2; // less is a car moved over
 const LOG_MAX = 200; // commands a page is given, the newest
@@ -43,67 +45,133 @@ const STEPS = [
    ALTER TABLE car_reads ADD COLUMN version TEXT`,
 ];
 
-export const initCarStore = () => migrate('car', STEPS);
+let owed = false; // days to be deleted that could not be: none is read or written till they are
+let made = false; // the tables, all of them: one that failed leaves the car without its days, and nothing worse
+
+export const initCarStore = () => {
+  made = migrate('car', STEPS) === STEPS.length;
+};
+
+const ready = () => made && dbOpen() && !owed;
+const oldest = now => now - KEEP_DAYS * DAY_MS;
+
+/** Whose days they are from now on; another car's are deleted first. */
+export function ownReads(vin) {
+  if (!ready() || !vin) return;
+  const owner = keptValue('car-owner')?.value;
+
+  if (owner === vin) return;
+  if (owner && !forgetReads()) return;
+  keepValue('car-owner', vin);
+}
+
+/** What is past its year, gone: at the start and once a day, whether or not the car says anything. */
+export function pruneCar(now = Date.now()) {
+  if (!ready()) return;
+  stmt('DELETE FROM car_reads WHERE at < ?').run(oldest(now));
+  stmt('DELETE FROM car_acts WHERE at < ?').run(oldest(now));
+}
 
 export const doingOf = car => (isDriving(car) ? 'drive' : isCharging(car) ? 'charge' : '');
 
-/** A reading kept, under its battery's own time: Tesla's copy read again is the same one. What stayed from a reading before
- *  it (`mergeCar`) is not this one's. */
-export function noteRead(car, now = Date.now()) {
-  if (!dbOpen() || !car.charge) return;
-  const { charge } = car;
-  const climate = car.climate?.tempAt == null ? car.climate : null;
-  const tyres = (car.body?.tyresAt == null && car.body?.tyres) || [];
+/** What the car was at as it said this: by its own words, else on the road only where it was a moment before. */
+function doingThen(read, car) {
+  if (isCharging(read)) return 'charge';
+  if (read.drive) return doingOf(read);
+  return isDriving(car) && Math.abs(read.charge.at - car.drive.at) < NEAR_MS ? 'drive' : '';
+}
+
+/** A reading kept, under its battery's own time: Tesla's copy read again is the same one, and one of the car's own with that
+ *  time fills in what the copy had not. `read` is what was said, `car` all that is known (`mergeCar`): what stayed from a
+ *  reading before is not this one's. */
+export function noteRead(read, car, now = Date.now()) {
+  if (!ready() || !read.charge) return;
+  const { charge, climate, body } = read;
+  const tyres = body?.tyres || [];
 
   stmt(
     `INSERT INTO car_reads (at, pct, doing, added, odo, inside, outside, range_km, added_km, kw, tyre_fl, tyre_fr, tyre_rl, tyre_rr, version)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (at) DO NOTHING`,
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (at) DO UPDATE SET
+       doing = CASE doing WHEN '' THEN excluded.doing ELSE doing END, added = COALESCE(added, excluded.added),
+       odo = COALESCE(odo, excluded.odo), inside = COALESCE(inside, excluded.inside),
+       outside = COALESCE(outside, excluded.outside), range_km = COALESCE(range_km, excluded.range_km),
+       added_km = COALESCE(added_km, excluded.added_km), kw = COALESCE(kw, excluded.kw),
+       tyre_fl = COALESCE(tyre_fl, excluded.tyre_fl), tyre_fr = COALESCE(tyre_fr, excluded.tyre_fr),
+       tyre_rl = COALESCE(tyre_rl, excluded.tyre_rl), tyre_rr = COALESCE(tyre_rr, excluded.tyre_rr),
+       version = COALESCE(version, excluded.version)`,
   ).run(
     charge.at,
     charge.pct,
-    doingOf(car),
+    doingThen(read, car),
     charge.addedKwh ?? null,
-    (car.body?.odoAt == null ? car.body?.odoKm : null) ?? null,
+    body?.odoKm ?? null,
     climate?.inside ?? null,
     climate?.outside ?? null,
     charge.rangeKm ?? null,
     charge.addedKm ?? null,
-    isCharging(car) ? (charge.kw ?? null) : null,
+    isCharging(read) ? (charge.kw ?? null) : null,
     ...[0, 1, 2, 3].map(tyre => tyres[tyre] ?? null),
-    car.body?.version || null,
+    body?.version || null,
   );
 
-  stmt('DELETE FROM car_reads WHERE at < ?').run(now - KEEP_DAYS * DAY_MS);
+  stmt('DELETE FROM car_reads WHERE at < ?').run(oldest(now));
 }
 
+/** Whether the plug was out between a charge's last count and this reading. */
+const pulled = (plug, row) =>
+  row.doing === 'drive' ||
+  (row.added != null && row.added < plug.took - 0.05) ||
+  (row.odo != null && row.odo > plug.odo + LEAST_KM);
+
+const more = (last, row) => last.added != null && row.added != null && row.added > last.added;
+
 /** What the car took between two readings on: `{from, to, pctFrom, pctTo, kwh, kw}` a charge, kwh null for one seen only by
- *  what it left, kw the most it was seen to take — pure. */
+ *  what it left, kw the most it was seen to take — pure. The car counts what it took from the plug in: one that goes on
+ *  after a pause, not driven meanwhile and its count no lower, is told what it took since (`base`). */
 export function chargesIn(rows) {
   const charges = [];
   let open = null;
+  let plug = null; // the last one's count, while it may be the same plug still: {took, odo}
 
   for (const [index, row] of rows.entries()) {
     const last = rows[index - 1];
     const near = last && row.at - last.at <= GAP_MS;
 
+    if (plug && pulled(plug, row)) plug = open = null;
     if (open && (!near || (row.doing !== 'charge' && last.doing !== 'charge'))) open = null;
 
-    if (row.doing === 'charge' || (near && last.doing === 'charge' && row.pct > last.pct)) {
+    if (row.doing === 'charge' || (near && last.doing === 'charge' && (row.pct > last.pct || more(last, row)))) {
       if (!open) {
-        open = { from: row.at, to: row.at, pctFrom: row.pct, pctTo: row.pct, kwh: row.added, kw: null };
+        open = {
+          from: row.at,
+          to: row.at,
+          pctFrom: row.pct,
+          pctTo: row.pct,
+          kwh: null,
+          kw: null,
+          base: plug?.took ?? 0,
+        };
+
         charges.push(open);
       }
 
       open.to = row.at;
       open.pctTo = Math.max(open.pctTo, row.pct);
-      if (row.added != null) open.kwh = Math.max(open.kwh ?? 0, row.added); // the car counts from the plug in
+
+      if (row.added != null) {
+        open.kwh = Math.max(open.kwh ?? 0, row.added - open.base);
+        plug = { took: Math.max(plug?.took ?? 0, row.added), odo: row.odo ?? plug?.odo ?? Infinity };
+      }
+
       if (row.kw > 0) open.kw = Math.max(open.kw ?? 0, row.kw);
     } else if (last && row.doing === '' && row.pct > last.pct + 1 && last.doing !== 'charge') {
-      charges.push({ from: last.at, to: row.at, pctFrom: last.pct, pctTo: row.pct, kwh: null, kw: null });
+      charges.push({ from: last.at, to: row.at, pctFrom: last.pct, pctTo: row.pct, kwh: null, kw: null, base: 0 });
     }
   }
 
-  return charges.filter(charge => charge.pctTo > charge.pctFrom || charge.kwh > 0.1);
+  return charges
+    .filter(charge => charge.pctTo > charge.pctFrom || charge.kwh > 0.1)
+    .map(({ base: _base, kwh, ...charge }) => ({ ...charge, kwh: kwh == null ? null : Math.round(kwh * 10) / 10 }));
 }
 
 /** Each reading's odometer, or null. A car that charges stands: what it says at a charge's end it said at its beginning,
@@ -229,19 +297,23 @@ function kwhPerKm() {
   return perKm > 0.08 && perKm < 0.6 ? perKm : null;
 }
 
-/** The last `days` as the page draws them: the points, the drives, the charges. */
-export function carHistory(days, now = Date.now()) {
+/** The last `days` as the page draws them: the points, the drives, the charges. None while nobody can say that they are
+ *  `yours`. */
+export function carHistory(days, yours = true, now = Date.now()) {
   const span = Math.min(Math.max(Number(days) || 1, 1), KEEP_DAYS) * DAY_MS;
   const from = now - span;
 
-  if (!dbOpen()) return { from, to: now, points: [], charges: [], drives: [], km: null };
+  if (!yours || !ready()) return { from, to: now, points: [], charges: [], drives: [], km: null };
 
   // from the one before the span, as the curve comes in from somewhere — and, for what it drove, from the last one before it
   // that knew the odometer, parked
-  const start = Math.min(
-    stmt('SELECT MAX(at) AS at FROM car_reads WHERE at < ?').get(from).at ?? from,
-    stmt("SELECT MAX(at) AS at FROM car_reads WHERE at < ? AND odo IS NOT NULL AND doing <> 'drive'").get(from).at ??
-      from,
+  const start = Math.max(
+    oldest(now),
+    Math.min(
+      stmt('SELECT MAX(at) AS at FROM car_reads WHERE at < ?').get(from).at ?? from,
+      stmt("SELECT MAX(at) AS at FROM car_reads WHERE at < ? AND odo IS NOT NULL AND doing <> 'drive'").get(from).at ??
+        from,
+    ),
   );
 
   const all = stmt(
@@ -290,7 +362,7 @@ export function carHistory(days, now = Date.now()) {
 
 /** A command that went out: `came` done · refused (`words` why) · unsure, `woke` whether the car was asked up for it. */
 export function noteAct({ at, what, value = null, came, words = null, woke }) {
-  if (!dbOpen()) return;
+  if (!ready()) return;
 
   stmt('INSERT INTO car_acts (at, what, value, came, words, woke) VALUES (?, ?, ?, ?, ?, ?)').run(
     at,
@@ -301,33 +373,50 @@ export function noteAct({ at, what, value = null, came, words = null, woke }) {
     woke ? 1 : 0,
   );
 
-  stmt('DELETE FROM car_acts WHERE at < ?').run(at - KEEP_DAYS * DAY_MS);
+  stmt('DELETE FROM car_acts WHERE at < ?').run(oldest(at));
 }
 
 const actOut = ({ woke, ...act }) => ({ ...act, woke: !!woke });
 
-/** The commands, the newest first. */
-export const carLog = () => ({
+/** The commands, the newest first; none but `yours`, the same. */
+export const carLog = (yours = true) => ({
   days: KEEP_DAYS,
-  acts: dbOpen()
-    ? stmt('SELECT id, at, what, value, came, words, woke FROM car_acts ORDER BY id DESC LIMIT ?')
-        .all(LOG_MAX)
-        .map(actOut)
-    : [],
+  acts:
+    yours && ready()
+      ? stmt('SELECT id, at, what, value, came, words, woke FROM car_acts WHERE at >= ? ORDER BY id DESC LIMIT ?')
+          .all(oldest(Date.now()), LOG_MAX)
+          .map(actOut)
+      : [],
 });
 
 export function lastAct() {
   const act =
-    dbOpen() && stmt('SELECT id, at, what, value, came, words, woke FROM car_acts ORDER BY id DESC LIMIT 1').get();
+    ready() &&
+    stmt('SELECT id, at, what, value, came, words, woke FROM car_acts WHERE at >= ? ORDER BY id DESC LIMIT 1').get(
+      oldest(Date.now()),
+    );
 
   return act ? actOut(act) : null;
 }
 
-/** All of it, off the disk too. */
+/** All of it, off the disk too. False when it could not be, with no database, or its tables not as they should be: it is
+ *  owed, whose they were is still said, and nothing of it is shown. */
 export function forgetReads() {
-  dropValue('car');
-  if (!dbOpen()) return;
-  stmt('DELETE FROM car_reads').run();
-  stmt('DELETE FROM car_acts').run();
+  owed = true;
+
+  try {
+    if (!dbOpen()) return false;
+    dropValue('car');
+    if (!made) return false;
+    stmt('DELETE FROM car_reads').run();
+    stmt('DELETE FROM car_acts').run();
+    dropValue('car-owner');
+  } catch (error) {
+    console.error('[peixairada] the car: its days were not deleted —', error.message);
+    return false;
+  }
+
+  owed = false;
   scrubDb();
+  return true;
 }

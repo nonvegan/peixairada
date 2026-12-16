@@ -13,7 +13,7 @@
 import { dirname, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { waitFor } from '../../lib/testserver.mjs';
-import { DOMAIN } from '../../lib/testcar.mjs';
+import { DOMAIN, press } from '../../lib/testcar.mjs';
 import { startFakeTesla, VIN } from '../fakes/faketesla.mjs';
 
 const tesla = await startFakeTesla();
@@ -667,7 +667,7 @@ export default async function (ctx) {
 
   out.stops = await buttons();
   assert.deepEqual(out.stops, ['Climate Off', 'Windows Closed', 'Doors Locked'], 'the charge off the card');
-  assert.equal((await ctx.server.post('/api/car/act', { do: 'chargeStart' })).status, 409, 'nor from anywhere else');
+  assert.equal((await press(ctx.server, 'chargeStart')).status, 409, 'nor from anywhere else');
   await ctx.settle();
   await ctx.shot('06-three', await cardBox());
   await stop('Windows', 'use');
@@ -742,7 +742,7 @@ export default async function (ctx) {
   assert.equal(await ctx.evaluate(`document.querySelectorAll('#carDlg [data-do]').length`), 0, 'nothing to press here');
   await ctx.shot('06-log', await rect('#carDlg'));
   // one more while it is open, from another page: in it at once
-  await ctx.server.post('/api/car/act', { do: 'lock' });
+  await press(ctx.server, 'lock');
 
   await ctx.waitFor(`document.querySelectorAll('#carDays .clog li').length === 7`, {
     what: 'the next one, in the log',

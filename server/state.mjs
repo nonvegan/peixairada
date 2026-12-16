@@ -249,8 +249,10 @@ export function setLunchDay(value) {
   lunchDay = value;
 }
 
-// The car (2026-12-07; server/car/car.mjs): which of the account's, where home is, and the app as last registered at Tesla.
-export let carKept = { vin: null, home: null, registered: null };
+// The car (2026-12-07; server/car/car.mjs): which of the account's, where home is, and the app as last registered at Tesla;
+// `proof`: `wait` till Tesla has said that this sign-in's account has that car, `gone` when it says it has not; `owed`: its
+// days are still to be deleted, the database having been shut as they should have been.
+export let carKept = { vin: null, home: null, registered: null, proof: null, owed: false, who: null, login: null };
 
 export function setCarKept(value) {
   carKept = value;
@@ -371,12 +373,16 @@ export function loadState() {
     }
 
     if (st.car && typeof st.car === 'object') {
-      const { vin, home, registered } = st.car;
+      const { vin, home, registered, proof, owed, who, login } = st.car;
 
       carKept = {
         vin: typeof vin === 'string' ? vin : null,
         home: Number.isFinite(home?.lat) && Number.isFinite(home?.lon) ? { lat: home.lat, lon: home.lon } : null,
         registered: registered && typeof registered === 'object' ? registered : null,
+        proof: ['wait', 'gone'].includes(proof) ? proof : null,
+        owed: owed === true,
+        who: typeof who === 'string' ? who : null, // whose car, home and days they are
+        login: Number.isSafeInteger(login) ? login : null, // the sign-in (its `at`) Tesla said has the car
       };
     }
   } catch (error) {

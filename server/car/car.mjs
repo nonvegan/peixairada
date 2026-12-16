@@ -6,15 +6,20 @@
 // every 2: each yours to set. What the copy says of a charge begun or a road gone has the car asked at once (the copy
 // never says where it is). A press of ↻ asks the car, asleep or not, and an asleep one is left so.
 // The month's calls are counted against what Tesla takes off the bill ($10) and held to the month's line (`paceWait`);
-// at its end the board reads only when you ask.
+// at its end the board reads only when you ask, and so it does while it cannot write that count down.
+// What is picked has a name of its own (`held.pick`), another at every sign-in and every pick: a press says which it was
+// of, and an answer of one before is nobody's. Signed in anew, nothing is read or asked of the car till Tesla has said
+// that this account has it (`carKept.proof`); another account's starts with nothing of the last one's.
 // Kept: the car you picked and your home in the state file, the last reading, what was said and the month's count in the
-// database — none of it in the setup file. The page gets neither the VIN nor a place: *home*, *away*, how far.
-import { dropValue, keepValue, keptValue } from '../db.mjs';
+// database — none of it in the setup file. The page gets neither the VIN nor where the car is: *home*, *away*, how far, and
+// the name of where you told it to take you.
+import { createHmac, randomBytes } from 'node:crypto';
+import { dbOpen, keepValue, keptValue } from '../db.mjs';
 import { nativeNotify } from '../notify.mjs';
 import { setup } from '../setup.mjs';
 import { broadcast, sseClients } from '../sse.mjs';
 import { carKept, notificationsOn, saveState, setCarKept } from '../state.mjs';
-import { forgetReads, lastAct, noteRead } from './history.mjs';
+import { forgetReads, lastAct, noteRead, ownReads, pruneCar } from './history.mjs';
 import {
   CAR_PARTS,
   carAlerts,
@@ -28,9 +33,11 @@ import {
   monthOf,
   movedSince,
   paceWait,
+  placeless,
   PRICES,
   readCar,
   spentOf,
+  stood,
   VIN_RE,
   whereIs,
 } from './said.mjs';
@@ -51,6 +58,7 @@ import {
   teslaHears,
   teslaLogout,
   teslaReset,
+  teslaStop,
 } from './tesla.mjs';
 
 export const MIN_MS = Number(process.env.CAR_MIN_MS || 60_000); // a minute, for the intervals set in them (the tests' is short)
@@ -61,6 +69,8 @@ const FRESH_MIN = 15; // a part of the copy this new is of a car still up
 const NAP_MIN = 20; // and one with nothing newer than this is taken for asleep, when Tesla does not say
 const OPEN_MIN = 1; // the card opened asks again what is older than this
 const GONE_KM = 3; // range lost since the car itself was asked: it may have been driven
+const WISH_MIN = 10; // what a command should have come to is shown so long without the car's own word
+const DAY_MS = 86_400_000;
 const COPYLESS_MIN = 30; // what only the car can say, awake and parked: never asked more often, or it would not sleep
 
 // ---- the setup ------------------------------------------------------------------------------------------------------------
@@ -174,7 +184,11 @@ const controlsOf = () => ({ ...CONTROLS, ...setup.car?.controls });
 const budgetOf = () => setup.car?.budget ?? BUDGET;
 
 // ---- what is held ---------------------------------------------------------------------------------------------------------
+const newPick = () => randomBytes(8).toString('hex');
+
 export const held = {
+  pick: newPick(), // what is picked, as the page says it back with a press
+  wishes: [], // what the commands done should come to, till the car says so: {part, says, change, at, until}
   now: null, // the car as last known (`mergeCar`)
   src: null, // who said it last: car · copy
   readAt: 0, // the last answer
@@ -183,8 +197,13 @@ export const held = {
   liveKm: null, // the range it gave then
   awake: null, // true · false · null, not known
   upAt: 0, // when it was last known to be up
+  downAt: 0, // and when it was last found asleep
   parkedAt: 0, // when it was last seen to stop
   reading: null, // the one reading in flight
+  readingHow: '', // and what it is for
+  proving: false, // the account asked whether the car picked is its own
+  uncounted: false, // the month's count could not be written down
+  prunedAt: 0,
   soonAt: 0, // one asked for ahead of its time: after a command
   noCopy: false, // Tesla keeps none for this car
   error: null, // {why, words}
@@ -196,11 +215,15 @@ export const held = {
   fleet: null, // {vin, signed, paired, at}: whether this car wants signed commands, and knows the app's key
   published: null, // the key's address as last looked at: {is, words}
   stoppedHere: 0, // the board's own stop of a charge
+  switched: 0, // moves with each change of what may be pressed: one under way is of the switches it was pressed under
   doing: null, // a control under way: {what, step}
   said: '',
 };
 
 const FRESH = {
+  wishes: [],
+  reading: null, // another's: it ends by itself, and says nothing
+  readingHow: '',
   now: null,
   src: null,
   readAt: 0,
@@ -209,6 +232,7 @@ const FRESH = {
   liveKm: null,
   awake: null,
   upAt: 0,
+  downAt: 0,
   parkedAt: 0,
   soonAt: 0,
   noCopy: false,
@@ -219,21 +243,34 @@ const FRESH = {
   stoppedHere: 0,
 };
 
-const forget = () => Object.assign(held, FRESH, { marks: {} });
+const forget = () => Object.assign(held, FRESH, { wishes: [], marks: {}, pick: newPick() });
 
 const isOn = () => !!setup.car && !setup.car.off;
 
 /** The car picked, if it is this account's. */
 export const vinNow = () => (VIN_RE.test(carKept.vin || '') ? carKept.vin : null);
 
-const ready = () => isOn() && !!signedIn() && !!vinNow();
+/** Whether this sign-in's account is the one it was picked by, and known to have it. */
+function proven() {
+  const login = signedIn();
+
+  return !!login && !!vinNow() && !carKept.proof && login.at === carKept.login && (login.who ?? null) === carKept.who;
+}
+
+/** Whether what is kept of it (its days, the log, your home) is the one's who is signed in, for all Tesla has said. */
+export const keptIsYours = () => proven();
+
+/** What a press has to say back: the car picked, and the switches as they were drawn. */
+export const pickSaid = () => `${held.pick}.${held.switched}`;
+
+const ready = () => isOn() && keptIsYours();
 
 const keepCar = () => {
-  const { now, src, readAt, liveAt, liveKm, awake, upAt, parkedAt, marks, fleet } = held;
+  const { now, src, readAt, liveAt, liveKm, awake, upAt, downAt, parkedAt, marks, fleet } = held;
 
   keepValue(
     'car',
-    JSON.stringify({ vin: vinNow(), now, src, readAt, liveAt, liveKm, awake, upAt, parkedAt, marks, fleet }),
+    JSON.stringify({ vin: vinNow(), now, src, readAt, liveAt, liveKm, awake, upAt, downAt, parkedAt, marks, fleet }),
   );
 };
 
@@ -244,18 +281,54 @@ function meterNow(now = Date.now()) {
   return held.meter;
 }
 
+/** The count written down; false when it could not be, and then nothing is asked by itself. */
+function keepMeter() {
+  try {
+    keepValue('car-meter', JSON.stringify(held.meter));
+    held.uncounted = !dbOpen();
+  } catch (error) {
+    if (!held.uncounted) console.error('[peixairada] the car: the month’s count was not kept —', error.message);
+    held.uncounted = true;
+  }
+
+  return !held.uncounted;
+}
+
+/** The days deleted, now or as soon as they can be. */
+function dropDays() {
+  const owed = !forgetReads();
+
+  if (owed !== !!carKept.owed) {
+    setCarKept({ ...carKept, owed });
+    saveState();
+  }
+}
+
 /** The last server's car and the month's count, at the boot, after the state file and the database. */
 export function carBoot() {
   teslaHears({
-    onSpend(kind) {
+    onSpend(kind, auto = false) {
       const meter = meterNow();
 
       meter[kind] = (meter[kind] || 0) + 1;
       meter.from ||= Date.now();
-      keepValue('car-meter', JSON.stringify(meter));
+
+      const back = () => {
+        meter[kind] = Math.max(0, meter[kind] - 1);
+        keepMeter();
+      };
+
+      if (!keepMeter() && auto) {
+        back();
+        throw failure(409, 'held', 'the month’s count cannot be written down');
+      }
+
+      return back;
     },
-    onChange(what) {
-      if (what === 'in') signInCame();
+    mayRead: () => !held.uncounted && spentOf(meterNow()) + PRICES.read <= budgetOf() + 1e-9,
+    onChange(what, who) {
+      if (what === 'in') signInCame(who);
+      if (what === 'who' && who && !carKept.who) nowOf(who);
       sayCar();
     },
   });
@@ -268,21 +341,38 @@ export function carBoot() {
     }
   };
 
-  const car = read('car');
+  held.uncounted = !dbOpen();
+  if (carKept.owed) dropDays();
   const meter = read('car-meter');
 
   if (isObject(meter) && typeof meter.month === 'string') held.meter = meter;
-  if (!isObject(car) || car.vin !== vinNow() || !isObject(car.now)) return;
-  const { now, src, readAt, liveAt, liveKm = null, awake, upAt, parkedAt, marks, fleet } = car;
+  const login = signedIn();
+
+  // another's sign-in, written down as the board stopped: before anything of the last one's is read
+  if (login && carKept.who && login.who !== carKept.who) return signInCame(login.who);
+
+  // all of it kept by a board from before it said whose: Tesla has to say that this account has the car
+  if (login?.who && !carKept.who) nowOf(login.who);
+  // nor is a sign-in made as the board stopped one that Tesla has said has the car
+  if (login && vinNow() && login.at !== carKept.login) setProof('wait');
+
+  ownReads(vinNow());
+  pruneCar();
+  held.prunedAt = Date.now();
+  const car = read('car');
+
+  if (!isObject(car) || car.vin !== vinNow()) return;
+  const { now, src, readAt, liveAt, liveKm = null, awake, upAt, downAt, parkedAt, marks, fleet } = car;
 
   Object.assign(held, {
-    now,
+    now: isObject(now) ? now : null, // found asleep before it was ever read: that alone
     src,
-    readAt,
-    liveAt,
+    readAt: readAt || 0,
+    liveAt: liveAt || 0,
     liveKm,
     awake,
     upAt: upAt || 0,
+    downAt: downAt || (awake === false && readAt) || 0,
     parkedAt,
     marks: marks || {},
     fleet,
@@ -300,19 +390,53 @@ const newestOf = car => Math.max(0, ...CAR_PARTS.map(part => car?.[part]?.at || 
 
 /** Up, asleep (false) or not known (null), as just heard. */
 export function setAwake(is) {
+  const slept = is === false && held.awake !== false;
+
   held.awake = is;
   if (is) held.upAt = Date.now();
+  if (is === false) held.downAt = Date.now();
+  if (slept) keepCar(); // over a restart too, whether or not there is a reading after it
 }
 
 /** Since when it sleeps, near enough (2026-12-08): it was up at its last word, or when it was last seen to be, and has not
  *  been since. 0 while it does not. */
-const asleepAt = () => (held.awake === false ? Math.max(held.upAt, newestOf(held.now)) : 0);
+const asleepAt = () =>
+  held.awake === false ? Math.min(held.downAt || Infinity, Math.max(held.upAt, newestOf(held.now))) : 0;
+
+/** A wish the car has spoken on since: done or not, it is as it says. */
+const answered = (wish, read) => read[wish.part]?.at >= wish.at && read[wish.part][wish.says] != null;
+
+/** The car as it should be by now, after what was asked of it; what the car has not said yet is in its part's `guess`. */
+function asWished(car) {
+  const now = Date.now();
+  const out = { ...car };
+
+  for (const { part, says, change, until } of held.wishes) {
+    if (!out[part] || now >= until) continue;
+    out[part] = { ...out[part], ...change(out[part]), guess: [...(out[part].guess || []), says] };
+  }
+
+  return out;
+}
+
+/** What a command done should come to: {part, says: the word of it the car has to say, change: the part → what changes}. */
+export function wish(one) {
+  const now = Date.now();
+
+  held.wishes = held.wishes.filter(other => other.part !== one.part || other.says !== one.says);
+  held.wishes.push({ ...one, at: now, until: now + WISH_MIN * MIN_MS });
+}
 
 /** A reading taken in: what calls you, the day's curve, the pages told. */
-function take(read, src) {
+function take(said, src) {
   const now = Date.now();
-  const was = held.now;
-  const car = mergeCar(was, read);
+  const shown = allowed('place'); // a sign-in that does not say it any more: what it said before goes too
+  const read = shown ? said : placeless(said);
+  const was = shown ? held.now : placeless(held.now);
+  const merged = mergeCar(was, read);
+  const car = held.awake === false && isDriving(merged) ? stood(merged) : merged;
+
+  held.wishes = held.wishes.filter(one => now < one.until && !answered(one, read));
 
   if (was && isDriving(was) && !isDriving(car)) held.parkedAt = car.drive.at;
 
@@ -338,8 +462,13 @@ function take(read, src) {
     carAlert(alert);
   }
 
-  noteRead(car, now);
-  keepCar();
+  // what is not written down is not lost sight of either: the car is as it was read
+  try {
+    noteRead(read, car, now);
+    keepCar();
+  } catch (error) {
+    console.error('[peixairada] the car: a reading was not kept —', error.message);
+  }
 }
 
 function carAlert({ heading, title, snippet }) {
@@ -357,57 +486,73 @@ function carAlert({ heading, title, snippet }) {
   if (notificationsOn) nativeNotify(heading, title, snippet);
 }
 
-/** The car itself. Asleep, it says nothing and is left so: false. */
-async function readLive(vin) {
+/** The car itself. Asleep, it says nothing and is left so: false. `mine`: whether it is still the one picked; `auto`: read
+ *  by the board itself, for the month's money. */
+async function readLive({ vin, mine, auto }) {
   const parts = [...PARTS_ASKED, ...(allowed('place') ? ['location_data'] : [])];
 
   try {
     const answer = await teslaAsk(
       'GET',
       vehiclePath(vin, `/vehicle_data?endpoints=${encodeURIComponent(parts.join(';'))}`),
+      { auto, check: () => checkMine(mine) },
     );
 
-    if (vin !== vinNow()) return true; // another car picked meanwhile
+    if (!mine()) return true; // another car picked meanwhile
     setAwake(true);
     take(readCar(answer), 'car');
     return true;
   } catch (error) {
     if (error.why !== 'asleep') throw error;
-    if (vin === vinNow()) setAwake(false);
+    if (mine()) setAwake(false);
     return false;
   }
 }
 
+function checkMine(mine) {
+  if (!mine()) throw failure(409, 'late', 'another car was picked meanwhile');
+}
+
 /** Tesla's copy. False when it keeps none. */
-async function readCopy(vin) {
+async function readCopy({ vin, mine, auto }) {
   let answer;
 
   try {
-    answer = await teslaAsk('GET', vehiclePath(vin, '/vehicle_data_cached'));
+    answer = await teslaAsk('GET', vehiclePath(vin, '/vehicle_data_cached'), { auto, check: () => checkMine(mine) });
   } catch (error) {
     if (error.why !== 'none') throw error;
-    held.noCopy = true;
+    if (mine()) held.noCopy = true;
     return false;
   }
 
-  if (vin !== vinNow()) return true;
+  if (!mine()) return true;
   held.noCopy = false;
   const read = readCar(answer);
 
+  // found asleep once, or by this very copy: where it does not say when it charged or drove, that may be before it slept,
+  // and what is known stays
+  const slept = !!held.downAt || (!!read.state && read.state !== 'online');
+
+  if (slept && read.undated.charge) read.charge = null;
+  if (slept && read.undated.drive) read.drive = null;
+
   if (read.state) setAwake(read.state === 'online');
-  else setAwake(Date.now() - newestOf(read) < NAP_MIN * MIN_MS ? null : false);
+  // found asleep, and nothing in the copy says that it is of after that: asleep still, whatever it was at
+  else if (held.awake !== false || read.toldAt > held.downAt) {
+    setAwake(Date.now() - newestOf(read) < NAP_MIN * MIN_MS ? null : false);
+  }
 
   take(read, 'copy');
   return true;
 }
 
 /** No copy at Tesla: whether the car is up, and then the car — not so often that it stays up for it. */
-async function readCopyless(vin) {
-  const answer = await teslaAsk('GET', vehiclePath(vin));
+async function readCopyless(of) {
+  const answer = await teslaAsk('GET', vehiclePath(of.vin), { auto: of.auto, check: () => checkMine(of.mine) });
 
-  if (vin !== vinNow()) return;
+  if (!of.mine()) return;
   setAwake(answer?.state === 'online');
-  if (held.awake && Date.now() - held.liveAt >= COPYLESS_MIN * MIN_MS) await readLive(vin);
+  if (held.awake && Date.now() - held.liveAt >= COPYLESS_MIN * MIN_MS) await readLive(of);
 }
 
 /** What Tesla's copy just said of a car that is up: it charges, or it goes or has been somewhere, and only it says the rest.
@@ -417,10 +562,12 @@ function worthAsking(was) {
   const fresh = part => !!car[part] && Date.now() - car[part].at < FRESH_MIN * MIN_MS;
 
   if (held.awake === false) return false;
-  if (isCharging(car) && fresh('charge')) return true;
+  if (chargesNow(car) && fresh('charge')) return true;
   if (!fresh('body')) return false;
   if (car.body.inside) return true;
-  if (fresh('charge') && held.liveKm != null && held.liveKm - car.charge.rangeKm >= GONE_KM) return true;
+  const gone = held.liveKm == null || car.charge?.rangeKm == null ? 0 : held.liveKm - car.charge.rangeKm;
+
+  if (fresh('charge') && car.charge.at > held.downAt && gone >= GONE_KM) return true;
   // open when the car last said, and only it can say they were shut since
   if (car.body.windows && car.body.windowsAt && Date.now() - held.liveAt >= COPYLESS_MIN * MIN_MS) return true;
   const rolled = was?.body?.odoKm != null && car.body.odoKm != null && car.body.odoKm > was.body.odoKm + 0.1;
@@ -428,47 +575,60 @@ function worthAsking(was) {
   return rolled || (allowed('place') && (!car.drive?.place || movedSince(car)));
 }
 
-/** One reading: `auto` by the clock, `open` the card opened, `ask` ↻ pressed, `after` a command. One at a time. */
+/** One reading: `auto` by the clock, `open` the card opened, `ask` ↻ pressed, `after` a command. One at a time; one that has
+ *  to be the car's own word comes after a look at the copy that is under way, not instead of it. */
 export function carRead(how) {
   if (!ready()) return Promise.resolve();
-  if (held.reading) return held.reading;
-  const vin = vinNow();
+  const { pick } = held;
+
+  if (held.reading) {
+    return forPress(how) && !forPress(held.readingHow)
+      ? held.reading.then(() => pick === held.pick && carRead(how))
+      : held.reading;
+  }
+
   const was = held.now;
+  const of = { vin: vinNow(), mine: () => pick === held.pick, auto: !forPress(how) };
 
   held.triedAt = Date.now();
-  held.soonAt = 0;
+  held.readingHow = how;
+  if (forPress(how)) held.soonAt = 0;
 
-  held.reading = (async () => {
+  const reading = (async () => {
+    await null; // `held.reading` is this one by then
+
     try {
-      const up = isDriving(was) || isCharging(was);
-      const live = how === 'ask' || how === 'after' || up || (how === 'open' && held.awake !== false);
+      const up = held.awake !== false && (goesNow(was) || chargesNow(was));
+      const live = forPress(how) || up || (how === 'open' && held.awake !== false);
 
-      if (!live || !(await readLive(vin))) {
-        if (!held.noCopy || how !== 'auto') await readCopy(vin);
+      if (!live || !(await readLive(of))) {
+        if (!held.noCopy || how !== 'auto') await readCopy(of);
 
-        if (held.noCopy && !live) await readCopyless(vin);
-        else if (!live && held.now && worthAsking(was)) await readLive(vin);
+        if (of.mine()) {
+          if (held.noCopy && !live) await readCopyless(of);
+          else if (!live && held.now && worthAsking(was)) await readLive(of);
+        }
       }
 
-      held.error = null;
-      held.fails = 0;
-      held.pauseUntil = 0;
+      if (of.mine()) Object.assign(held, { error: null, fails: 0, pauseUntil: 0 });
     } catch (error) {
-      readFailed(error);
+      if (of.mine()) readFailed(error, how);
     } finally {
-      held.reading = null;
+      if (held.reading === reading) held.reading = null;
       sayCar();
     }
   })();
 
+  held.reading = reading;
   sayCar();
-  return held.reading;
+  return reading;
 }
 
 // what time alone does not mend: asked again in an hour, or once the setup or the sign-in moves
 const STUCK = new Set(['scope', 'region', 'register', 'billing']);
 
-function readFailed(error) {
+function readFailed(error, how = '') {
+  if (['off', 'late', 'held'].includes(error.why)) return; // nothing went wrong: it was not to be asked any more
   if (!error.why) console.error('[peixairada] the car:', error);
   held.error = { why: error.why || 'board', words: error.why ? error.message : 'the board failed here' };
   held.fails++;
@@ -480,14 +640,19 @@ function readFailed(error) {
       : Math.min(MIN_MS * 2 ** (held.fails - 1), 30 * MIN_MS);
 
   held.pauseUntil = Date.now() + wait;
+  if (how === 'after' && held.fails < 4) held.soonAt = held.pauseUntil; // what the command came to is still to be read
 }
+
+// at it by its own word, said since it was last found asleep: what it did before that is over
+const goesNow = car => isDriving(car) && car.drive.at > held.downAt;
+const chargesNow = car => isCharging(car) && car.charge.at > held.downAt;
 
 /** How long between two readings as things stand, in ms. */
 function everyMs() {
   const poll = pollOf();
 
-  if (isDriving(held.now) && held.awake !== false) return poll.driving * MIN_MS;
-  if (isCharging(held.now) && held.awake !== false) return poll.charging * MIN_MS;
+  if (held.awake !== false && goesNow(held.now)) return poll.driving * MIN_MS;
+  if (held.awake !== false && chargesNow(held.now)) return poll.charging * MIN_MS;
   return (sseClients.size ? poll.open : poll.shut) * MIN_MS;
 }
 
@@ -505,10 +670,23 @@ function dueAt() {
   return held.soonAt ? Math.min(due, held.soonAt) : due;
 }
 
+/** What a press wants, or a command's end: the car itself, whatever the month has left. */
+const forPress = how => how === 'ask' || how === 'after';
+
 export function carTick(now = Date.now()) {
+  if (now - held.prunedAt > DAY_MS) {
+    held.prunedAt = now;
+    pruneCar(now);
+  }
+
+  const proves = isOn() && signedIn() && vinNow() && carKept.proof === 'wait' && now >= held.pauseUntil;
+
+  if (proves && !(held.uncounted && !keepMeter()) && spentOf(meterNow(now)) < budgetOf()) prove(true);
   if (!ready() || held.reading || held.doing || now < held.pauseUntil || now < dueAt()) return;
-  if (!held.soonAt && paceWait(meterNow(now), budgetOf(), now) > 0) return; // after a command, the reading is the command's
-  carRead(held.soonAt ? 'after' : 'auto');
+  const after = !!held.soonAt && now >= held.soonAt; // the reading is the command's
+
+  if (!after && ((held.uncounted && !keepMeter()) || paceWait(meterNow(now), budgetOf(), now) > 0)) return;
+  carRead(after ? 'after' : 'auto');
 }
 
 /** The card opened: what is older than a minute asked again — a sleeping car's copy as by the clock. */
@@ -518,6 +696,7 @@ export async function carOpened() {
 
   if (
     old < (held.awake === false ? pollOf().open : OPEN_MIN) * MIN_MS ||
+    held.uncounted ||
     paceWait(meterNow(), budgetOf(), Date.now())
   ) {
     return;
@@ -530,7 +709,8 @@ export async function carOpened() {
 export function carPicked() {
   if (!isOn()) throw failure(409, 'off', 'the car is off on the board — Settings › Tesla');
   if (!signedIn()) throw failure(409, 'signin', 'not signed in to Tesla — Settings › Tesla');
-  if (!vinNow()) throw failure(409, 'nocar', 'no car picked — Settings › Tesla');
+  if (!vinNow() || carKept.proof === 'gone') throw failure(409, 'nocar', 'no car picked — Settings › Tesla');
+  if (!proven()) throw failure(409, 'wait', 'Tesla has not said yet that this account has the car — a moment');
   return vinNow();
 }
 
@@ -541,34 +721,54 @@ export async function carAsk() {
 }
 
 // ---- the account's cars ---------------------------------------------------------------------------------------------------
-/** The cars the account has; the only one is the one, unless another was picked. */
-export async function loadCars() {
-  const answer = await teslaAsk('GET', '/api/1/vehicles');
+/** The cars the account has; the only one is the one, unless one was picked: that one gone from the list, nothing is read
+ *  or deleted till you pick another, or it is back. */
+export async function loadCars({ auto = false } = {}) {
+  const login = signedIn()?.at;
+  const answer = await teslaAsk('GET', '/api/1/vehicles', { auto });
 
-  held.cars = (Array.isArray(answer) ? answer : [])
-    .filter(car => VIN_RE.test(car?.vin || ''))
-    .slice(0, 50)
-    .map(car => ({ vin: car.vin, name: carText(car.display_name, 40) || null }));
+  if (signedIn()?.at !== login) return; // another account's by now
 
-  if (!held.cars.some(car => car.vin === vinNow())) pickCar(held.cars.length === 1 ? held.cars[0].vin : null);
+  if (!Array.isArray(answer) || answer.some(car => !VIN_RE.test(car?.vin || ''))) {
+    throw failure(502, 'tesla', 'Tesla’s list of your cars does not read');
+  }
+
+  held.cars = answer.slice(0, 50).map(car => ({ vin: car.vin, name: carText(car.display_name, 40) || null }));
+  if (vinNow()) setProof(held.cars.some(car => car.vin === vinNow()) ? null : 'gone');
+  else if (held.cars.length === 1) pickCar(held.cars[0].vin);
 }
 
-const idOf = vin => vin.slice(-6); // enough to tell two cars apart on the page, and no more
+/** `null`: Tesla has said that this very sign-in has the car. */
+function setProof(proof) {
+  const login = proof ? null : (signedIn()?.at ?? null);
+
+  if ((carKept.proof ?? null) === proof && carKept.login === login) return;
+  setCarKept({ ...carKept, proof, login });
+  saveState();
+  held.pick = newPick();
+}
+
+const ID_KEY = randomBytes(16);
+
+/** A car's name on the page: it tells two of them apart, and says nothing of the VIN. */
+const idOf = vin => createHmac('sha256', ID_KEY).update(vin).digest('hex').slice(0, 16);
 
 function pickCar(vin) {
   if (vin === vinNow()) return;
   const had = !!vinNow();
 
-  setCarKept({ ...carKept, vin });
+  // another car's days are not this one's: owed from the very moment it is another
+  setCarKept({ ...carKept, vin, proof: null, login: signedIn()?.at ?? null, owed: had || carKept.owed });
   saveState();
   forget();
-  if (had) forgetReads(); // another car's days are not this one's
-  if (vin) held.now = null;
+  if (carKept.owed) dropDays();
+  ownReads(vin);
 }
 
 export async function chooseCar(id) {
+  if (!isOn()) throw failure(409, 'off', 'the car is off on the board — Settings › Tesla');
   if (!held.cars) await loadCars();
-  const car = held.cars.find(one => idOf(one.vin) === id);
+  const car = (held.cars || []).find(one => idOf(one.vin) === id);
 
   if (!car) throw failure(404, 'nocar', 'that car is not in your account');
   pickCar(car.vin);
@@ -578,13 +778,15 @@ export async function chooseCar(id) {
 }
 
 /** Whether this car wants its commands signed, and whether it knows the app's key. */
-export async function lookAtFleet() {
+export async function lookAtFleet({ auto = false } = {}) {
   const vin = vinNow();
+  const { pick } = held;
 
-  if (!vin) return;
-  const answer = await teslaAsk('POST', '/api/1/vehicles/fleet_status', { body: { vins: [vin] } });
+  if (!proven()) return;
+  const check = () => checkMine(() => pick === held.pick);
+  const answer = await teslaAsk('POST', '/api/1/vehicles/fleet_status', { body: { vins: [vin] }, auto, check });
 
-  if (vin !== vinNow()) return;
+  if (pick !== held.pick) return;
   const has = name => Array.isArray(answer?.[name]) && answer[name].includes(vin);
   const info = isObject(answer?.vehicle_info) ? answer.vehicle_info[vin] : null;
 
@@ -597,23 +799,51 @@ export async function lookAtFleet() {
   keepCar();
 }
 
-/** Signed in: the cars, and the first look. */
-async function signInCame() {
-  held.error = null;
-  held.pauseUntil = 0;
-  held.fails = 0;
+/** Whose the car, its home and its days are: an account's print, which stays when its sign-in runs out. */
+function nowOf(who) {
+  setCarKept({ ...carKept, who });
+  saveState();
+}
 
-  try {
-    await loadCars();
-
-    if (vinNow()) {
-      await carRead('ask'); // the car itself where it is up: where it is, its units
-      await lookAtFleet();
-    }
-  } catch (error) {
-    readFailed(error);
+/** Signed in, as `who`. The very account that was there has the car picked still, once Tesla has said that it is there;
+ *  another's, or one nobody can tell from another's, starts with nothing of the last one's. */
+function signInCame(who) {
+  if (!who || who !== carKept.who) {
+    setCarKept({ ...carKept, vin: null, home: null, proof: null, login: null, who: who || null, owed: true });
+    saveState();
+    forget();
+    dropDays();
+  } else {
+    Object.assign(held, { pick: newPick(), reading: null, error: null, pauseUntil: 0, fails: 0 });
+    if (vinNow()) setProof('wait');
   }
 
+  held.cars = null;
+  prove();
+}
+
+/** The account's cars, and the first look: at a sign-in, or (`auto`) by itself where that came to nothing, and then for the
+ *  month's money. */
+async function prove(auto = false) {
+  if (held.proving) return;
+  const login = signedIn()?.at;
+
+  held.proving = true;
+
+  try {
+    await loadCars({ auto });
+
+    if (ready()) {
+      await carRead(auto ? 'open' : 'ask'); // the car itself where it is up: where it is, its units
+      await lookAtFleet({ auto });
+    }
+  } catch (error) {
+    if (signedIn()?.at === login) readFailed(error);
+  } finally {
+    held.proving = false;
+  }
+
+  if (signedIn() && signedIn().at !== login) prove(); // signed in anew as this one was asked
   sayCar();
 }
 
@@ -656,6 +886,7 @@ export function controlsNow() {
     unlock: allowed('cmds'),
   };
 
+  if (!proven()) return Object.fromEntries(Object.keys(CONTROLS).map(group => [group, 'wait']));
   const unpaired = held.fleet?.signed !== false && (held.fleet?.paired === false || !publicKey());
 
   return Object.fromEntries(
@@ -680,15 +911,15 @@ function stateNow() {
   if (!setup.car) return 'unset';
   if (setup.car.off) return 'off';
   if (!signedIn()) return 'signin';
-  if (!vinNow()) return 'nocar';
+  if (!vinNow() || carKept.proof === 'gone') return 'nocar';
+  if (!proven()) return 'unknown';
   return held.now ? 'ok' : 'unknown';
 }
 
 /** The car as a page draws it: no VIN, no place, no token. */
 function carOut() {
-  const car = held.now;
-
-  if (!car) return null;
+  if (!held.now) return null;
+  const car = asWished(allowed('place') ? held.now : placeless(held.now));
   const { drive, placeOdoKm: _odo, ...rest } = car;
   const { place: _place, placeAt: _at, ...road } = drive || {};
 
@@ -710,6 +941,7 @@ export function carSummary() {
   const budget = budgetOf();
   const state = stateNow();
   const shown = state === 'ok' || state === 'unknown';
+  const yours = shown && keptIsYours();
   const wait = shown ? paceWait(meter, budget, now) : 0;
   const key = publicKey(); // with nothing set up too (2026-12-08): the key can be the first thing made
   const spent = spentOf(meter);
@@ -719,17 +951,18 @@ export function carSummary() {
   return {
     turn: ++turn, // an answer can come after an event that was said after it (2026-12-08)
     state,
-    name: held.now?.name || picked?.name || null,
-    model: vinNow() ? carModel(vinNow()) : null,
-    car: shown ? carOut() : null,
-    src: held.src,
-    readAt: held.readAt,
-    awake: held.awake,
-    asleepAt: asleepAt(),
-    parkedAt: held.parkedAt,
+    pick: pickSaid(), // a press says it back: it is of this car and these switches, and of no other
+    name: (proven() && held.now?.name) || picked?.name || null,
+    model: proven() ? carModel(vinNow()) : null,
+    car: state === 'ok' ? carOut() : null,
+    src: yours ? held.src : null,
+    readAt: yours ? held.readAt : 0,
+    awake: yours ? held.awake : null,
+    asleepAt: yours ? asleepAt() : 0,
+    parkedAt: yours ? held.parkedAt : 0,
     reading: !!held.reading,
-    doing: held.doing,
-    last: shown ? lastAct() : null, // the command before, and what came of it
+    doing: yours && held.doing?.pick === held.pick ? { what: held.doing.what, step: held.doing.step } : null,
+    last: yours ? lastAct() : null, // the command before, and what came of it
     error: shown ? held.error : null,
     can: controlsNow(),
     month: {
@@ -740,7 +973,7 @@ export function carSummary() {
       spent: Math.round(spent * 1000) / 1000,
       budget,
       ahead: ahead == null ? null : Math.round(ahead * 100) / 100,
-      held: wait === Infinity ? 'spent' : wait > 0 ? 'paced' : null,
+      held: shown && held.uncounted ? 'uncounted' : wait === Infinity ? 'spent' : wait > 0 ? 'paced' : null,
     },
     app: {
       secret: hasSecret(),
@@ -752,29 +985,38 @@ export function carSummary() {
       consent: signedIn() ? consentUrl() : null,
       scopes: Object.fromEntries(['data', 'place', 'cmds', 'charging'].map(what => [what, allowed(what)])),
       cars: (held.cars || []).map(car => ({ id: idOf(car.vin), name: car.name, model: carModel(car.vin) })),
-      picked: vinNow() ? idOf(vinNow()) : null,
-      fleet: held.fleet && { signed: held.fleet.signed, paired: held.fleet.paired },
-      home: !!carKept.home,
-      place: !!held.now?.drive?.place && !movedSince(held.now),
+      picked: vinNow() && carKept.proof !== 'gone' ? idOf(vinNow()) : null,
+      fleet: yours && held.fleet && { signed: held.fleet.signed, paired: held.fleet.paired },
+      home: !!carKept.home && keptIsYours(),
+      place: yours && !!held.now?.drive?.place && !movedSince(held.now),
     },
     defaults: { poll: POLL, alerts: ALERTS, controls: CONTROLS, budget: BUDGET },
   };
 }
 
+/** The pages told, when what they draw changed. It is called from what nobody waits for: it never throws. */
 export function sayCar() {
-  const summary = carSummary();
-  const said = JSON.stringify({ ...summary, turn: 0 });
+  try {
+    const summary = carSummary();
+    const said = JSON.stringify({ ...summary, turn: 0 });
 
-  if (said === held.said) return;
-  held.said = said;
-  broadcast('car', summary);
+    if (said === held.said) return;
+    held.said = said;
+    broadcast('car', summary);
+  } catch (error) {
+    console.error('[peixairada] the car was not said:', error);
+  }
 }
 
 // ---- Settings › Tesla -------------------------------------------------------------------------------------------------------
 const registeredNow = key => {
   const { registered } = carKept;
 
-  return registered && registered.region === setup.car?.region && registered.domain === setup.car?.domain && key
+  return registered &&
+    (registered.clientId ?? setup.car?.clientId) === setup.car?.clientId && // kept by a board from before it was said
+    registered.region === setup.car?.region &&
+    registered.domain === setup.car?.domain &&
+    key
     ? registered.print === key.print
       ? { at: registered.at }
       : null
@@ -783,15 +1025,20 @@ const registeredNow = key => {
 
 /** The key's address looked at: is it there, is it this computer's. */
 export async function lookAtPublished() {
+  const of = () => `${setup.car?.domain} ${publicKey()?.print}`;
+  const asked = of();
+
   held.published = null;
-  held.published = await lookAtKey();
+  const look = await lookAtKey();
+
+  if (of() === asked) held.published = look; // else of another address, or another key
   sayCar();
 }
 
 export async function registerApp() {
   const done = await register();
 
-  setCarKept({ ...carKept, registered: { ...done, at: Date.now() } });
+  setCarKept({ ...carKept, registered: { ...done, clientId: setup.car?.clientId, at: Date.now() } });
   saveState();
   held.published = { is: 'match', words: 'Published, and it is this computer’s' };
   held.error = null;
@@ -803,11 +1050,10 @@ export async function registerApp() {
 export function carLogout() {
   teslaLogout();
   held.cars = null;
-  setCarKept({ ...carKept, vin: null, home: null });
+  setCarKept({ ...carKept, vin: null, home: null, proof: null, login: null, who: null, owed: true });
   saveState();
   forget();
-  forgetReads();
-  dropValue('car');
+  dropDays();
   sayCar();
 }
 
@@ -829,13 +1075,20 @@ export function carSetupChanged(was = 'null') {
     return;
   }
 
+  const switches = car => JSON.stringify([!!car?.off, { ...CONTROLS, ...car?.controls }]);
+
+  if (switches(before) !== switches(now)) held.switched++;
   if (before?.domain !== now?.domain) held.published = null;
+  if (now?.off && !before?.off) teslaStop(); // a sign-in half way is let go of too
+
+  if (before?.clientId && before.clientId !== now?.clientId && carKept.registered) {
+    setCarKept({ ...carKept, registered: null }); // it was the other app that is registered
+    saveState();
+  }
 
   if (before?.clientId !== now?.clientId || before?.region !== now?.region) {
     teslaReset();
-    held.cars = null;
-    held.error = null;
-    held.pauseUntil = 0;
+    Object.assign(held, { cars: null, reading: null, error: null, pauseUntil: 0, pick: newPick() });
   }
 
   sayCar();

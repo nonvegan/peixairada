@@ -114,6 +114,7 @@ async function connect() {
   es.onerror = () => {
     if (stream !== es) return;
     bar.conn = false;
+    carOffline();
     bar.lost = es.readyState === EventSource.CLOSED;
     renderBar();
     aboutLinkSay();

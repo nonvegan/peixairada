@@ -15,7 +15,11 @@
 // `paired` (it knows the app's key; else the handshake says so), `detached` and `sealed` (a newer car: parameters sealed
 // apart, answers too), `faults` (what the next signed commands come to), `refuse` (what it says no to, and how), `limit(s)`
 // (the next call a 429), `down` (nothing answers), `revoke()`, `published` (the key's page, as a PEM or null), `billing`
-// (false: a 402). `calls` counts `METHOD path` by its last word, `did` lists the commands the car did.
+// (false: a 402), `who` (whose account signs in), `cars` (how many it has). `calls` counts `METHOD path` by its last word, `did`
+// lists the commands the car did. The second car is `second`, as the first is the fake itself: {car, copy, did}. On its way:
+// `lose` (so many commands done, their answers never sent), `garble` (what is answered instead, once, the thing done),
+// `reply(message)` (the car's next signed answer changed), `broken` a Map of `METHOD path` → {status, text}, and
+// `hold('METHOD path')`, the next such call kept waiting: `await gate.reached`, then `gate.go()`.
 import {
   createCipheriv,
   createDecipheriv,
@@ -87,12 +91,19 @@ export async function startFakeTesla({ asleep = false, deny = false, grant = nul
   const codes = new Map(); // code → {redirect, scopes}
   const refreshes = new Map(); // token → scopes
   const access = new Map();
-  const carKey = createECDH('prime256v1');
-  const epochs = { 2: randomBytes(16), 3: randomBytes(16) };
-  const counters = { 2: 0, 3: 0 };
-  const began = Date.now() - 2650_000;
+  const holds = [];
+  const broken = new Map();
 
-  carKey.generateKeys();
+  /** One car's own: its key, and each subsystem's epoch and counter. */
+  const inside = () => {
+    const carKey = createECDH('prime256v1');
+
+    carKey.generateKeys();
+    return { carKey, epochs: { 2: randomBytes(16), 3: randomBytes(16) }, counters: { 2: 0, 3: 0 } };
+  };
+
+  const insides = { [VIN]: inside(), [SECOND_VIN]: inside() };
+  const began = Date.now() - 2650_000;
 
   const fake = {
     url: '',
@@ -121,6 +132,13 @@ export async function startFakeTesla({ asleep = false, deny = false, grant = nul
     limitNext: 0,
     down: false,
     billing: true,
+    who: 'account-one',
+    cars,
+    lose: 0,
+    garble: null,
+    reply: null,
+    broken,
+    second: { car: parked(), copy: null, did: [] },
     registered: null,
     published: null,
     set(change) {
@@ -138,10 +156,21 @@ export async function startFakeTesla({ asleep = false, deny = false, grant = nul
     },
     /** The car's clock starts over: what was signed for the epoch before is stale. */
     reboot() {
+      const { epochs, counters } = insides[VIN];
+
       for (const domain of [2, 3]) {
         epochs[domain] = randomBytes(16);
         counters[domain] = 0;
       }
+    },
+    hold(what) {
+      let came;
+      let go;
+      const reached = new Promise(resolve => (came = resolve));
+      const open = new Promise(resolve => (go = resolve));
+
+      holds.push({ what, came, open });
+      return { reached, go };
     },
     get refreshes() {
       return [...refreshes.keys()];
@@ -150,12 +179,15 @@ export async function startFakeTesla({ asleep = false, deny = false, grant = nul
   };
 
   fake.report();
+  fake.second.car.vehicle_state.vehicle_name = 'Carapau';
+  fake.second.copy = { at: Date.now(), car: structuredClone(fake.second.car) };
+  const carOf = vin => (vin === VIN ? fake : fake.second);
 
   // ---- the car ------------------------------------------------------------------------------------------------------------
   /** What it does, whoever asked and however: null, or its refusal's words. */
-  const act = (what, value) => {
+  const act = (one, what, value) => {
     if (fake.refuse[what]) return fake.refuse[what];
-    const { charge_state: charge, climate_state: climate, vehicle_state: body } = fake.car;
+    const { charge_state: charge, climate_state: climate, vehicle_state: body } = one.car;
 
     if (what === 'climateOn' || what === 'climateOff') climate.is_climate_on = what === 'climateOn';
     if (what === 'temperature') climate.driver_temp_setting = climate.passenger_temp_setting = value;
@@ -177,7 +209,7 @@ export async function startFakeTesla({ asleep = false, deny = false, grant = nul
 
     if (what === 'lock') body.locked = true;
     if (what === 'unlock') body.locked = false;
-    fake.did.push(value === undefined ? what : `${what} ${value}`);
+    one.did.push(value === undefined ? what : `${what} ${value}`);
     return null;
   };
 
@@ -207,7 +239,8 @@ export async function startFakeTesla({ asleep = false, deny = false, grant = nul
   const clockNow = () => Math.floor((Date.now() - began) / 1000);
 
   /** What the car answers to a signed message, checked as the specification has a car check it. */
-  function carAnswers(bytes) {
+  function carAnswers(vin, bytes) {
+    const { carKey, epochs, counters } = insides[vin];
     const message = unpack(bytes);
     const domain = unpack(message.get(6)).get(1);
     const uuid = message.get(51);
@@ -233,7 +266,7 @@ export async function startFakeTesla({ asleep = false, deny = false, grant = nul
         .update(
           metadata([
             [0, Buffer.from([6])],
-            [2, Buffer.from(fake.vin)],
+            [2, Buffer.from(vin)],
             [6, uuid],
           ]),
         ) // prettier-ignore
@@ -258,7 +291,7 @@ export async function startFakeTesla({ asleep = false, deny = false, grant = nul
     const beside = [
       [0, Buffer.from([type])],
       [1, Buffer.from([domain])],
-      [2, Buffer.from(fake.vin)],
+      [2, Buffer.from(vin)],
       [3, epochs[domain]],
       [4, four(expires)],
       [5, four(counter)],
@@ -301,7 +334,7 @@ export async function startFakeTesla({ asleep = false, deny = false, grant = nul
     if (counter <= counters[domain]) return fault(6);
     if (expires < clockNow() || expires > clockNow() + 30) return fault(17);
     counters[domain] = counter;
-    const no = act(...readCommand(domain, command));
+    const no = act(carOf(vin), ...readCommand(domain, command));
 
     const plain = !no
       ? Buffer.alloc(0)
@@ -316,7 +349,7 @@ export async function startFakeTesla({ asleep = false, deny = false, grant = nul
       metadata([
         [0, Buffer.from([9])],
         [1, Buffer.from([domain])],
-        [2, Buffer.from(fake.vin)],
+        [2, Buffer.from(vin)],
         [5, four(1)],
         [7, four(0)],
         [8, Buffer.concat([Buffer.from([type]), domain === 2 ? tag.subarray(0, 16) : tag])],
@@ -332,6 +365,21 @@ export async function startFakeTesla({ asleep = false, deny = false, grant = nul
     return pack(...out, [10, sealed], [13, pack([9, pack([1, nonce], [2, 1], [3, cipher.getAuthTag()])])]);
   }
 
+  /** A command done, and its answer never sent, or something else in its place. */
+  const lost = (req, res) => {
+    if (fake.garble != null) {
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(fake.garble);
+      fake.garble = null;
+      return true;
+    }
+
+    if (!fake.lose) return false;
+    fake.lose--;
+    req.socket.destroy();
+    return true;
+  };
+
   const pointOf = pem => {
     const { x, y } = createPublicKey(pem).export({ format: 'jwk' });
 
@@ -340,7 +388,7 @@ export async function startFakeTesla({ asleep = false, deny = false, grant = nul
 
   // ---- tokens -------------------------------------------------------------------------------------------------------------
   const tokensFor = scopes => {
-    const claims = Buffer.from(JSON.stringify({ scp: scopes })).toString('base64url');
+    const claims = Buffer.from(JSON.stringify({ scp: scopes, sub: fake.who })).toString('base64url');
     const token = `e30.${claims}.${randomBytes(8).toString('hex')}`;
     const refresh = randomBytes(12).toString('hex');
 
@@ -371,7 +419,7 @@ export async function startFakeTesla({ asleep = false, deny = false, grant = nul
   async function answer(req, res) {
     const url = new URL(req.url, fake.url);
     const path = url.pathname;
-    const name = `${req.method} ${path.split('/').at(-1) === fake.vin ? 'vehicle' : path.split('/').at(-1)}`;
+    const name = `${req.method} ${[VIN, SECOND_VIN].includes(path.split('/').at(-1)) ? 'vehicle' : path.split('/').at(-1)}`;
 
     const say = (status, body, headers = {}) => {
       res.writeHead(status, { 'content-type': 'application/json', ...headers });
@@ -381,6 +429,21 @@ export async function startFakeTesla({ asleep = false, deny = false, grant = nul
     const no = (status, error, words = '') => say(status, { response: null, error, error_description: words });
 
     fake.calls[name] = (fake.calls[name] || 0) + 1;
+    const gate = holds.findIndex(hold => hold.what === name);
+
+    if (gate >= 0) {
+      const [hold] = holds.splice(gate, 1);
+
+      hold.came();
+      await hold.open;
+    }
+
+    if (broken.has(name)) {
+      const { status, text, headers = {} } = broken.get(name);
+
+      return say(status, text, headers);
+    }
+
     if (fake.down) return req.socket.destroy();
 
     if (path === '/.well-known/appspecific/com.tesla.3p.public-key.pem') {
@@ -474,15 +537,17 @@ export async function startFakeTesla({ asleep = false, deny = false, grant = nul
         { vin: SECOND_VIN, display_name: 'Carapau', state: 'asleep' },
       ];
 
-      return say(200, { response: all.slice(0, cars), count: cars });
+      return say(200, { response: all.slice(0, fake.cars), count: fake.cars });
     }
 
     if (path === '/api/1/vehicles/fleet_status') {
       return say(200, {
         response: {
-          key_paired_vins: fake.paired ? [fake.vin] : [],
-          unpaired_vins: fake.paired ? [] : [fake.vin],
-          vehicle_info: { [fake.vin]: { vehicle_command_protocol_required: fake.signed } },
+          key_paired_vins: fake.paired ? [VIN, SECOND_VIN] : [],
+          unpaired_vins: fake.paired ? [] : [VIN, SECOND_VIN],
+          vehicle_info: Object.fromEntries(
+            [VIN, SECOND_VIN].map(vin => [vin, { vehicle_command_protocol_required: fake.signed }]),
+          ),
         },
       });
     }
@@ -490,6 +555,7 @@ export async function startFakeTesla({ asleep = false, deny = false, grant = nul
     const [, vin, rest] = /^\/api\/1\/vehicles\/([^/]+)(\/.*)?$/.exec(path) || [];
 
     if (![VIN, SECOND_VIN].includes(vin)) return no(404, 'not_found');
+    const one = carOf(vin);
     const head = { vin, display_name: vin === VIN ? 'Sardinha' : 'Carapau' };
 
     if (!rest) {
@@ -509,7 +575,7 @@ export async function startFakeTesla({ asleep = false, deny = false, grant = nul
     if (rest === '/vehicle_data_cached') {
       if (!has('vehicle_device_data')) return no(403, 'Unauthorized missing scopes');
       if (fake.noCopy) return no(404, 'not_found');
-      const { drive_state: _drive, ...blocks } = fake.copy.car;
+      const { drive_state: _drive, ...blocks } = one.copy.car;
 
       if (!fake.fullCopy) {
         blocks.vehicle_state = Object.fromEntries(
@@ -521,7 +587,7 @@ export async function startFakeTesla({ asleep = false, deny = false, grant = nul
         response: {
           ...head,
           ...(fake.copyState && { state: fake.asleep ? 'asleep' : 'online' }),
-          ...stamped(blocks, fake.copy.at),
+          ...stamped(blocks, one.copy.at),
         },
       });
     }
@@ -531,7 +597,7 @@ export async function startFakeTesla({ asleep = false, deny = false, grant = nul
     if (rest === '/vehicle_data') {
       if (!has('vehicle_device_data')) return no(403, 'Unauthorized missing scopes');
       const place = (url.searchParams.get('endpoints') || '').split(';').includes('location_data');
-      const car = structuredClone(fake.car);
+      const car = structuredClone(one.car);
 
       if (place && !has('vehicle_location')) return no(403, 'Unauthorized missing scopes');
 
@@ -540,7 +606,7 @@ export async function startFakeTesla({ asleep = false, deny = false, grant = nul
         delete car.drive_state.longitude;
       }
 
-      fake.report();
+      one.copy = { at: Date.now(), car: structuredClone(one.car) };
       return say(200, { response: { ...head, state: 'online', ...stamped(car, Date.now()) } });
     }
 
@@ -550,7 +616,15 @@ export async function startFakeTesla({ asleep = false, deny = false, grant = nul
 
     if (rest === '/signed_command') {
       if (!fake.signed) return no(422, 'Vehicle does not support the command protocol');
-      const bytes = carAnswers(Buffer.from(body.routable_message, 'base64'));
+      const before = one.did.length;
+      let bytes = carAnswers(vin, Buffer.from(body.routable_message, 'base64'));
+
+      if (one.did.length > before && lost(req, res)) return;
+
+      if (fake.reply && !unpack(Buffer.from(body.routable_message, 'base64')).has(14)) {
+        bytes = fake.reply(bytes);
+        fake.reply = null;
+      }
 
       return say(200, { response: bytes.toString('base64') });
     }
@@ -559,7 +633,9 @@ export async function startFakeTesla({ asleep = false, deny = false, grant = nul
 
     if (!plain) return no(404, 'not_found');
     if (fake.signed) return no(403, 'Tesla Vehicle Command Protocol required');
-    const reason = act(...plain(body));
+    const reason = act(one, ...plain(body));
+
+    if (!reason && lost(req, res)) return;
 
     return say(200, { response: { result: !reason, reason: reason || '' } });
   }
