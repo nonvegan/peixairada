@@ -4,7 +4,7 @@
 // faked as window-title.mjs fakes it; the shell's side is shell-checks/window-lights.mjs.
 export const meta = { server: true, fixture: 'auto', prefs: { cards: 'compact', cardsEven: true } };
 
-const WIDE = 52; // the three lights' size, about as macOS 27 lays them out (the shell says)
+const WIDE = 60; // the three lights' size, about as macOS 27 lays them out (the shell says)
 const TALL = 14;
 
 export default async function (ctx) {
@@ -127,6 +127,23 @@ export default async function (ctx) {
   await ctx.shot('space');
   await ctx.key('KeyX');
   await ctx.settle();
+
+  for (const [key, section] of [
+    ['KeyA', 'skills'],
+    ['KeyZ', 'loops'],
+  ]) {
+    await ctx.key(key);
+    await ctx.settle();
+    const label = await rect(`#${section} .skhd h1`);
+    const action = await rect(`#${section} .skhd button:last-child.skbtn`);
+    const sidebar = await rect(`#${section}`);
+
+    ctx.assert.ok(label.x >= at.x + WIDE + 12 - 0.5, `${section} clears the zoom button`);
+    ctx.assert.ok(action.r <= sidebar.r, `${section} actions fit`);
+    await ctx.shot(section);
+    await ctx.key(key);
+    await ctx.settle();
+  }
 
   // macOS's full screen: none on the page, no room, no press taken.
   await ctx.evaluate(`window.peixLights(null)`);

@@ -40,6 +40,7 @@ function layoutLights() {
   const sphd = where === 'space' ? space.querySelector('.sphd') : null;
   const holder = where === 'space' ? sphd.getBoundingClientRect() : where === 'head' ? head : null;
 
+  const sidebarRoom = lights ? lights.inset + lights.w + LIGHTS_GAP : 0;
   let at = null;
 
   if (where) {
@@ -51,7 +52,7 @@ function layoutLights() {
       x: Math.round(left * 4) / 4,
       y: Math.round(mid * 4) / 4,
       row,
-      room: Math.max(0, left + lights.w + LIGHTS_GAP - (holder?.left ?? 0)),
+      room: Math.max(0, sidebarRoom - (holder?.left ?? 0)),
       under: Math.ceil(mid + lights.h / 2 + LIGHTS_UNDER),
     };
   }
@@ -63,9 +64,10 @@ function layoutLights() {
   if (at) {
     const el = { list, head: chat, space }[where];
 
+    main.style.setProperty('--lights-sidebar', `${sidebarRoom}px`);
     main.style.setProperty('--lights-bottom', `${at.under + 12}px`);
-    el.style.setProperty('--lights-room', `${at.room}px`);
-    if (where === 'list') el.style.setProperty('--lights-row', `${at.under}px`); // the project's tab, when shown, is taller
+    if (where === 'list') el.style.setProperty('--lights-row', `${at.under}px`);
+    else el.style.setProperty('--lights-room', `${at.room}px`);
   }
 
   const was = layoutLights.at;

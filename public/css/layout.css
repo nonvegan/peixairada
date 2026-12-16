@@ -54,9 +54,10 @@ main.notch > #sessions {
 #sessions.lpad {
   grid-template-rows: minmax(var(--lights-row, 0px), auto) auto minmax(0, 1fr);
 }
-#sessions.lpad #gbar {
-  padding-left: max(12px, calc(var(--lights-room) - 44px));
-} /* the list's bar: the lights' room from the window's edge, the rail's 44 px of it already there */
+/* Chats, PRs, Skills and Loops share the same 44px rail before their headers. */
+:root[data-lights] :is(#sessions.lpad #gbar, #skills .skhd, #loops .skhd) {
+  padding-left: max(14px, calc(var(--lights-sidebar) - 44px));
+}
 #space.lpad .sphd {
   padding-left: var(--lights-room);
 }
