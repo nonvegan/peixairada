@@ -43,7 +43,7 @@ const LOOK_FILE = join(dirname(STATE_FILE), 'bamboo-look.json'); // the last loo
 
 export const BAMBOO_TICK_MS = Number(process.env.BAMBOO_TICK_MS || 60_000);
 
-const LOOK_MS = 30 * 60_000; // all of it asked again
+const LOOK_MS = 15 * 60_000; // all of it asked again: a session left alone for half an hour was found signed out
 const RETRY_MS = 10 * 60_000; // after a look that failed
 const FRESH_MS = Number(process.env.BAMBOO_FRESH_MS ?? 5 * 60_000); // how new your days off must be before a desk is booked or let go on their word
 const SETTLED_MS = 2 * 60 * 60_000; // how old they may be for the rest; and not read for this long, the last ones known do
