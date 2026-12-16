@@ -99,6 +99,7 @@ function settingsTab(tab) {
   else carSetupFold();
   if (sset.tab === 'eden') loadEdenSet();
   if (sset.tab === 'nectar') loadNectarSet();
+  if (sset.tab === 'bamboo') loadBambooSet();
   if (sset.tab === 'usage') loadTracking(); // how much is kept, as it is now
   if (sset.tab === 'about') aboutDraw(); // the board as it is now, its sea rising (settings/about.js)
 

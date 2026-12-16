@@ -54,6 +54,7 @@ test(
           car: null,
           eden: null,
           nectar: null,
+          bamboo: null,
           colors: null,
           loops: null, // never named: the recipes' (2026-12-14)
           loopRules: { paused: false, usageLine: 85, quiet: { from: '22:00', to: '08:00' }, perDay: 20 },
@@ -105,6 +106,7 @@ test(
           car: null,
           eden: null,
           nectar: null,
+          bamboo: null,
           colors: null,
           loops: null,
           loopRules: { paused: false, usageLine: 85, quiet: { from: '22:00', to: '08:00' }, perDay: 20 },
@@ -290,6 +292,7 @@ test(
 
       assert.equal(slow.status, 500, JSON.stringify(slow.body));
       assert.match(slow.body.error, /not saved.*does not parse/);
+      assert.notEqual((await srv.api('api/config')).body.quick, 'beta', 'not saved, not on either');
       assert.equal(readFileSync(file, 'utf8'), '{ "quick": [ oops', 'the file untouched');
     } finally {
       await srv.stop();

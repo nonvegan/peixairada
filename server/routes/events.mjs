@@ -13,6 +13,7 @@ import { edenSummary } from '../eden.mjs';
 import { lunchSummary } from '../lunch.mjs';
 import { musicSummary } from '../music.mjs';
 import { nectarSummary } from '../nectar.mjs';
+import { bambooSummary } from '../bamboo.mjs';
 import { loopsSummary } from '../loops/engine.mjs';
 import { nativeNotify } from '../notify.mjs';
 import { repoUrls } from '../repos.mjs';
@@ -78,6 +79,7 @@ export async function eventRoutes(req, res, url, path) {
       car: carSummary(),
       eden: edenSummary(),
       nectar: nectarSummary(),
+      bamboo: bambooSummary(),
       loops: loopsSummary(),
       about: aboutInfo(),
       awake: awakeState(),

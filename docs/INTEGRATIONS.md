@@ -1,4 +1,4 @@
-# Music, Tesla, Eden and Nectar
+# Music, Tesla, Eden, Nectar and BambooHR
 
 * **Music is a remote** (`server/music.mjs`): Spotify's Web API (its token in `<state dir>/spotify-token`, 0600) or YouTube Music
   by MPRIS or the pane's tab, asked only while a page listens. **Every field a source says goes through
@@ -24,3 +24,11 @@
   (`seen`), nor a day off; its state is `eden-auto.json` (0600). → `eden-auto.test.mjs`, `eden-auto.mjs`
 * **The desk shows today till `prefs.edenUntil`** (18:00), a desk or not, then the next office day (`edenFocus`).
   → `eden.mjs`
+* **BambooHR's days off** (`server/bamboo.mjs`, `setup.bamboo`): its public API, signed in by your web session, as an employee may have no API key: `<company> <cookies>` in `<state dir>/bamboo-session` (0600, written by `PUT /api/bamboo/session` and, with what an answer sets, `renew`; never logged, sent to `<company>.bamboohr.com` alone). **A session refused is tried once**, then not again till another is pasted: BambooHR shuts the API on repeats. An
+  empty list can mean "not allowed", so a part it would not show is said (`why`), never drawn as none. "N left" takes off this year's days ahead only when the balance was seen to fall by just them (`takesAhead`); next year's are said apart (`aheadOf`). Holidays are known till `outTill`; days past it are said to be unchecked. **A request is real**: by a press,
+  with `setup.bamboo.ask` on (off at first), cancelled by a second one. **One thing at a time** (`inLine`; Eden's `edenInLine`), each bound to the session it began with (`moved`): a new look, press or pass goes through it, never beside it. A request carries the account and the days with their amounts and unit as shown (`who`, `days`, `unit`), or is refused; a press on a desk says whose desks and days off it was made on (`who`, `away`; `awayIs`). A list with one request not read whole (`requestRead`) leaves the last one standing. **A company's holidays are every country's**, yours told by the name alone (`holidayMine`). An alert names no kind of leave, no person and
+  no comment. → `bamboo.test.mjs`, `bamboo.mjs`
+* **A day off wants no desk** (`offWhy` in `eden-auto.mjs`): an approved whole day or a company holiday is never
+  booked, watched or reminded of, unless you are coming in (`going`); part of a day (under `FULL`) or one still waiting keeps its desk. `kept` is a desk kept while you are off, never a day you come in on.
+  What BambooHR says of a day (`awayFact`) is apart from what the setup makes of it (`awayOn`). A desk is booked unasked only on a reading just made (`awayRead`), or on the last one once signed out or silent for two hours. What you say of a day is put down before the wait (`autoSaid`). **A desk on one is let go by a press** (`clash`), without one only where `setup.bamboo.desks` is `go`, and only from a
+  fresh look (`awayFresh`). Let go, it is kept in `freed`: the day off gone, the card offers one again (`back`) and a press books that very desk, or none. → `bamboo.test.mjs`

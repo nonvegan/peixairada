@@ -565,6 +565,32 @@ lasts while the board runs. *Sign out* forgets it.
 An Eden session is your account for as long as it lasts: treat it as a password. Eden can change its web app at any
 time; a board that stops reading it says so on the card.
 
+## Your days off, from BambooHR
+
+If your company keeps its time off in BambooHR, the board can say how many days you have left, help you plan them, and
+keep your desk in step. BambooHR keeps its API keys for some, so the
+board signs in as your browser does — with your session from it. Settings › BambooHR: your company's name there (what
+comes before `.bamboohr.com`), and the session: signed in to BambooHR, press F12 › *Network*, reload the page, click the
+first request, and copy the whole value of *Cookie* under *Request Headers*. It is kept in the board's state folder,
+readable by you alone, and goes to your company's address only. *Sign out* forgets it. When BambooHR ends the session
+the bar says *sign in*: paste a new one.
+
+- **The status bar** says what you have left, or that you are off today, and a ring while a request waits for its
+  answer.
+- **A click on it** is the card: your balance, when you are next off, and the days coming up — press one for what it
+  is. Days booked for next year are said apart, not taken off this year's. Where the board cannot tell whether the balance has the days booked ahead in it, the card says so rather than guess.
+- ***Plan days off*** opens a calendar: press the first day, then the last, or keep just the one, whole or half.
+  Weekends and holidays are left out, and it says what you would have left, which desks you have booked then and who
+  else is out. Till you allow asking from here, *Open BambooHR* is where you ask.
+- ***Ask from here*** (Settings › BambooHR, off at first) sends the request from the card, with a note if you want one,
+  and cancels one at a second press. Both are real, and go to whoever approves your time off.
+- **Your desk in Eden** knows your days off: an approved day, or a company holiday (your country's, where its name says which), is never booked, watched or reminded
+  of. Desks you had there already are asked about on the desk's card — *Keep*, or let them go — or let go for you, if you say so in *Desks already booked*. A desk kept changes nothing else: you are still off. *I'm coming in* makes it an office day again. A day off cancelled offers you the desk again, if one of yours is free, and books nothing by itself. Part of a day off, or one still waiting, keeps its desk.
+- **Settings › BambooHR** also has the balance to show, a notification when a request is answered (the days and the
+  answer, nothing else), a yearly reminder to check your balance, on the day you pick, and whether to show who is out.
+
+A session is your account for as long as it lasts: treat it as a password.
+
 ## Shoutouts on Nectar
 
 If your company thanks people with Nectar's shoutouts — points each month to give, a value, a line of why — the board

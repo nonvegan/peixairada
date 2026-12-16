@@ -22,6 +22,13 @@ process.env.NOTIFY = 'off';
 const { cleanSetup, cookieFrom, dayKey, floorOf, officeDays, shownDays, signedOutIn, usualDesks } =
   await import('../server.mjs');
 
+/** A press as the page makes it: with whose desks and days off it shows. */
+async function press(srv, body) {
+  const said = (await srv.api('api/eden')).body;
+
+  return srv.post('api/eden', { who: said.who, away: said.auto?.who, ...body });
+}
+
 test('cleanSetup: an office by name, your floor, its days, a reminder at a time of day — or none', () => {
   assert.deepEqual(
     cleanSetup({ eden: { office: ' HQ ', floor: ' 3rd Floor ', days: [5, 1, 1, 3], remind: '17:30' } }, true).setup
@@ -333,7 +340,7 @@ test(
       );
 
       // booked: your seat, and your face on it
-      const res = await srv.post('api/eden', { act: 'book', date: next, desk: 'desk-hq-2' });
+      const res = await press(srv, { act: 'book', date: next, desk: 'desk-hq-2' });
 
       assert.equal(res.status, 200, JSON.stringify(res.body));
       summary = res.body;
@@ -471,7 +478,7 @@ test(
 
       // booked as Eden's client books a day ahead: the whole day, from 00:00
       const desk = day.free.find(entry => entry.desk === 'Spot 2');
-      let res = await srv.post('api/eden', { act: 'book', date: day.date, desk: desk.id });
+      let res = await press(srv, { act: 'book', date: day.date, desk: desk.id });
 
       assert.equal(res.status, 200, JSON.stringify(res.body));
 
@@ -493,7 +500,7 @@ test(
 
       assert.ok(eden.cookies.at(-1).startsWith(`${eden.cookie}-r`), 'asked with the renewed session');
 
-      res = await srv.post('api/eden', { act: 'book', date: day.date, desk: 'desk-hq-1' });
+      res = await press(srv, { act: 'book', date: day.date, desk: 'desk-hq-1' });
       assert.equal(res.status, 409, 'one desk a day');
       assert.match(res.body.error, /Spot 2 is yours/);
 
@@ -501,17 +508,17 @@ test(
       const booking = (await srv.api('api/eden')).body.days[1].mine.id;
       const before = eden.made.length;
 
-      res = await srv.post('api/eden', { act: 'move', date: day.date, desk: 'desk-hq-3' });
+      res = await press(srv, { act: 'move', date: day.date, desk: 'desk-hq-3' });
       assert.equal(res.status, 409, 'a desk someone has');
       assert.match(res.body.error, /not free any more/);
-      res = await srv.post('api/eden', { act: 'move', date: day.date, desk: 'desk-hq-2' });
+      res = await press(srv, { act: 'move', date: day.date, desk: 'desk-hq-2' });
       assert.equal(res.status, 409, 'the desk you have');
-      res = await srv.post('api/eden', { act: 'move', date: days[2], desk: 'desk-hq-1' });
+      res = await press(srv, { act: 'move', date: days[2], desk: 'desk-hq-1' });
       assert.equal(res.status, 409, 'a day with no desk of yours');
       assert.match(res.body.error, /book one/);
       assert.equal(eden.made.length, before, 'none of them asked of Eden');
 
-      res = await srv.post('api/eden', { act: 'move', date: day.date, desk: 'desk-hq-1' });
+      res = await press(srv, { act: 'move', date: day.date, desk: 'desk-hq-1' });
       assert.equal(res.status, 200, JSON.stringify(res.body));
       assert.deepEqual([res.body.days[1].mine.desk, res.body.days[1].mine.id], ['Spot 1', booking]);
 
@@ -526,20 +533,16 @@ test(
 
       // a desk someone took meanwhile: said, the day asked again
       eden.taken[days[2]] = ['desk-hq-1'];
-      res = await srv.post('api/eden', { act: 'book', date: days[2], desk: 'desk-hq-1' });
+      res = await press(srv, { act: 'book', date: days[2], desk: 'desk-hq-1' });
       assert.equal(res.status, 409);
       assert.match(res.body.error, /not free any more/);
       assert.ok(!res.body.eden.days[2].free.some(entry => entry.id === 'desk-hq-1'));
 
-      assert.equal((await srv.post('api/eden', { act: 'book', date: '2020-01-01', desk: 'desk-hq-1' })).status, 400);
+      assert.equal((await press(srv, { act: 'book', date: '2020-01-01', desk: 'desk-hq-1' })).status, 400);
 
-      assert.equal(
-        (await srv.post('api/eden', { act: 'cancel', id: 'res-999' })).status,
-        404,
-        'only a booking the board shows',
-      );
+      assert.equal((await press(srv, { act: 'cancel', id: 'res-999' })).status, 404, 'only a booking the board shows');
 
-      res = await srv.post('api/eden', { act: 'cancel', id: res.body.eden.days[1].mine.id });
+      res = await press(srv, { act: 'cancel', id: res.body.eden.days[1].mine.id });
       assert.equal(res.status, 200);
       assert.equal(res.body.days[1].mine, null);
       assert.equal(eden.made.at(-1).op, 'cancel');
@@ -549,11 +552,11 @@ test(
 
       // signed out: said, nothing more asked till a new session comes
       eden.signOut();
-      summary = (await srv.post('api/eden', { act: 'look' })).body;
+      summary = (await press(srv, { act: 'look' })).body;
       assert.equal(summary.signedOut, true);
       assert.equal(summary.error, null, 'no error: a state, the setup says what to do');
       assert.ok(!readFileSync(file, 'utf8').startsWith('anonymous'), "a signed-out answer's cookie is not kept");
-      assert.equal((await srv.post('api/eden', { act: 'book', date: days[3], desk: 'desk-hq-1' })).status, 409);
+      assert.equal((await press(srv, { act: 'book', date: days[3], desk: 'desk-hq-1' })).status, 409);
 
       res = await srv.api('api/eden/session', {
         method: 'PUT',
@@ -669,7 +672,7 @@ test(
       assert.equal(res.status, 200, JSON.stringify(res.body));
       assert.ok(res.body.days.length > 0);
       eden.slow(400);
-      const look = srv.post('api/eden', { act: 'look' });
+      const look = press(srv, { act: 'look' });
 
       await new Promise(resolve => setTimeout(resolve, 100));
       const out = await srv.api('api/eden/session', { method: 'DELETE' });
@@ -682,6 +685,75 @@ test(
       assert.deepEqual([after.name, after.offices], [null, []], 'the look under way did not put you back');
       assert.deepEqual(after.days, [], 'nor the days');
       assert.equal(existsSync(join(srv.dir, 'eden-look.json')), false, 'nor wrote them down');
+    } finally {
+      await srv.stop();
+      await eden.close();
+    }
+  },
+);
+
+test(
+  'another office picked while a look is on its way: its days alone are shown, after a restart too',
+  { timeout: 30_000 },
+  async () => {
+    const eden = await startFakeEden();
+    const srv = await startTestServer({ env: { EDEN_API: eden.url } });
+    const said = async () => (await srv.api('api/eden')).body;
+
+    const put = (path, body) =>
+      srv.api(path, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+
+    const ids = body => [...new Set(body.days.flatMap(day => day.free.map(desk => desk.id.split('-')[1])))];
+
+    try {
+      assert.equal((await put('api/eden/session', { cookie: eden.cookie })).status, 200);
+      const first = await said();
+
+      assert.deepEqual([first.office.name, ids(first)], ['HQ', ['hq']]);
+      const gate = eden.hold('AvailableDesksQuery');
+      const look = press(srv, { act: 'look' });
+
+      await gate.reached;
+      assert.equal((await put('api/config', { eden: { office: 'Harbour' } })).status, 200);
+
+      assert.deepEqual(
+        [(await said()).office.name, (await said()).days],
+        ['Harbour', []],
+        'none of the other’s meanwhile',
+      );
+
+      gate.go();
+      await look;
+      assert.deepEqual(ids(await said()), ['hb']);
+
+      // there and back while it is on its way: what it read of the other in between is not put under this one's name
+      const pick = async office => assert.equal((await put('api/config', { eden: { office } })).status, 200);
+
+      const where = eden.hold('CustomerColaBrowseLocationsQuery');
+      const slow = press(srv, { act: 'look' });
+
+      await where.reached;
+      await pick('HQ');
+      const theirs = eden.hold('AvailableDesksQuery');
+
+      where.go();
+      await theirs.reached;
+      await pick('Harbour');
+      theirs.go();
+      await slow;
+      assert.deepEqual([(await said()).office.name, ids(await said())], ['Harbour', ['hb']]);
+
+      // picked, and the board gone before it could look: the days kept are not this office's
+      const [one, two] = [eden.hold('CustomerColaBrowseLocationsQuery'), eden.hold('CustomerColaBrowseLocationsQuery')];
+
+      assert.equal((await put('api/config', { eden: { office: 'HQ' } })).status, 200);
+      await one.reached;
+      await srv.restart();
+      one.go();
+      await two.reached;
+      assert.deepEqual([(await said()).office.name, (await said()).days], ['HQ', []]);
+      two.go();
+      await waitFor(async () => ids(await said())[0] === 'hq', { what: 'its own days' });
     } finally {
       await srv.stop();
       await eden.close();

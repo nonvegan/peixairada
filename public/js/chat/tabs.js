@@ -1037,11 +1037,16 @@ const groupRect = half => {
 // dialog belongs — the middle of the window, over a dimmed board — and hands the keyboard back on the way down.
 // Nothing reloads: the shell only hides the web view, and the tab comes back with the dialog's close — the settings
 // are a dialog too since 2026-09-28; the status bar's usage panel, which rises into the column, too (2026-12-03), and the
-// music player (2026-12-06); and the properties laid over the chat in a narrow window (2026-12-14, propsOver). Skills or Loops has the chat's column
+// music player (2026-12-06), the car's card, the desk's and Nectar's (2026-12-10), your days off's (2026-12-15); and the
+// properties laid over the chat in a narrow window (2026-12-14, propsOver). Skills or Loops has the chat's column
 // (2026-12-12): no page of the chat's over it — but Loops' own page in front, on its tab (2026-12-16, lpPanes).
 function postPane(session, place = placeOf(session)) {
   if (!inApp) return;
-  const lowered = !!document.querySelector('dialog[open], #sbPanel > *, #props.over, #musicp:not([hidden]), #carp:not([hidden]), #edenp:not([hidden]), #nectarp:not([hidden])');
+
+  const lowered = !!document.querySelector(
+    'dialog[open], #sbPanel > *, #props.over, #musicp:not([hidden]), #carp:not([hidden]), #edenp:not([hidden]), #nectarp:not([hidden]), #bamboop:not([hidden])',
+  );
+
   const loops = loopsOn();
   const shut = lowered || skillsOn() || loops;
 

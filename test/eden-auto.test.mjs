@@ -27,6 +27,13 @@ const openDays = () =>
     date => date > today() && new Date(`${date}T00:00:00`).getTime() - Date.now() <= HOURS * 3_600_000,
   );
 
+/** A press as the page makes it: with whose desks and days off it shows. */
+async function press(srv, body) {
+  const said = (await srv.api('api/eden')).body;
+
+  return srv.post('api/eden', { who: said.who, away: said.auto?.who, ...body });
+}
+
 test('cleanSetup: Book for me — on, your desks in order, your floor after them, Keep trying, tell me each', () => {
   assert.deepEqual(
     cleanSetup(
@@ -87,16 +94,16 @@ test(
 
     try {
       // a day booked and let go here: it had a desk of yours
-      let res = await srv.post('api/eden', { act: 'book', date: letGo, desk: 'desk-hq-4' });
+      let res = await press(srv, { act: 'book', date: letGo, desk: 'desk-hq-4' });
 
       assert.equal(res.status, 200, JSON.stringify(res.body));
-      res = await srv.post('api/eden', { act: 'cancel', id: res.body.days.find(day => day.date === letGo).mine.id });
+      res = await press(srv, { act: 'cancel', id: res.body.days.find(day => day.date === letGo).mine.id });
       assert.equal(res.status, 200);
 
-      res = await srv.post('api/eden', { act: 'off', date: dayOff, on: true });
+      res = await press(srv, { act: 'off', date: dayOff, on: true });
       assert.equal(res.status, 200, JSON.stringify(res.body));
       assert.deepEqual(res.body.auto.off, [dayOff]);
-      assert.equal((await srv.post('api/eden', { act: 'off', date: '2020-01-01', on: true })).status, 400);
+      assert.equal((await press(srv, { act: 'off', date: '2020-01-01', on: true })).status, 400);
 
       const before = eden.made.length;
 
@@ -142,10 +149,10 @@ test(
       assert.equal(statSync(join(srv.dir, 'eden-auto.json')).mode & 0o777, 0o600);
 
       // Undo: let go, and not booked again
-      res = await srv.post('api/eden', { act: 'undo', id: summary.auto.booked[first] });
+      res = await press(srv, { act: 'undo', id: summary.auto.booked[first] });
       assert.equal(res.status, 200, JSON.stringify(res.body));
       assert.equal(eden.made.at(-1).op, 'cancel');
-      assert.equal((await srv.post('api/eden', { act: 'undo', id: 'res-999' })).status, 404);
+      assert.equal((await press(srv, { act: 'undo', id: 'res-999' })).status, 404);
 
       const count = booksOf(eden).length;
 
@@ -157,9 +164,9 @@ test(
       const shown = (await srv.api('api/eden')).body.days.find(entry => entry.mine && entry.date > first);
 
       assert.ok(shown, 'a day shown with a desk of yours');
-      res = await srv.post('api/eden', { act: 'off', date: shown.date, on: true, cancel: 'res-999' });
+      res = await press(srv, { act: 'off', date: shown.date, on: true, cancel: 'res-999' });
       assert.equal(res.status, 404, 'only the desk the board shows');
-      res = await srv.post('api/eden', { act: 'off', date: shown.date, on: true, cancel: shown.mine.id });
+      res = await press(srv, { act: 'off', date: shown.date, on: true, cancel: shown.mine.id });
       assert.equal(res.status, 200, JSON.stringify(res.body));
       assert.deepEqual(eden.made.at(-1), { op: 'cancel', id: shown.mine.id });
       assert.ok(res.body.auto.off.includes(shown.date));
@@ -167,7 +174,7 @@ test(
       assert.equal(res.body.auto.booked[shown.date], undefined);
 
       // booked by hand after all: going again
-      res = await srv.post('api/eden', { act: 'book', date: shown.date, desk: 'desk-hq-4' });
+      res = await press(srv, { act: 'book', date: shown.date, desk: 'desk-hq-4' });
       assert.equal(res.status, 200, JSON.stringify(res.body));
       assert.ok(!res.body.auto.off.includes(shown.date), 'a desk booked: going');
 
@@ -199,7 +206,7 @@ test(
     const srv = await signedIn(eden);
 
     try {
-      for (const date of open) if (date !== day) await srv.post('api/eden', { act: 'off', date, on: true });
+      for (const date of open) if (date !== day) await press(srv, { act: 'off', date, on: true });
       await srv.auto({ on: true, desks: ['desk-hq-2', 'desk-hq-1'], watch: true });
 
       let summary = await waitFor(
@@ -257,11 +264,11 @@ test(
       const next = open[2];
 
       eden.taken[next] = ['desk-hq-3'];
-      await srv.post('api/eden', { act: 'off', date: next, on: false });
-      let res = await srv.post('api/eden', { act: 'book', date: next, desk: 'desk-hq-4' });
+      await press(srv, { act: 'off', date: next, on: false });
+      let res = await press(srv, { act: 'book', date: next, desk: 'desk-hq-4' });
 
       assert.equal(res.status, 200, JSON.stringify(res.body));
-      res = await srv.post('api/eden', { act: 'watch', date: next, on: true });
+      res = await press(srv, { act: 'watch', date: next, on: true });
       assert.equal(res.status, 200, JSON.stringify(res.body));
       assert.equal(res.body.auto.watching[next], 'better');
       eden.taken[next] = [];

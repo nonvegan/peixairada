@@ -142,8 +142,8 @@ node scripts/team-probe.mjs [min]  # a teammate's kind wrong in Space, read-only
   Another `gen` or a gap means a refetch.
 * **The holder socket is `setEncoding('utf8')` on both ends.**
 * **Every CLI goes through `findBin()`**, `git` included: the app's server has a bare PATH. `<NAME>_BIN` overrides.
-  Network access includes gh, Git origins, plan usage, Jira, GitHub, Instagram, claude -p, Wikipedia (the goat), VS Code updates
-  and Homebrew. See [integration notes](docs/INTEGRATIONS.md) for Spotify, Tesla, Eden and Nectar.
+  The network: gh, Git origins, plan usage, Jira, GitHub, Instagram, claude -p, Wikipedia, VS Code updates and
+  Homebrew. [Integration notes](docs/INTEGRATIONS.md): Spotify, Tesla, Eden, Nectar, BambooHR.
 * **The lid switch** runs `pmset -a disablesleep` as root (`lidRuns`). Its setting is the system's: read from
   `pmset -g` (`readPower`), never stored. → `awake.test.mjs`
 * **VS Code Web needs the board's token** (`vsweb-token`). No request carries it unless the listener, checked just

@@ -48,6 +48,25 @@ export {
   tokenMade,
   whyText,
 } from './server/nectar.mjs';
+export {
+  askDays,
+  cleanBamboo,
+  companyOf,
+  cookiesAfter,
+  cookiesFor,
+  cookiesIn,
+  countryOf,
+  dueOn,
+  holidayMine,
+  daysOff,
+  requestOf,
+  requestRead,
+  spanWords,
+  aheadOf,
+  takesAhead,
+  usualKind,
+  wholeDay,
+} from './server/bamboo.mjs';
 export { away, idleMs } from './server/loops/away.mjs';
 export { holdOf, loopRules, loopsSummary, loopsTick, startRun } from './server/loops/engine.mjs';
 export { cleanLoop, cleanLoops, cleanRules, cronWords, inQuiet, quietEnd } from './server/loops/model.mjs';

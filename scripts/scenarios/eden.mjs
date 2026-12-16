@@ -435,7 +435,13 @@ export default async function (ctx) {
     await ctx.waitFor(`document.querySelector('#edenp').hidden`, { what: 'the card put away' });
 
     const bookNext = await ctx.evaluate(
-      `fetch('/api/eden', { method: 'POST', headers: { 'x-peix-key': window.PEIX_KEY, 'content-type': 'application/json' }, body: JSON.stringify({ act: 'book', date: '${next}', desk: 'desk-hq-2' }) }).then(r => r.status)`,
+      `(async () => {
+        const headers = { 'x-peix-key': window.PEIX_KEY, 'content-type': 'application/json' };
+        const said = await (await fetch('/api/eden', { headers })).json();
+        const body = { who: said.who, away: said.auto.who, act: 'book', date: '${next}', desk: 'desk-hq-2' };
+
+        return (await fetch('/api/eden', { method: 'POST', headers, body: JSON.stringify(body) })).status;
+      })()`,
     );
 
     ctx.assert.equal(bookNext, 200, 'Spot 2 yours on the next office day');

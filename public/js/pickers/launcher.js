@@ -141,6 +141,12 @@ const actionRows = () => {
           { name: 'Nectar — what came to you', sub: ' — the shoutouts to you', fn: () => nectarOpen('got') },
         ]
       : []), // 2026-12-10
+    ...(bambooSaid().set
+      ? [
+          { name: 'Time off — your days off', sub: ' — BambooHR', fn: () => bambooOpen() },
+          { name: 'Time off — plan days off', sub: ' — pick them on a calendar', fn: () => bambooOpen({ plan: true }) },
+        ]
+      : []), // 2026-12-15
     ...(!session
       ? []
       : [

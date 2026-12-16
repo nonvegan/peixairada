@@ -66,6 +66,7 @@ export default async function (ctx) {
         'Tesla',
         'Eden',
         'Nectar',
+        'BambooHR',
         'Usage',
         'Loops',
         'Updates & access',
