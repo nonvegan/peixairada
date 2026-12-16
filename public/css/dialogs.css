@@ -524,7 +524,7 @@ svg.logo {
   --logo-top: #f47c54;
   --logo-bottom: #e95a31;
   --fish-top: #fff;
-  --fish-bottom: #cbcbcf;
+  --fish-bottom: #dddde0;
 }
 :root[data-theme='dark'] svg.logo {
   --logo-top: #252525;
