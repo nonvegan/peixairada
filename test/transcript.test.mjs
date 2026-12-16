@@ -169,14 +169,14 @@ test('a review card follows its matching PR title and keeps the job name and man
   const card = summary(session);
 
   assert.equal(card.icon, '🔍');
-  assert.equal(card.title, 'Review #42 · Fix search');
+  assert.equal(card.title, 'widget-kit#42 · Fix search');
   assert.equal(card.customTitle, 'review-widget-kit-42');
   target.title = 'Improve search';
-  assert.equal(summary(session).title, 'Review #42 · Improve search');
+  assert.equal(summary(session).title, 'widget-kit#42 · Improve search');
 
   try {
     chatLooks[session.id] = { icon: '⭐' };
-    assert.equal(summary(session).title, 'Review #42 · Improve search');
+    assert.equal(summary(session).title, 'widget-kit#42 · Improve search');
     titles[session.id] = 'My review';
     assert.equal(summary(session).title, 'My review');
   } finally {

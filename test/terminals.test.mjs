@@ -1266,15 +1266,23 @@ test(
       assert.equal(response.body.terminal.exited, null, 'in a drawer');
       assert.equal(response.body.windows, 1, 'one window told');
       assert.match(srv.logText(), /claude attach abcd1234/, 'attached to the running claude');
-      await waitFor(() => stream.includes('event: reveal'), { what: 'the reveal on the stream' });
-      const revealAt = stream.indexOf('event: reveal');
 
-      assert.ok(
-        stream.lastIndexOf(`"id":"${chat.id}"`, revealAt) > stream.indexOf('event: snapshot'),
-        "the chat's summary comes ahead of its reveal",
-      );
+      await waitFor(() => stream.includes('event: reveal\n') && stream.endsWith('\n\n'), {
+        what: 'the reveal on the stream',
+      });
 
-      assert.ok(stream.slice(revealAt).startsWith(`event: reveal\ndata: {"sessionId":"${chat.id}"}`));
+      const frames = stream.split('\n\n');
+      const revealAt = frames.findIndex(frame => frame.startsWith('event: reveal\n'));
+
+      assert.equal(frames[revealAt], `event: reveal\ndata: {"sessionId":"${chat.id}"}`);
+      const before = frames[revealAt - 1];
+
+      assert.ok(before.startsWith('event: session\ndata: '), 'a fresh session event immediately precedes reveal');
+      const summary = JSON.parse(before.slice('event: session\ndata: '.length));
+
+      assert.equal(summary.id, chat.id);
+      assert.equal(summary.terminal.id, response.body.terminal.id);
+      assert.equal(summary.terminal.exited, null);
 
       const again = await srv.post(`api/sessions/${chat.id}/reveal`, {});
 
