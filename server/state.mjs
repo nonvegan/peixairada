@@ -256,8 +256,9 @@ export function setCarKept(value) {
   carKept = value;
 }
 
-// Eden (2026-12-10; see edenRemind): the office day the last *no desk* reminder was for — one a day, a restart or not.
-export let edenAlerted = null;
+// Eden (2026-12-10; see toRemind): the office days a *no desk* reminder was for, each with whose and where — once a day,
+// a restart or not. Days past go.
+export let edenAlerted = [];
 
 export function setEdenAlerted(value) {
   edenAlerted = value;
@@ -333,7 +334,7 @@ export function loadState() {
     jiraTokenSite = typeof st.jiraTokenSite === 'string' ? st.jiraTokenSite : null;
     chatSeen = st.chatSeen && typeof st.chatSeen === 'object' ? st.chatSeen : {};
     chatQuiet = Array.isArray(st.chatQuiet) ? st.chatQuiet.filter(repo => typeof repo === 'string') : [];
-    edenAlerted = typeof st.edenAlerted === 'string' ? st.edenAlerted : null;
+    edenAlerted = Array.isArray(st.edenAlerted) ? st.edenAlerted.filter(mark => typeof mark === 'string') : [];
 
     if (st.nectar && typeof st.nectar === 'object') {
       nectarKept = {

@@ -3,7 +3,7 @@
 // lost answer leaves standing. Then Eden's side of a day off (server/eden-auto.mjs), against a fake Eden too.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmdirSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { sleep, startTestServer, tmpDir, waitFor } from '../lib/testserver.mjs';
 import { startFakeBamboo } from '../scripts/fakes/fakebamboo.mjs';
@@ -366,12 +366,15 @@ async function board(bamboo, { env = {}, key = true, config = null, eden = null 
   };
 
   srv.desk = async body => {
-    const { who, auto } = (await srv.api('api/eden')).body; // as the page shows them
+    const { who, auto, days } = (await srv.api('api/eden')).body; // as the page shows them
+    const seatOf = date => days.find(day => day.date === date)?.mine?.seat;
+
+    const seated = body.days && { days: body.days.map(entry => ({ seat: seatOf(entry.date), ...entry })) };
 
     return srv.api('api/eden', {
       method: 'POST',
       headers: json,
-      body: JSON.stringify({ who, away: auto?.who, ...body }),
+      body: JSON.stringify({ who, away: auto?.who, ...body, ...seated }),
     });
   };
 
@@ -769,6 +772,36 @@ test('Book for me skips a day off and a holiday, not a half day nor one only ask
   }
 });
 
+test('Not going on a day you were coming in on: a desk booked meanwhile is said; the coming in alone taken back', async () => {
+  const date = ahead()[2];
+  const bamboo = await startFakeBamboo({ requests: [{ start: date, status: 'approved' }] });
+  const eden = await startFakeEden({ window: 360, past: [{ desk: 'Spot 3', date: '2026-01-05' }] });
+  const srv = await board(bamboo, { eden });
+  const auto = async () => (await srv.api('api/eden')).body.auto;
+
+  try {
+    await waitFor(async () => (await auto()).away[date] === 'leave', { what: 'the day off' });
+    assert.equal((await srv.desk({ act: 'off', date, on: false })).status, 200);
+    assert.deepEqual((await auto()).going, [date]);
+    eden.bookings.push({ id: 'elsewhere', deskId: 'desk-hq-4', date, cancelled: false });
+    const left = await srv.desk({ act: 'off', date, on: true });
+
+    assert.equal(left.status, 409, JSON.stringify(left.body));
+    assert.match(left.body.error, /^Spot 4 is yours that day now/);
+
+    for (const what of ['taken back', 'twice: not a Not going']) {
+      assert.equal((await srv.desk({ act: 'off', date, on: true, back: true })).status, 200);
+      assert.deepEqual([(await auto()).going, (await auto()).off], [[], []], what);
+    }
+
+    assert.equal(eden.made.length, 0);
+  } finally {
+    await srv.stop();
+    await bamboo.close();
+    await eden.close();
+  }
+});
+
 test('a desk on a day off: asked about, kept or let go; the day off cancelled, one found again by a press', async () => {
   const days = ahead();
   const [first, second] = days.slice(1, 3);
@@ -914,7 +947,7 @@ test('approved while Book for me works: seen right before each booking; a restar
   try {
     const gate = eden.hold('AvailableDesksQuery', date);
 
-    await srv.config({ eden: { auto: { on: true } } });
+    await srv.config({ eden: { auto: { on: true, watch: true } } });
     await gate.reached; // Book for me has asked which desks are free that day…
     bamboo.decide(bamboo.list[0].id, 'approved'); // …and now it is a day off
     gate.go();
@@ -928,6 +961,42 @@ test('approved while Book for me works: seen right before each booking; a restar
     delete eden.taken[late];
     await waitFor(() => booked(eden, late) === 1, { what: 'a pass since the restart' });
     assert.equal(booked(eden, date), 0);
+  } finally {
+    await srv.stop();
+    await bamboo.close();
+    await eden.close();
+  }
+});
+
+test('approved as Eden books that very day: the card asks about the desk, as you did not choose it', async () => {
+  const date = ahead()[3];
+  const bamboo = await startFakeBamboo({ requests: [{ start: date }] });
+  const eden = await startFakeEden({ window: 360, past: [{ desk: 'Spot 3', date: '2026-01-05' }] });
+  const srv = await board(bamboo, { eden, env: { BAMBOO_FRESH_MS: '0' } });
+
+  try {
+    const gate = eden.hold('CustomerColaReservationsBookDeskMutation', date);
+
+    await srv.config({ eden: { auto: { on: true } } });
+    await gate.reached;
+    bamboo.decide(bamboo.list[0].id, 'approved');
+    await srv.act({ act: 'look' });
+    await waitFor(async () => (await srv.api('api/eden')).body.auto.away[date] === 'leave', { what: 'the day off' });
+    gate.go();
+
+    const { auto } = await waitFor(
+      async () => {
+        const body = (await srv.api('api/eden')).body;
+
+        return body.auto.clash.length && body;
+      },
+      { what: 'the desk asked about' },
+    );
+
+    await sleep(1000); // and not taken for a choice of yours at the next pass
+    const later = (await srv.api('api/eden')).body.auto;
+
+    assert.deepEqual([auto.clash[0].date, later.clash[0]?.date, later.going], [date, date, []]);
   } finally {
     await srv.stop();
     await bamboo.close();
@@ -1173,6 +1242,224 @@ test('desks: go — Keep it pressed while the board is on it, a setup not saved,
     await srv.config({ bamboo: { desks: 'go' } });
     await sleep(1200);
     assert.equal(cancels(), 0, 'kept still');
+  } finally {
+    await srv.stop();
+    await bamboo.close();
+    await eden.close();
+  }
+});
+
+test('letting desks go unasked is for whom it was switched on: not the next employee, the setup written or not', async () => {
+  const days = ahead();
+  const date = days[2];
+  const bamboo = await startFakeBamboo({});
+  const eden = await startFakeEden({ window: 360, past: [{ desk: 'Spot 3', date }] });
+  const srv = await board(bamboo, { eden, config: { bamboo: { desks: 'go' } } });
+  const auto = async () => (await srv.api('api/eden')).body.auto;
+  const cancels = () => eden.made.filter(entry => entry.op === 'cancel').length;
+  const file = join(srv.dir, 'config.json');
+
+  try {
+    await waitFor(async () => (await auto())?.who === 'acme/7', { what: 'whose days off they are' });
+    const { who } = (await srv.api('api/eden')).body;
+
+    writeFileSync(file, '{ oops'); // nothing is written over it, so the setup cannot be changed
+    Object.assign(bamboo, { id: '8', session: 'c'.repeat(40) });
+    bamboo.add({ start: date, status: 'approved' });
+
+    const put = await srv.api('api/bamboo/session', {
+      method: 'PUT',
+      headers: json,
+      body: JSON.stringify({ company: 'acme', cookie: 'c'.repeat(40) }),
+    });
+
+    assert.equal(put.body.who, 'acme/8');
+    await waitFor(async () => (await auto()).clash.length, { what: 'asked about, not let go' });
+    await sleep(900);
+    assert.equal(cancels(), 0);
+
+    // and a press from a page that still shows the first one switches it on for nobody
+    writeFileSync(file, '{}');
+    await waitFor(async () => !(await srv.api('api/config')).body.error, { what: 'the file read again' });
+
+    const on = async away =>
+      srv.api('api/config', {
+        method: 'PUT',
+        headers: json,
+        body: JSON.stringify({ bambooSet: { desks: 'go' }, who, away }),
+      });
+
+    assert.equal((await on('acme/7')).status, 409);
+    await sleep(600);
+    assert.equal(cancels(), 0);
+    assert.equal((await on('acme/8')).status, 200);
+    await waitFor(() => cancels() === 1, { what: 'let go, at their word' });
+  } finally {
+    await srv.stop();
+    await bamboo.close();
+    await eden.close();
+  }
+});
+
+test('another employee’s days off kept and nothing else: after a restart their desks are asked about, not let go', async () => {
+  const date = ahead()[2];
+  const bamboo = await startFakeBamboo({});
+  const eden = await startFakeEden({ window: 360, past: [{ desk: 'Spot 3', date }] });
+  const srv = await board(bamboo, { eden, config: { bamboo: { desks: 'go' } } });
+  const auto = async () => (await srv.api('api/eden')).body.auto;
+  const keptAuto = () => JSON.parse(readFileSync(join(srv.dir, 'eden-auto.json'), 'utf8'));
+  const file = join(srv.dir, 'config.json');
+  const was = readFileSync(file, 'utf8');
+
+  try {
+    await waitFor(() => existsSync(join(srv.dir, 'eden-auto.json')) && keptAuto().go?.who === 'acme/7', {
+      what: 'whose word it is, kept',
+    });
+
+    // the next one signs in, and neither the setup nor what Eden's side keeps can be written
+    const inTheWay = join(srv.dir, 'eden-auto.json.tmp');
+
+    mkdirSync(inTheWay);
+    writeFileSync(file, '{ oops');
+    Object.assign(bamboo, { id: '8', session: 'c'.repeat(40) });
+    bamboo.add({ start: date, status: 'approved' });
+
+    const put = await srv.api('api/bamboo/session', {
+      method: 'PUT',
+      headers: json,
+      body: JSON.stringify({ company: 'acme', cookie: 'c'.repeat(40) }),
+    });
+
+    assert.equal(put.body.who, 'acme/8');
+    bamboo.shut.add('employee'); // and who they are is not answered after
+
+    await srv.restart(() => {
+      assert.equal(keptAuto().go.who, 'acme/7', 'left there');
+      rmdirSync(inTheWay);
+      writeFileSync(file, was);
+    });
+
+    await waitFor(async () => (await auto())?.clash.length, { what: 'asked about' });
+    await sleep(1200);
+    assert.equal(eden.made.filter(entry => entry.op === 'cancel').length, 0);
+  } finally {
+    await srv.stop();
+    await bamboo.close();
+    await eden.close();
+  }
+});
+
+test('the employee changed between who they are and their requests: none of those taken, no desk let go on them', async () => {
+  const date = ahead()[2];
+  const bamboo = await startFakeBamboo({});
+  const eden = await startFakeEden({ window: 360, past: [{ desk: 'Spot 3', date }] });
+  const srv = await board(bamboo, { eden, config: { bamboo: { desks: 'go' } } });
+  const auto = async () => (await srv.api('api/eden')).body.auto;
+  const cancels = () => eden.made.filter(entry => entry.op === 'cancel').length;
+
+  try {
+    await waitFor(async () => (await auto())?.frees === 'now', { what: 'let go for the first one' });
+    const gate = bamboo.hold('/meta/time_off/types');
+    const looking = srv.act({ act: 'look' });
+
+    await gate.reached;
+    bamboo.id = '8';
+    bamboo.add({ start: date, status: 'approved' });
+    gate.go();
+    await looking;
+    let said = await srv.said();
+
+    assert.deepEqual([said.who, said.requests], ['acme/7', []]);
+    await sleep(900);
+    assert.equal(cancels(), 0);
+
+    // asked again who it is: theirs, and asked about
+    await srv.act({ act: 'look' });
+    said = await srv.said();
+    assert.deepEqual([said.who, said.requests.length], ['acme/8', 1]);
+    await waitFor(async () => (await auto()).clash.length, { what: 'asked about' });
+    assert.equal((await auto()).frees, null);
+    await sleep(900);
+    assert.equal(cancels(), 0);
+  } finally {
+    await srv.stop();
+    await bamboo.close();
+    await eden.close();
+  }
+});
+
+test('found to be another employee while a desk is being let go: it stays, after a restart too', async () => {
+  const date = ahead()[2];
+  const bamboo = await startFakeBamboo({});
+  const eden = await startFakeEden({ window: 360, past: [{ desk: 'Spot 3', date }] });
+  const srv = await board(bamboo, { eden, config: { bamboo: { desks: 'go' } } });
+  const auto = async () => (await srv.api('api/eden')).body.auto;
+  const cancels = () => eden.made.filter(entry => entry.op === 'cancel').length;
+
+  try {
+    await waitFor(async () => (await auto())?.frees === 'now', { what: 'let go for the first one' });
+    const inTheWay = join(srv.dir, 'bamboo-look.json.tmp');
+    const mine = eden.hold('CustomerColaBrowseMyDesksQuery', date);
+
+    bamboo.add({ start: date, status: 'approved' });
+    await srv.act({ act: 'look' });
+    await mine.reached; // theirs, and about to be let go
+
+    // the session is another's by the time the requests are asked for again
+    const types = bamboo.hold('/meta/time_off/types');
+    const looking = srv.act({ act: 'look' });
+
+    await types.reached;
+    mkdirSync(inTheWay); // and what this look found cannot be kept: the file has the last one
+    bamboo.id = '8';
+    types.go();
+    await looking;
+    bamboo.shut.add('employee'); // and who it is now is not answered
+    mine.go();
+    await sleep(900);
+    assert.deepEqual([cancels(), (await auto()).frees], [0, 'wait']);
+
+    await srv.restart(() => rmdirSync(inTheWay));
+    await waitFor(async () => (await auto())?.clash.length, { what: 'asked about' });
+    await sleep(900);
+    assert.deepEqual([cancels(), (await auto()).frees], [0, 'wait']);
+
+    // the first one's after all, their days off as they were: let go again
+    bamboo.shut.clear();
+    bamboo.id = '7';
+    await srv.act({ act: 'look' });
+    assert.equal((await auto()).frees, 'now');
+    await waitFor(() => cancels() === 1, { what: 'let go' });
+  } finally {
+    await srv.stop();
+    await bamboo.close();
+    await eden.close();
+  }
+});
+
+test('a desk booked elsewhere while BambooHR is asked: seen before the board books one of its own', async () => {
+  const date = ahead()[3];
+  const bamboo = await startFakeBamboo({});
+  const eden = await startFakeEden({ window: 360, past: [{ desk: 'Spot 3', date: '2026-01-05' }] });
+  const srv = await board(bamboo, { eden, env: { BAMBOO_FRESH_MS: '0' } });
+
+  try {
+    const free = eden.hold('AvailableDesksQuery', date);
+
+    await srv.config({ eden: { auto: { on: true } } });
+    await free.reached;
+    const gate = bamboo.hold('GET /time_off/requests');
+
+    free.go();
+    await gate.reached;
+    eden.bookings.push({ id: 'mine', deskId: 'desk-hb-1', date, cancelled: false });
+    gate.go();
+    await waitFor(() => booked(eden, ahead()[4]) === 1, { what: 'the day after' });
+
+    assert.deepEqual(
+      eden.bookings.filter(row => row.date === date).map(row => row.id),
+      ['mine'],
+    );
   } finally {
     await srv.stop();
     await bamboo.close();

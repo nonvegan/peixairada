@@ -793,7 +793,9 @@ function bambooTake(said) {
   if (said?.n < state.bamboo?.n) return; // asked before what the stream has since said
 
   // another account's: what was picked, written or pressed once was about the last one's days
-  if (state.bamboo?.who && said?.who !== state.bamboo.who) {
+  const other = !!state.bamboo?.who && said?.who !== state.bamboo.who;
+
+  if (other) {
     Object.assign(bambooUi, { plan: false, from: null, to: null, half: false, note: '', kind: null });
     Object.assign(bambooUi, { row: null, all: false, sure: null, err: null, done: null });
   }
@@ -803,7 +805,8 @@ function bambooTake(said) {
   renderBar();
   bambooDraw();
   edenDraw();
-  renderBambooSet();
+  if (other) bambooUi.sureGo = null;
+  renderBambooSet(other); // theirs, the keys in it or not
 }
 
 /** Asked again, days asked for, a request cancelled — the last two real, so the card says what it does while it does it.
@@ -1097,17 +1100,19 @@ function bambooSetHtml() {
 
   const eden = edenSaid().set ? '' : 'Connect Eden first, in Settings › Eden';
   const skip = config.skip !== false;
-  const rule = config.desks || 'ask';
+  const rule = bambooRule();
   const why = eden || (skip ? '' : 'With days off skipped');
+  // not yours to say till both have said who you are, and of the same days off
+  const whose = !!said.who && !!edenSaid().who && edenSaid().auto?.who === said.who;
 
-  const desks = `<div class="srow set${why ? ' off' : ''}" id="bambooDesksRow" data-kw="bamboohr eden desk booked let go cancel keep"><span class="sl" id="slBambooDesks"><b>Desks already booked</b><small>${why || (rule === 'go' ? 'Let go in Eden as soon as a day off is approved. You may not get them back' : rule === 'keep' ? 'Kept, and nothing is asked' : 'The desk’s card asks, once a day off is approved')}</small></span><span class="sseg" role="radiogroup" aria-labelledby="slBambooDesks">${[
+  const desks = `<div class="srow set${why ? ' off' : ''}" id="bambooDesksRow" data-kw="bamboohr eden desk booked let go cancel keep"><span class="sl" id="slBambooDesks"><b>Desks already booked</b><small>${why || (rule === 'go' && edenSaid().auto?.frees === 'wait' ? 'None is let go till BambooHR says who you are again' : rule === 'go' ? 'Let go in Eden as soon as a day off is approved. You may not get them back' : rule === 'keep' ? 'Kept, and nothing is asked' : 'The desk’s card asks, once a day off is approved')}</small></span><span class="sseg" role="radiogroup" aria-labelledby="slBambooDesks">${[
     ['ask', 'Ask me'],
     ['go', 'Let them go'],
     ['keep', 'Keep them'],
   ]
     .map(
       ([value, words]) =>
-        `<button type="button" role="radio" data-desks="${value}" aria-checked="${rule === value}"${why ? ' disabled' : ''}>${words}</button>`,
+        `<button type="button" role="radio" data-desks="${value}" aria-checked="${rule === value}"${why || (value === 'go' && !whose) ? ' disabled' : ''}>${words}</button>`,
     )
     .join('')}</span></div>`;
 
@@ -1187,10 +1192,25 @@ function loadBambooSet() {
   api('GET', '/api/bamboo').then(bambooTake, () => {});
 }
 
+/** What becomes of a desk booked on a day off. `go` said for someone else is not on for you (the board asks), whatever
+ *  the setup still says. */
+function bambooRule() {
+  const said = state.config.bamboo?.desks || 'ask';
+  const auto = edenSaid().auto;
+
+  return said === 'go' && auto && !auto.frees ? 'ask' : said;
+}
+
+/** Whose desks and whose days off the settings show: the employee is BambooHR's own word, not Eden's copy of it. */
+const bambooWhose = () => ({ who: edenSaid().who ?? null, away: bambooSaid().who ?? null });
+
 /** Settings of BambooHR's changed, `undefined` for the default: those alone, as the server has the rest. */
-const bambooPut = (patch, anchor) =>
+const bambooPut = (patch, anchor, whose = bambooWhose()) =>
   putConfig(
-    { bambooSet: Object.fromEntries(Object.entries(patch).map(([key, value]) => [key, value ?? null])) },
+    {
+      bambooSet: Object.fromEntries(Object.entries(patch).map(([key, value]) => [key, value ?? null])),
+      ...whose,
+    },
     anchor,
   );
 
@@ -1241,8 +1261,9 @@ $('#bambooSet').addEventListener('change', async event => {
 $('#bambooSet').addEventListener('click', async event => {
   const rule = event.target.closest('[data-desks]');
 
-  if (rule?.dataset.desks === 'go' && !rule.disabled && state.config.bamboo?.desks !== 'go') {
-    bambooUi.sureGo = true;
+  if (rule?.dataset.desks === 'go') {
+    if (rule.disabled || bambooRule() === 'go') return; // on already
+    bambooUi.sureGo = bambooWhose(); // whose desks, on whose days off: the second press is about those
     renderBambooSet(true);
     return $('#bambooSet [data-go="no"]')?.focus();
   }
@@ -1250,14 +1271,20 @@ $('#bambooSet').addEventListener('click', async event => {
   const go = event.target.closest('[data-go]');
 
   if (go) {
-    if (go.dataset.go === 'yes') await bambooPut({ desks: 'go' }, go);
-    bambooUi.sureGo = false;
+    const whose = bambooUi.sureGo;
+
+    if (go.dataset.go === 'yes' && whose) {
+      await bambooPut({ desks: 'go' }, go, whose);
+      await api('GET', '/api/eden').then(edenTake, () => {}); // whose word it is now: the row below says so
+    }
+
+    bambooUi.sureGo = null;
     renderBambooSet(true);
     return $('#bambooSet [data-desks][aria-checked="true"]')?.focus();
   }
 
   if (rule && !rule.disabled) {
-    bambooUi.sureGo = false;
+    bambooUi.sureGo = null;
     await bambooPut({ desks: rule.dataset.desks === 'ask' ? undefined : rule.dataset.desks }, rule);
     renderBambooSet(true);
     return $(`#bambooSet [data-desks="${rule.dataset.desks}"]`)?.focus();

@@ -3,7 +3,7 @@
 // `awayOn` here; server/eden-auto.mjs does the rest.
 import { readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { autoAgain, autoAway } from './eden-auto.mjs';
+import { autoAgain, autoAway, autoClaim } from './eden-auto.mjs';
 import { eden, edenSay } from './eden.mjs';
 import { STATE_FILE } from './env.mjs';
 import { json, jsonBody } from './http.mjs';
@@ -84,6 +84,7 @@ const fresh = () => ({
 const bamboo = {
   company: null,
   jar: null, // the cookies: {name: value}
+  sworn: null, // whose days off they are, by BambooHR's word since this start: who it is, then requests with their number
   fileAt: '', // the file's stamp when read, or written here
   unread: null, // why the file there is could not be read
   pasted: 0, // one more each time the file came from elsewhere, or went
@@ -710,6 +711,12 @@ async function requestsLook(today) {
   const path = `/time_off/requests?action=myRequests&start=${yearOf(today)}-01-01&end=${Number(yearOf(today)) + 1}-12-31`;
   const rows = listOf(await bambooAsk(path));
 
+  // another employee's: the session is someone else's by now, whoever it was when this look began — asked again who
+  if (rows.some(row => row?.employeeId != null && String(row.employeeId) !== bamboo.me.id)) {
+    Object.assign(bamboo, { sworn: null, freshAt: 0 });
+    throw new Error('BambooHR listed another employee’s requests: none are taken');
+  }
+
   // one request not read, and a day off may be missing: the last ones read are kept
   if (!rows.every(row => requestRead(row, today))) throw new Error('BambooHR’s answer was not read');
 
@@ -725,6 +732,7 @@ async function requestsLook(today) {
 
   bamboo.at = Date.now();
   bamboo.freshAt = asked;
+  bamboo.sworn = whose();
 }
 
 async function balanceLook(today) {
@@ -805,7 +813,7 @@ const whose = () => (bamboo.company && bamboo.me ? `${bamboo.company}/${bamboo.m
 /** The look itself, from inside `inLine`. One call after another: each may answer with the cookies the next is to carry. */
 async function lookNow({ only = false } = {}) {
   if (!live()) return;
-  const owner = whose();
+  const owner = awayWho();
   const was = JSON.stringify(daysOff(bamboo.requests));
   const shut = JSON.stringify(bamboo.holidays);
   const missed = bamboo.since.look;
@@ -813,7 +821,7 @@ async function lookNow({ only = false } = {}) {
   try {
     const today = dayKey(Date.now());
 
-    if (!bamboo.me || !only) {
+    if (!only || !awayWho()) {
       const me = await bambooAsk('/employees/0?fields=firstName,country');
 
       if (!/^\d+$/.test(String(me.id || ''))) throw new Error('this account belongs to no employee');
@@ -874,8 +882,8 @@ async function lookNow({ only = false } = {}) {
   const changed = was !== JSON.stringify(daysOff(bamboo.requests)) || shut !== JSON.stringify(bamboo.holidays);
 
   // Book for me looks again: a day may want a desk, or want none — or one waited for BambooHR to answer
-  if (changed || (missed && !bamboo.failed)) autoAgain();
-  if (changed || owner !== whose()) edenSay(); // another's days off, the same days or not: its presses say whose
+  if (changed || (missed && !bamboo.failed) || owner !== awayWho()) autoAgain();
+  edenSay(); // another's days off, the same days or not: its presses say whose, and whether desks are let go
 }
 
 /** All of it, or your requests alone (`only`): the ones Eden's side waits for. One asked for while another is on its way
@@ -929,6 +937,7 @@ export function bambooRestore() {
     }
 
     bamboo.refusedAt = String(kept.refusedAt || '');
+    if (bamboo.me) autoAway(whose()); // what Eden's side keeps may be another's, had it not been written down
   } catch {
     // none kept, or not readable: asked again in a moment
   }
@@ -953,8 +962,16 @@ export function awayOn(date) {
   return cfg.holidays !== false && shutOn(date) ? 'holiday' : null;
 }
 
-/** A day off to the last hour: nothing is let go unasked on less, whatever counts as a day elsewhere. */
-export const awayAll = date => awayOn(date) === 'leave' && approvedOn(date) >= 1 && !bamboo.giving?.[date];
+/** A day off to the last hour, and yours by the number on the requests: nothing is let go unasked on less, whatever counts
+ *  as a day elsewhere. */
+export const awayAll = date =>
+  awayOn(date) === 'leave' &&
+  (daysOff(bamboo.requests.filter(request => request.by === bamboo.me?.id))[date]?.approved || 0) >= 1 &&
+  !bamboo.giving?.[date];
+
+/** Whose days off these are, company/employee, by BambooHR's word since the board started: null before it, and when the
+ *  session is someone else's by now. The last days known do for a booking (`awayOn`), not for a desk let go unasked. */
+export const awayWho = () => (bamboo.sworn && bamboo.sworn === whose() ? bamboo.sworn : null);
 
 /** Which sign-in your days off are read with: another number, another file or another employee in it. */
 export const awayMark = () => (readSession(), bamboo.pasted);
@@ -1177,6 +1194,7 @@ export function bambooSetupChanged(was = 'null') {
     bambooLook();
   }
 
+  if ((now.desks === 'go') !== (before.desks === 'go')) autoClaim('go', now.desks === 'go');
   bambooSay();
   autoAgain();
   edenSay();

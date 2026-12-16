@@ -19,7 +19,7 @@ process.env.CLAUDE_DIR = join(tmp, 'claude');
 process.env.USAGE = 'off';
 process.env.NOTIFY = 'off';
 
-const { cleanSetup, cookieFrom, dayKey, floorOf, officeDays, shownDays, signedOutIn, usualDesks } =
+const { cleanSetup, cookieFrom, dayKey, floorOf, imageUrl, officeDays, shownDays, signedOutIn, usualDesks } =
   await import('../server.mjs');
 
 /** A press as the page makes it: with whose desks and days off it shows. */
@@ -176,7 +176,7 @@ test('floorOf: the box round a floor’s desks, each one’s place in it, turned
   const floor = {
     id: 'f',
     title: ' 2nd Floor ',
-    cola_floor_plan: { pixels_per_m: 100, rotation: 0, image: { image_url: 'https://cdn.example/plan.png' } },
+    cola_floor_plan: { pixels_per_m: 100, rotation: 0, image: { image_url: 'https://plans.cloudfront.net/plan.png' } },
   };
 
   let out = floorOf(floor, [desk(10, 4, 1), desk(2, -4, -1)]);
@@ -507,18 +507,19 @@ test(
       // swapped: the same booking on another desk, by Eden's edit — never cancelled and booked again
       const booking = (await srv.api('api/eden')).body.days[1].mine.id;
       const before = eden.made.length;
+      const on = { id: booking, seat: 'desk-hq-2' };
 
-      res = await press(srv, { act: 'move', date: day.date, desk: 'desk-hq-3' });
+      res = await press(srv, { act: 'move', date: day.date, desk: 'desk-hq-3', ...on });
       assert.equal(res.status, 409, 'a desk someone has');
       assert.match(res.body.error, /not free any more/);
-      res = await press(srv, { act: 'move', date: day.date, desk: 'desk-hq-2' });
+      res = await press(srv, { act: 'move', date: day.date, desk: 'desk-hq-2', ...on });
       assert.equal(res.status, 409, 'the desk you have');
-      res = await press(srv, { act: 'move', date: days[2], desk: 'desk-hq-1' });
+      res = await press(srv, { act: 'move', date: days[2], desk: 'desk-hq-1', ...on });
       assert.equal(res.status, 409, 'a day with no desk of yours');
       assert.match(res.body.error, /book one/);
       assert.equal(eden.made.length, before, 'none of them asked of Eden');
 
-      res = await press(srv, { act: 'move', date: day.date, desk: 'desk-hq-1' });
+      res = await press(srv, { act: 'move', date: day.date, desk: 'desk-hq-1', ...on });
       assert.equal(res.status, 200, JSON.stringify(res.body));
       assert.deepEqual([res.body.days[1].mine.desk, res.body.days[1].mine.id], ['Spot 1', booking]);
 
@@ -542,7 +543,10 @@ test(
 
       assert.equal((await press(srv, { act: 'cancel', id: 'res-999' })).status, 404, 'only a booking the board shows');
 
-      res = await press(srv, { act: 'cancel', id: res.body.eden.days[1].mine.id });
+      const held = res.body.eden.days[1].mine;
+
+      assert.equal((await press(srv, { act: 'cancel', id: held.id })).status, 409, 'nor one whose desk is not said');
+      res = await press(srv, { act: 'cancel', id: held.id, seat: held.seat });
       assert.equal(res.status, 200);
       assert.equal(res.body.days[1].mine, null);
       assert.equal(eden.made.at(-1).op, 'cancel');
@@ -642,10 +646,25 @@ test('the reminder: the next office day with no desk, once — a restart too', {
     await new Promise(resolve => setTimeout(resolve, 1500)); // five ticks
     assert.equal(alertsIn(sse.text).length, 1, 'once');
 
+    // its first look held till the page is there to hear: nothing is said before it, and nothing again after
     sse.close();
+    const gate = eden.hold('CustomerColaBrowseLocationsQuery');
+    const { at } = (await srv.api('api/eden')).body;
+
     await srv.restart();
     sse = await stream(srv);
-    await waitFor(async () => (await srv.api('api/eden')).body.days?.length, { what: 'the days after a restart' });
+    await gate.reached;
+    gate.go();
+
+    await waitFor(
+      async () => {
+        const body = (await srv.api('api/eden')).body;
+
+        return !body.busy && body.at > at;
+      },
+      { what: 'the first look after a restart' },
+    );
+
     await new Promise(resolve => setTimeout(resolve, 1000));
     assert.equal(alertsIn(sse.text).length, 0, 'not again after a restart');
   } finally {
@@ -671,14 +690,27 @@ test(
 
       assert.equal(res.status, 200, JSON.stringify(res.body));
       assert.ok(res.body.days.length > 0);
-      eden.slow(400);
+      const sse = await stream(srv);
+      const day = eden.hold('CustomerColaBrowseMapQuery'); // one day's answer out, the rest of it in
       const look = press(srv, { act: 'look' });
 
-      await new Promise(resolve => setTimeout(resolve, 100));
-      const out = await srv.api('api/eden/session', { method: 'DELETE' });
+      await day.reached;
+      const signedOut = srv.api('api/eden/session', { method: 'DELETE' });
+
+      await waitFor(() => !existsSync(join(srv.dir, 'eden-session')), { what: 'the session gone' });
+
+      day.go();
+      const out = await signedOut;
 
       await look;
       assert.equal(out.status, 200);
+      const heard = () => [...sse.text.matchAll(/event: eden\ndata: (.*)\n/g)].map(one => JSON.parse(one[1]));
+
+      const last = await waitFor(() => heard().at(-1)?.set === false && heard().at(-1), { what: 'the pages told' });
+
+      sse.close();
+      assert.deepEqual([last.people, last.name], [{}, null], 'nor anyone, in what the pages hear');
+      assert.equal(existsSync(join(srv.dir, 'eden-plans')), false, 'the plans gone too');
       const after = (await srv.api('api/eden')).body;
 
       assert.equal(after.set, false);
@@ -755,6 +787,150 @@ test(
       two.go();
       await waitFor(async () => ids(await said())[0] === 'hq', { what: 'its own days' });
     } finally {
+      await srv.stop();
+      await eden.close();
+    }
+  },
+);
+
+test('imageUrl: Eden’s own hosts over https, nothing of this network', () => {
+  assert.equal(imageUrl('https://d1.cloudfront.net/a.png'), true);
+  assert.equal(imageUrl('https://files.eden.io/a.png?size=96'), true);
+
+  for (const url of [
+    'http://d1.cloudfront.net/a.png',
+    'https://127.0.0.1/a.png',
+    'https://d1.cloudfront.net:8443/a.png',
+    'https://cloudfront.net.evil.example/a.png',
+    'https://someone@files.eden.io/a.png',
+    'file:///etc/hosts',
+    '',
+  ]) {
+    assert.equal(imageUrl(url), false, url);
+  }
+});
+
+test('planInk: a PNG that says it is enormous is not made room for', async () => {
+  const { pngWrite, planInk } = await import('../lib/png.mjs');
+  const png = pngWrite({ width: 2, height: 2, type: 4, raw: Buffer.alloc(2 * 5) });
+
+  png.writeUInt32BE(2_000_000_000, 16); // the width its header gives
+  await assert.rejects(planInk(png, { x0: 0, y0: 0, x1: 2, y1: 2 }), /a PNG of 2000000000/);
+});
+
+test('another session in the file while the board was off: nothing of the one before is shown', async () => {
+  const eden = await startFakeEden();
+  const srv = await startTestServer({ env: { EDEN_API: eden.url } });
+  const file = join(srv.dir, 'eden-session');
+  const said = async () => (await srv.api('api/eden')).body;
+
+  try {
+    // a refusal that says nothing of who you are sets no cookie of ours
+    eden.broken.set('CustomerColaBrowseLocationsQuery', 'error');
+    writeFileSync(file, eden.cookie, { mode: 0o600 });
+    await waitFor(async () => (await said()).error, { what: 'Eden’s error' });
+    assert.equal(readFileSync(file, 'utf8'), eden.cookie);
+    eden.broken.clear();
+    await press(srv, { act: 'look' });
+    assert.ok((await said()).days.length > 5);
+
+    // the same one: what it showed, at once
+    let gate = eden.hold('CustomerColaBrowseLocationsQuery');
+
+    await srv.restart();
+    await gate.reached;
+    assert.ok((await said()).days.length > 5);
+    gate.go();
+    await waitFor(async () => !(await said()).busy, { what: 'the look' });
+
+    gate = eden.hold('CustomerColaBrowseLocationsQuery');
+    const other = `${eden.cookie}-r1`; // one the fake takes, as another's would be
+
+    await srv.restart(() => writeFileSync(file, other, { mode: 0o600 }));
+    await gate.reached;
+    const first = await said();
+
+    assert.deepEqual([first.who, first.name, first.days, first.people], [null, null, [], {}]);
+    gate.go();
+  } finally {
+    await srv.stop();
+    await eden.close();
+  }
+});
+
+test('a part of the card Eden does not answer leaves the rest; the office you go to changed, its days alone', async () => {
+  const eden = await startFakeEden({ past: [{ desk: 'Spot 3', date: '2026-01-05' }] });
+  const srv = await startTestServer({ env: { EDEN_API: eden.url } });
+  const said = async () => (await srv.api('api/eden')).body;
+
+  try {
+    eden.broken.set('ColaDayInfoQuery', 'error');
+    eden.broken.set('CustomerColaBrowseMapQuery', 'null');
+    writeFileSync(join(srv.dir, 'eden-session'), eden.cookie, { mode: 0o600 });
+    const body = await waitFor(async () => (await said()).days.length > 5 && said(), { what: 'the days' });
+
+    assert.deepEqual([body.error, body.days[0].total, body.office.name], [null, null, 'HQ']);
+    eden.broken.clear();
+
+    for (let day = 10; day < 14; day++) {
+      eden.bookings.push({ id: `hb-${day}`, deskId: 'desk-hb-1', date: `2026-02-${day}`, cancelled: false });
+    }
+
+    const gate = eden.hold('AvailableDesksQuery');
+    const look = press(srv, { act: 'look' });
+
+    await gate.reached;
+    const mid = await said();
+
+    assert.deepEqual([mid.office.name, mid.days], ['Harbour', []], 'none of HQ’s under its name');
+    gate.go();
+    await look;
+    assert.ok((await said()).days.every(day => day.free.every(desk => desk.id.startsWith('desk-hb'))));
+  } finally {
+    await srv.stop();
+    await eden.close();
+  }
+});
+
+test(
+  'the reminder looks at the day first, and is yours: another account has its own',
+  { timeout: 30_000 },
+  async () => {
+    const next = officeDays([1, 2, 3, 4, 5]).find(date => date > dayKey(Date.now()));
+    const me = { id: 'cust-a', name: 'Ada Quill' };
+    const eden = await startFakeEden({ me });
+    const srv = await startTestServer({ env: { EDEN_API: eden.url } });
+    const sse = await stream(srv);
+
+    const put = (path, body) =>
+      srv.api(path, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+
+    try {
+      assert.equal((await put('api/eden/session', { cookie: eden.cookie })).status, 200);
+      const row = { id: 'own', deskId: 'desk-hq-1', date: next, cancelled: false };
+
+      eden.bookings.push(row); // in Eden itself, since the look
+      await put('api/config', { edenSet: { remind: '00:00' } });
+
+      await waitFor(async () => (await srv.api('api/eden')).body.days.find(day => day.date === next)?.mine, {
+        what: 'the day looked at again',
+      });
+
+      await new Promise(resolve => setTimeout(resolve, 900));
+      assert.equal(alertsIn(sse.text).length, 0, 'it has a desk');
+
+      row.cancelled = true;
+      await press(srv, { act: 'look' });
+      await waitFor(() => alertsIn(sse.text).length === 1, { what: 'the reminder' });
+      Object.assign(me, { id: 'cust-b', name: 'Ben Reed' });
+      await press(srv, { act: 'look' });
+      await waitFor(() => alertsIn(sse.text).length === 2, { what: 'the other’s' });
+      Object.assign(me, { id: 'cust-a', name: 'Ada Quill' });
+      await press(srv, { act: 'look' });
+      await new Promise(resolve => setTimeout(resolve, 900));
+      assert.equal(alertsIn(sse.text).length, 2, 'told already');
+    } finally {
+      sse.close();
       await srv.stop();
       await eden.close();
     }

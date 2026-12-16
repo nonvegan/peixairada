@@ -9,10 +9,11 @@ import { carSetupChanged } from '../car/car.mjs';
 import { folderCache, suggestRoots } from '../folders.mjs';
 import { json, jsonBody, NEXT } from '../http.mjs';
 import { jiraInfo, jiraReset, saveJiraToken } from '../jira.mjs';
-import { edenRoute, edenSetupChanged } from '../eden.mjs';
+import { edenRoute, edenSay, edenSetupChanged } from '../eden.mjs';
 import { lunchRoute, lunchSetupChanged } from '../lunch.mjs';
 import { musicSetupChanged } from '../music.mjs';
 import { nectarRoute, nectarSetupChanged } from '../nectar.mjs';
+import { claimFirst, claimWhy } from '../eden-auto.mjs';
 import { bambooRoute, bambooSetupChanged } from '../bamboo.mjs';
 import { tiesSoon } from '../prs/ties.mjs';
 import {
@@ -89,11 +90,28 @@ export async function setupRoutes(req, res, url, path) {
       }
     }
 
+    const claim = claimWhy(body);
+
+    if (claim) return json(res, 409, { error: claim });
+    const asked = { edenSet: body.edenSet, bambooSet: body.bambooSet };
+
+    delete body.who;
+    delete body.away;
+
     // BambooHR's settings one at a time, put into what they are now: a page's copy of the rest may be behind another's,
     // and would switch back on what was just switched off there
     if (body.bambooSet && typeof body.bambooSet === 'object') {
       body.bamboo = { ...(setup.bamboo || {}), ...body.bambooSet };
       delete body.bambooSet;
+    }
+
+    // Eden's the same way, Book for me's own among them
+    if (body.edenSet && typeof body.edenSet === 'object') {
+      const was = setup.eden || {};
+
+      body.eden = { ...was, ...body.edenSet };
+      if (body.edenSet.auto) body.eden.auto = { ...(was.auto || {}), ...body.edenSet.auto };
+      delete body.edenSet;
     }
 
     const result = cleanSetup(body, true, toMake);
@@ -120,11 +138,14 @@ export async function setupRoutes(req, res, url, path) {
 
     // kept first, then acted on: what is not saved is not switched on either
     const before = setup;
+    const first = claimFirst(asked);
 
+    if (first.error) return json(res, 500, { error: first.error });
     setSetup({ ...setup, ...result.setup });
     const failed = saveConfig();
 
     if (failed) {
+      first.undo();
       setSetup(before);
       broadcast('config', boardConfig());
       return json(res, 500, { error: `not saved to ${tildePath(CONFIG_FILE)}: ${failed}` });
@@ -139,6 +160,7 @@ export async function setupRoutes(req, res, url, path) {
     if (JSON.stringify(setup.eden ?? null) !== edenWas) edenSetupChanged(edenWas);
     if (JSON.stringify(setup.nectar ?? null) !== nectarWas) nectarSetupChanged();
     if (JSON.stringify(setup.bamboo ?? null) !== bambooWas) bambooSetupChanged(bambooWas);
+    if (asked.edenSet || asked.bambooSet) edenSay(); // whose word it is may have changed, and the setup not
     if (JSON.stringify(setup.prs ?? null) !== prsWas) tiesSoon(); // the second opinion switched: the ties it may settle
 
     broadcast('config', boardConfig());

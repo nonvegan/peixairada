@@ -316,6 +316,9 @@
 #edenp .edchip:hover:not(:disabled) {
   background: color-mix(in srgb, var(--idle) 30%, transparent);
 }
+#edenp .edchip[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--accent) 24%, transparent);
+}
 #edenp .edchip.usual {
   border-color: color-mix(in srgb, var(--idle) 55%, transparent);
 }
@@ -603,6 +606,8 @@
   padding: 3px 0;
 }
 #edenLog .ednow {
+  max-height: 45%; /* many days watched: it scrolls, and what the board did stays under it */
+  overflow-y: auto;
   margin: 0;
   padding: 0 0 8px;
   border-bottom: 1px solid var(--line);
