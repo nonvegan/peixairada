@@ -813,6 +813,7 @@ function renderBar() {
 
   right.push(...carSeg()); // your Tesla (2026-12-07), left of the machine's meters (2026-12-08)
   right.push(...nectarSeg()); // your points to give (2026-12-10), before the machine (2026-12-11)
+  right.push(...bambooSeg()); // your days off (2026-12-15), beside the desk they free
   right.push(...edenSeg()); // your desk (2026-12-10), before the machine (2026-12-11)
   if (stat.length) right.push(`<span class="seg">${stat.join('')}</span>`);
 

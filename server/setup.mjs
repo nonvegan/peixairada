@@ -1,4 +1,4 @@
-// The setup, the user's CONFIG_FILE (2026-09-28): roots, quick, projects, jira, chat, lunch, music, car, eden, nectar, colors, loops — read, shaped
+// The setup, the user's CONFIG_FILE (2026-09-28): roots, quick, projects, jira, chat, lunch, music, car, eden, nectar, bamboo, colors, loops — read, shaped
 // (cleanSetup), written, read again on a hand edit.
 import {
   chmodSync,
@@ -13,6 +13,7 @@ import {
 } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { homedir } from 'node:os';
+import { bambooSetupChanged, cleanBamboo } from './bamboo.mjs';
 import { CONFIG_FILE } from './env.mjs';
 import { chatReset } from './chat.mjs';
 import { folderCache, isDir } from './folders.mjs';
@@ -226,6 +227,16 @@ export function cleanSetup(config, strict = false, toMake = new Set()) {
     }
   }
 
+  if ('bamboo' in config) {
+    // your days off in BambooHR (2026-12-15): which kind is shown, what they do to your desks, whether the board may ask
+    // for days; null, the defaults. The company and the key are kept apart (BAMBOO_FILE), never in this file.
+    const cleaned = config.bamboo === null ? { bamboo: null } : cleanBamboo(config.bamboo);
+
+    if (cleaned.error) {
+      if (strict) return fail(`bamboo: ${cleaned.error}`);
+    } else out.bamboo = cleaned.bamboo;
+  }
+
   if ('colors' in config) {
     // the board's colours (2026-12-13): an accent and a ground over Graphite's, each #rrggbb, either left out for
     // Graphite's own — or null, none
@@ -333,6 +344,7 @@ export const boardConfig = () => ({
   car: setup.car ?? null,
   eden: setup.eden ?? null,
   nectar: setup.nectar ?? null,
+  bamboo: setup.bamboo ?? null,
   colors: setup.colors ?? null,
   loops: setup.loops ?? null, // null: never named, the recipes' (loops/engine.mjs boardLoops)
   loopRules: { ...DEFAULT_RULES, ...(setup.loopRules || {}) },
@@ -386,6 +398,7 @@ export function saveConfig() {
   if ('car' in setup) out.car = setup.car;
   if ('eden' in setup) out.eden = setup.eden;
   if ('nectar' in setup) out.nectar = setup.nectar;
+  if ('bamboo' in setup) out.bamboo = setup.bamboo;
   if ('colors' in setup) out.colors = setup.colors;
   if ('loops' in setup) out.loops = setup.loops;
   if ('loopRules' in setup) out.loopRules = setup.loopRules;
@@ -476,6 +489,7 @@ export function reloadConfig() {
   const carWas = JSON.stringify(setup.car ?? null);
   const edenWas = JSON.stringify(setup.eden ?? null);
   const nectarWas = JSON.stringify(setup.nectar ?? null);
+  const bambooWas = JSON.stringify(setup.bamboo ?? null);
   const read = readConfigFile();
 
   if (read.error) {
@@ -498,6 +512,7 @@ export function reloadConfig() {
   if (JSON.stringify(setup.car ?? null) !== carWas) carSetupChanged(carWas);
   if (JSON.stringify(setup.eden ?? null) !== edenWas) edenSetupChanged(edenWas);
   if (JSON.stringify(setup.nectar ?? null) !== nectarWas) nectarSetupChanged();
+  if (JSON.stringify(setup.bamboo ?? null) !== bambooWas) bambooSetupChanged(bambooWas);
 }
 
 /** Every folder the board knows: its chats', its named projects' and its pinned ones. */

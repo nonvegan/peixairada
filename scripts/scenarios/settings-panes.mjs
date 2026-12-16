@@ -150,6 +150,7 @@ export default async function (ctx) {
       car: '4',
       eden: '-',
       nectar: '-',
+      bamboo: '-',
       usage: '-',
       loops: '1',
       system: '-',

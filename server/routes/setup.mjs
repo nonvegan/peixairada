@@ -1,4 +1,4 @@
-// Routes: the setup, Jira, the chat, lunch, Eden and Nectar.
+// Routes: the setup, Jira, the chat, lunch, Eden, Nectar and BambooHR.
 import { existsSync, mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { homedir } from 'node:os';
@@ -13,6 +13,7 @@ import { edenRoute, edenSetupChanged } from '../eden.mjs';
 import { lunchRoute, lunchSetupChanged } from '../lunch.mjs';
 import { musicSetupChanged } from '../music.mjs';
 import { nectarRoute, nectarSetupChanged } from '../nectar.mjs';
+import { bambooRoute, bambooSetupChanged } from '../bamboo.mjs';
 import { tiesSoon } from '../prs/ties.mjs';
 import {
   boardConfig,
@@ -27,7 +28,8 @@ import {
 } from '../setup.mjs';
 import { broadcast } from '../sse.mjs';
 
-/** The setup and what hangs off it: the config, the first run's guess, Jira and its token, the chat, lunch, Eden, Nectar. */
+/** The setup and what hangs off it: the config, the first run's guess, Jira and its token, the chat, lunch, Eden, Nectar,
+ *  BambooHR. */
 export async function setupRoutes(req, res, url, path) {
   let match;
 
@@ -40,6 +42,7 @@ export async function setupRoutes(req, res, url, path) {
   if (path === '/api/lunch') return lunchRoute(req, res); // lunch (2026-10-18)
   if (path === '/api/eden' || path.startsWith('/api/eden/')) return edenRoute(req, res, url, path); // your desk (2026-12-10)
   if (/^\/api\/nectar(\/token|\/people)?$/.test(path)) return nectarRoute(req, res, url, path); // shoutouts (2026-12-10)
+  if (/^\/api\/bamboo(\/session)?$/.test(path)) return bambooRoute(req, res, url, path); // days off (2026-12-15)
 
   if ((req.method === 'PUT' || req.method === 'DELETE') && path === '/api/jira/token') {
     // the Setup's token box: into the keychain, or out of it
@@ -86,6 +89,13 @@ export async function setupRoutes(req, res, url, path) {
       }
     }
 
+    // BambooHR's settings one at a time, put into what they are now: a page's copy of the rest may be behind another's,
+    // and would switch back on what was just switched off there
+    if (body.bambooSet && typeof body.bambooSet === 'object') {
+      body.bamboo = { ...(setup.bamboo || {}), ...body.bambooSet };
+      delete body.bambooSet;
+    }
+
     const result = cleanSetup(body, true, toMake);
 
     if (result.error) return json(res, 400, { error: result.error });
@@ -105,9 +115,21 @@ export async function setupRoutes(req, res, url, path) {
     const carWas = JSON.stringify(setup.car ?? null);
     const edenWas = JSON.stringify(setup.eden ?? null);
     const nectarWas = JSON.stringify(setup.nectar ?? null);
+    const bambooWas = JSON.stringify(setup.bamboo ?? null);
     const prsWas = JSON.stringify(setup.prs ?? null);
 
+    // kept first, then acted on: what is not saved is not switched on either
+    const before = setup;
+
     setSetup({ ...setup, ...result.setup });
+    const failed = saveConfig();
+
+    if (failed) {
+      setSetup(before);
+      broadcast('config', boardConfig());
+      return json(res, 500, { error: `not saved to ${tildePath(CONFIG_FILE)}: ${failed}` });
+    }
+
     folderCache.clear();
     if (JSON.stringify(setup.jira ?? null) !== jiraWas) jiraReset();
     if ((setup.chat?.repo ?? null) !== chatWas) chatReset();
@@ -116,13 +138,11 @@ export async function setupRoutes(req, res, url, path) {
     if (JSON.stringify(setup.car ?? null) !== carWas) carSetupChanged(carWas);
     if (JSON.stringify(setup.eden ?? null) !== edenWas) edenSetupChanged(edenWas);
     if (JSON.stringify(setup.nectar ?? null) !== nectarWas) nectarSetupChanged();
+    if (JSON.stringify(setup.bamboo ?? null) !== bambooWas) bambooSetupChanged(bambooWas);
     if (JSON.stringify(setup.prs ?? null) !== prsWas) tiesSoon(); // the second opinion switched: the ties it may settle
-    const failed = saveConfig();
 
     broadcast('config', boardConfig());
-    return failed
-      ? json(res, 500, { error: `not saved to ${tildePath(CONFIG_FILE)}: ${failed}` })
-      : json(res, 200, { ok: true, config: boardConfig() });
+    return json(res, 200, { ok: true, config: boardConfig() });
   }
 
   return NEXT;

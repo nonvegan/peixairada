@@ -237,6 +237,9 @@
   #nectarp {
     translate: none;
   } /* Nectar's card fades in where it stands (2026-12-10) */
+  #bamboop {
+    translate: none;
+  } /* your days off's too (2026-12-15) */
   :is(dialog, dialog[open], dialog:not([open])) {
     transition: none;
   } /* a dialog there and gone at once */
@@ -247,7 +250,8 @@
       transform: none;
     }
     #edenp,
-    #nectarp {
+    #nectarp,
+    #bamboop {
       translate: none;
     }
   }

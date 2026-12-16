@@ -111,6 +111,7 @@ function onAlert(alert) {
   if (alert.kind === 'car') return carAlert(alert); // the car's (2026-12-07)
   if (alert.kind === 'desk') return edenAlert(alert); // your desk's (2026-12-10)
   if (alert.kind === 'nectar') return nectarAlert(alert); // a shoutout's, the month's end (2026-12-10)
+  if (alert.kind === 'bamboo') return bambooAlert(alert); // your days off's (2026-12-15)
 
   const viewing =
     alert.sessionId &&

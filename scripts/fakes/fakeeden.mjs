@@ -14,7 +14,8 @@
 // A request whose cookie is not one the fake handed out gets Eden's public schema (`me` no field); `signOut()` forgets
 // them all. Every answer sets a fresh cookie, as Eden's: the old ones still work. `calls` counts each operation,
 // `made` holds every booking, edit and cancel asked, `cookies` the cookie each request came with; `slow(ms)` has each
-// GraphQL answer wait that long, as Eden's own take a moment.
+// GraphQL answer wait that long, as Eden's own take a moment; `hold(op, date?)` keeps the next one of an operation
+// waiting — `await gate.reached`, then `gate.go()`; a date in `fixed` (a Set) has a booking Eden does not let go.
 import { createServer } from 'node:http';
 import { pngWrite } from '../../lib/png.mjs';
 
@@ -147,6 +148,8 @@ export async function startFakeEden({
   const calls = {};
   const made = [];
   let delay = 0;
+  const fixed = new Set();
+  const gates = [];
   const cookies = [];
   const valid = new Set([cookie]);
   let handed = 0;
@@ -250,7 +253,7 @@ export async function startFakeEden({
 
               return {
                 id: row.id,
-                can_cancel: true,
+                can_cancel: !fixed.has(row.date),
                 start_at: `${row.date}T00:00:00+00:00`,
                 location: { id: desk.id, title: desk.title, parent_floor_location: floorOf(desk) },
               };
@@ -534,9 +537,20 @@ export async function startFakeEden({
         });
       }
 
-      const data = answer(op, body.variables || {});
+      const vars = body.variables || {};
 
-      send(data ? { data } : { errors: [{ message: `no such operation: ${op}` }] });
+      const say = () => {
+        const data = answer(op, vars);
+
+        send(data ? { data } : { errors: [{ message: `no such operation: ${op}` }] });
+      };
+
+      const gate = gates.find(entry => entry.op === op && (!entry.date || entry.date === vars.date));
+
+      if (!gate) return say();
+      gates.splice(gates.indexOf(gate), 1);
+      gate.arrive();
+      gate.open.then(say);
     }
   });
 
@@ -555,6 +569,15 @@ export async function startFakeEden({
     },
     bookings,
     taken,
+    fixed,
+    hold: (op, date = null) => {
+      const gate = { op, date, arrive: null, go: null, reached: null, open: null };
+
+      gate.reached = new Promise(resolve => (gate.arrive = resolve));
+      gate.open = new Promise(resolve => (gate.go = resolve));
+      gates.push(gate);
+      return gate;
+    },
     signOut: () => valid.clear(),
     close: () => new Promise(resolve => server.close(resolve)),
   };

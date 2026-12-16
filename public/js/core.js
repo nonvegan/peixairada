@@ -152,6 +152,7 @@ const state = {
   car: null, // your Tesla as the server knows it (2026-12-07)
   eden: null, // your desk (2026-12-10): the server's edenSummary
   nectar: null, // shoutouts (2026-12-10): the server's nectarSummary
+  bamboo: null, // your days off (2026-12-15): the server's bambooSummary
   priority: [],
 };
 
