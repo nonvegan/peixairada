@@ -473,7 +473,10 @@ test('a token written into the file by hand is read, and Nectar off asks nothing
 
   try {
     writeFileSync(join(srv.dir, 'nectar-token'), `${nectar.token}\n`, { mode: 0o600 });
-    await waitFor(async () => (await srv.api('api/nectar')).body.me?.giveable === 12, { what: 'the file read' });
+    // read, and the look it was read for over: one under way makes its last call yet
+    const read = async () => (said => said.me?.giveable === 12 && !said.busy)((await srv.api('api/nectar')).body);
+
+    await waitFor(read, { what: 'the file read' });
 
     const put = await srv.api('api/config', {
       method: 'PUT',
