@@ -100,6 +100,7 @@ function railBuild() {
     const el = /** @type {HTMLElement} */ (/** @type {Element} */ (event.target).closest('button'));
 
     if (!el) return;
+    if (el.dataset.place === 'home' && event.altKey) return aboutOpen();
     const spec = PLACES.find(entry => entry.rail && entry.id === el.dataset.place);
 
     // another place, Chats or a saved view leaves the open one (Space's is its own switch, below)
