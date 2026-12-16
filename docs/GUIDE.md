@@ -602,7 +602,9 @@ by you alone, and goes to Nectar only; the board renews it now and then, as Nect
   points (each person gets them all), one of the company's values, and why — Claude drafts it from what they did on
   which PR, yours to change. *Nectar gets* shows the shoutout as Nectar will read it; ⏎ or *Send* sends it, public at
   once unless your company approves them first. Should Nectar's own check doubt one, the card says why and sends it only
-  at *Send anyway*. *Undo* deletes it, points back, for a day. *Received*: the shoutouts to you, *Thank back*, and what
+  at *Send anyway*. When no answer comes, the board looks for it on Nectar and never sends it a second time by itself:
+  one that may have gone, or that you sent a moment ago, goes again only at *Send it again*. *Undo* deletes it, points
+  back, for a day. *Received*: the shoutouts to you, *Thank back*, and what
   you have to redeem.
 - **A face** in the status bar's people, right-clicked, offers a shoutout to them; ⌥⌘L has *Nectar — give a shoutout*.
 - **Settings › Nectar**: on the bar or not, a shoutout's usual points and value, Claude's drafts, the two notifications

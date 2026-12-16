@@ -248,6 +248,15 @@ export default async function (ctx) {
     await ctx.settle();
     out.opened = await card();
     ctx.assert.match(out.opened.line, /^50 points to give · Nectar takes back what is left on 1 \w+ — in \d+ days?$/);
+
+    ctx.assert.equal(
+      Number(/in (\d+) day/.exec(out.opened.line)[1]),
+      await ctx.evaluate(
+        `(now => new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate() - now.getDate() + 1)(new Date())`,
+      ),
+      'the days left, today one of them',
+    );
+
     ctx.assert.deepEqual(out.opened.helped.sort(), ['Ada Lopes: Tip', 'Rui Santos: Tip', 'eva: Find…']);
     ctx.assert.equal(out.opened.sendOff, true, 'nobody to send to yet');
     ctx.assert.equal(out.opened.not, 'Pick who it is for', 'and it says so');
@@ -467,7 +476,16 @@ export default async function (ctx) {
 
     await ctx.waitFor(`document.querySelector('#nectarp').hidden`, { what: 'the card shut' });
 
-    // a face right-clicked: a shoutout to them
+    // a face right-clicked: a shoutout to them, with no draft where Claude's are off
+    await ctx.server.api('api/config', {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ nectarSet: { drafts: false } }),
+    });
+
+    await ctx.waitFor(`document.querySelector('#nectarDrafts')?.checked === false`, { what: 'drafts off' });
+    writeFileSync(readerFile, JSON.stringify({ reads: { 'Ada Lopes': { why: 'Not asked for' } } }));
+
     await ctx.evaluate(`(b => {
       const r = b.getBoundingClientRect();
       b.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: r.left + 4, clientY: r.top + 4 }));
@@ -483,6 +501,12 @@ export default async function (ctx) {
     await ctx.evaluate(`document.querySelector('#ctxm button').click()`);
     await ctx.waitFor(`!document.querySelector('#nectarp').hidden`, { what: 'the card, from the menu' });
     ctx.assert.deepEqual((await card()).to, ['Ada Lopes']);
+    await ctx.sleep(700);
+
+    ctx.assert.deepEqual(
+      [(await card()).why, await ctx.evaluate(`!!document.querySelector('#nectarp .nxerr')`)],
+      ['', false],
+    );
 
     return out;
   } finally {
