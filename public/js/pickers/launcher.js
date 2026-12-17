@@ -10,6 +10,8 @@ const SWITCHES = [
   ['autoUpdate', 'Update itself'],
   ['soundsOn', 'Sounds'],
   ['optMeta', '⌥ is Meta in the terminal'],
+  ['termGlyphs', 'Built-in glyphs in the terminal — boxes, blocks, Powerline'], // 2026-12-15
+  ['termIcons', 'Built-in icons in the terminal — a Nerd Font’s, without one'],
   ['termGpu', 'Terminals drawn on the GPU — on at first'],
   ['autoTile', 'Auto-tiling — every new terminal a pane of its own, as i3'], // 2026-11-26
   ['edgeDrops', 'A tab dropped on a pane’s edge splits it'], // 2026-12-14

@@ -93,6 +93,7 @@ the repo.
 
 ## Decided against
 
+- (2026-12-15) Drawing a Nerd Font's icons by hand: a font of them alone is vendored.
 - (2026-12-14) A fish per chat in the status bar's lane (a trial): it repeated the list, Home's boats and Space.
 - (2026-12-14) Dependency tide (a loop opening a draft PR of safe bumps every Monday): Dependabot and Renovate do it,
   and it is the one recipe that pushes on its own. Cloud routines (`/schedule`) on the board: later, read-only, if
@@ -203,7 +204,6 @@ the repo.
   lightness is clamped instead.
 - (2026-10-09) Sticky lane heads: they fought the list's top pill and the timeline.
 - (2026-10-09) Naming the failing CI check: the PR's page is a click away.
-- (2026-10-08) Bundled fonts: the system font reads as well.
 - (2026-10-08) A sub-agent list under a card: a tooltip is enough.
 - (2026-10-08) A per-chat diff count on the poll: it would run git per folder on every poll.
 - (2026-10-07) A reply box under an ended chat: it read as if the chat could still answer.

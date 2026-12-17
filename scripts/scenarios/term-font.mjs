@@ -1,12 +1,11 @@
-// The drawers' font (2026-11-28; Settings › Terminal › Font): a prompt's Powerline glyphs are boxes in the board's own
-// stack wherever no font of it has them, so a font is picked. What this keeps honest: the list is what this computer has
+// The drawers' font (2026-11-28; Settings › Terminal › Font). What this keeps honest: the list is what this computer has
 // (two fonts every machine of its kind has: Monaco and Courier New on a Mac, Adwaita Mono and Liberation Mono on Linux —
 // 2026-12-03), Default first and Other… last; a pick reaches a drawer already open, refitted to its new cells, and the
 // one opened after; the name box is greyed with its reason till Other…, never hidden; a name typed that is not here
 // says so and the stack behind it still draws; Default is the stack alone; the pick outlives a reload.
 export const meta = { server: true, fake: true, fixture: 'auto', prefs: { settingsPane: 'term', termGpu: false } }; // its rows in the page are what it reads
 
-const STACK = 'ui-monospace, SFMono-Regular, Menlo, monospace';
+const STACK = 'ui-monospace, SFMono-Regular, Menlo, monospace, "Peix Icons"';
 const [ONE, TWO] = process.platform === 'darwin' ? ['Monaco', 'Courier New'] : ['Adwaita Mono', 'Liberation Mono'];
 const unquoted = family => family.replace(/"/g, ''); // Chrome writes a one-word family bare: Monaco, not "Monaco"
 
@@ -78,12 +77,16 @@ export default async function (ctx) {
     ctx.assert.ok(options.includes(font), `${font} found here (${options.join(', ')})`);
   }
 
-  // under the row, a few lines of a terminal as the drawer draws them (2026-11-29: a Powerline prompt before)
+  // under the row, a few lines of a terminal as the drawer draws them
   const shown = await preview();
 
   ctx.assert.equal(shown.lines.length, 5, `five lines: ${shown.lines.join(' | ')}`);
-  ctx.assert.match(shown.lines[0], /^~\/peixairada \$ git diff -w$/, 'a prompt and a command');
-  ctx.assert.equal(/[\uE000-\uF8FF]/u.test(shown.lines.join('')), false, 'no glyph of the private-use area');
+
+  ctx.assert.match(
+    shown.lines[0],
+    /^ \uf07b ~\/peixairada \ue0b0 \ue0a0 main \ue0b0 git diff -w$/,
+    'a prompt, its glyphs, a command',
+  );
 
   ctx.assert.deepEqual(
     [shown.font, shown.size, shown.ground, shown.under],

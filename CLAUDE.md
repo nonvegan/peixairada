@@ -55,8 +55,8 @@ node scripts/team-probe.mjs [min]  # a teammate's kind wrong in Space, read-only
   rebuilding the app touches no chat. A page change is live on reload (the agent serves the working tree's
   `public/`). A change to `server/` or `lib/` needs `restart`. The app's bundled server is only a fallback.
 * **Node ≥ 22.13** (global WebSocket, `node:sqlite`); `npm install` first. Every dependency version is exact.
-  `public/vendor/` is a byte-for-byte copy of files in `node_modules` (`check.sh` compares). Rebuild the app after
-  `npm install` or a Node switch, since it bundles both.
+  `public/vendor/` is `node_modules`' files byte for byte (`check.sh`), the icons' font aside. Rebuild the app
+  after `npm install` or a Node switch.
 * **CI runs the full suites after a push** (`ci.yml`), so a run here stays targeted.
 * **A session running in a drawer** finishes its work, notes and recap first, and runs `restart --after 20` last.
   `scripts/board.sh /api/terminals` lists the drawers. `launchd.sh` and `build.sh` detach themselves when run
@@ -406,8 +406,8 @@ node scripts/team-probe.mjs [min]  # a teammate's kind wrong in Space, read-only
   ends itself (`sweepDrawers`, `DRAWER_IDLE_MS`), never while asking. → `idle-drawer.test.mjs`
 * **A page that attaches gets the serialized screen, then only what followed** (`ws.hold`, drop `seq ≤ upto`).
 * **A picked font is a web font on the page** (`loadTermFont`, `/api/font`): xterm measures its cell on a canvas, and
-  WebKit's resolves the system's fonts alone. A drawer's socket waits for it (`termFontSoon`), so the PTY is told one
-  size. → `fonts.test.mjs`, `term-font-file.mjs`
+  WebKit's knows the system's fonts alone. A drawer's socket waits for it (`termFontSoon`), so the PTY is told one
+  size, and for the icons' (`ICON_FONT`). → `fonts.test.mjs`, `term-font-file.mjs`, `term-glyphs.mjs`
 * **The GPU draws the column's terminals when `prefs.termGpu` says so** (`wearGpu`, `gpuOn`; `TERM_GPU`), never the
   tiles': WebKit keeps 16 WebGL contexts a page and takes the oldest for good, so `GPU_MAX` is 8. A context lost for
   good leaves that drawer as text till a later attach (`gpuAgain`); each loss is logged (`/api/gpu-lost`). Whoever
