@@ -14,15 +14,15 @@ extension AppDelegate {
   /// The app icon's fish, by the numbers of icon/AppIcon.icon's fish.svg, as a template: its eye and its gill are holes.
   /// Belly-up it hangs under a line, the water's surface, which says more than the turn: over, it is nearly the same fish.
   private func fishFace(bellyUp: Bool) -> NSImage {
-    let img = NSImage(size: NSSize(width: bellyUp ? 22 : 20, height: bellyUp ? 17 : 14), flipped: !bellyUp) { r in
+    let img = NSImage(size: NSSize(width: 22, height: bellyUp ? 21 : 18), flipped: !bellyUp) { r in
       guard let g = NSGraphicsContext.current?.cgContext else { return false }
       let p = { (x: CGFloat, y: CGFloat) in CGPoint(x: x, y: y) }
       if bellyUp {
         g.setLineWidth(1.2); g.move(to: p(0.5, r.maxY - 1)); g.addLine(to: p(r.maxX - 0.5, r.maxY - 1)); g.strokePath()
       }
       // Fit the icon's 100-unit drawing into the menu bar, leaving room for the waterline.
-      let k = CGFloat(0.20)
-      g.translateBy(x: r.midX, y: bellyUp ? 7.3 : r.midY)
+      let k = CGFloat(0.275625)
+      g.translateBy(x: r.midX, y: bellyUp ? 9 : r.midY)
       g.scaleBy(x: k, y: k)
       g.translateBy(x: -50, y: -46)
       g.beginTransparencyLayer(auxiliaryInfo: nil)
