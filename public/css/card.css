@@ -51,7 +51,8 @@
 :root[data-frame='dark'] .card {
   --lift: oklch(from var(--repo, var(--nocolor)) max(l, 0.62) c h);
 }
-/* the project: a square of its colour and its name, quiet, on the title's edge — the glyph alone in the gutter */
+/* the project: a square of its colour and its name, quiet, on the title's edge — the glyph alone in the gutter. The square
+     is a part of its own (.psq, 2026-12-17): left out, the name starts where the title does */
 .card .top .repo {
   display: inline-flex;
   flex: 0 1 auto;
@@ -69,8 +70,7 @@
   white-space: nowrap;
   text-overflow: ellipsis;
 }
-.card .top .repo::before {
-  content: '';
+.card .top .repo .psq {
   flex: none;
   width: 8px;
   height: 8px;
@@ -294,6 +294,26 @@
   animation: wash 1.1s ease-out both;
   animation-delay: inherit;
 }
+/* …and a new reply's edge (card-rows.css) arrives with it, once (2026-12-17, the new-reply study's X3): out of the
+     card's side, past its size and back, on the landing's clock (inherit) */
+.card.landed.newreply:is([data-rank='ready'], [data-rank='idle'])::after {
+  transform-origin: left center;
+  animation: edgepop 0.5s var(--ease-out) both;
+  animation-delay: inherit;
+}
+@keyframes edgepop {
+  0% {
+    transform: scale(0.2);
+    opacity: 0;
+  }
+  55% {
+    transform: scale(1.5);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+  }
+}
 /* the circle a new look spreads in (revealFrom): no cross-fade of the two pages, the new one clipped */
 ::view-transition-old(root),
 ::view-transition-new(root) {
@@ -464,9 +484,10 @@
   filter: grayscale(1);
 }
 /* no live process: still ready, but a resume is coming — what is on the row dims, not its project, which read under
-     4.5:1 dimmed (INK_CHECK); your word too on one line, where dimmed it read 3.4:1 */
+     4.5:1 dimmed (INK_CHECK), nor its pin, which keeps its own (2026-12-17); your word too on one line, where dimmed it
+     read 3.4:1 */
 #slist .card.gone:not(.active) > :not(.top, .rg),
-#slist .card.gone:not(.active) > .top > :not(.repo, .act, .vh, .grow) {
+#slist .card.gone:not(.active) > .top > :not(.repo, .act, .vh, .grow, .ax.pin) {
   opacity: 0.8;
 }
 #sessions[data-line] #slist .card.gone:not(.active) > .snip {
@@ -483,6 +504,7 @@
   flex: none;
 } /* never squashed as the box closes */
 .card .top {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 7px;

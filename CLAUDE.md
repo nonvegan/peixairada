@@ -235,9 +235,9 @@ node scripts/team-probe.mjs [min]  # a teammate's kind wrong in Space, read-only
   the properties are `rail.css`, `bar.css`, `props.css`. → `graphite.mjs`
 * **Type, corners and motion are tokens** (`--fs-*`, `--r-*`, `--ease-out`, `--spring`). A new rule uses one.
 * **Controls wear a fill, never a grey edge** (`--ctl`, set on `*` so it follows a borrowed `--ink`).
-* **A chat's state glyph comes from one set** (`lanes.css`: `[data-rank]` sets `--gl`, `--glc`; `.newreply` adds the
-  pip). A place draws `background: var(--glb); mask: var(--glm)`, never a shape of its own; a half changes only
-  `--glc`. → `graphite.mjs`, `lane-heads.mjs`
+* **A chat's state glyph comes from one set** (`lanes.css`: `[data-rank]` sets `--gl`, `--glc`). A place draws
+  `background: var(--glb); mask: var(--glm)`, never a shape of its own; a half changes only `--glc`. → `graphite.mjs`,
+  `lane-heads.mjs`
 * **Colour comes from tokens or `repoColor`, never a hex**, or a half and your colours cannot reach it.
   → `project-colors.mjs`
 * **Your accent and ground are the setup's `colors`** (prefs a copy): `colorsCss` tints the grounds at their own
@@ -266,14 +266,14 @@ node scripts/team-probe.mjs [min]  # a teammate's kind wrong in Space, read-only
 ### Behaviour
 
 * **A chat is ready, clauding or done** (`bucket()`); every count goes through `bucket()`.
-* **The list's order** (`RANK`, `rankOf`) sorts within each lane by last word (`wordAt`). `wordAt` and `movedAt` exist
-  on both server and page; change both. New replies and Pinned are filters (`FILTERS`), never lanes. → `lanes.mjs`,
-  `seen.test.mjs`
+* **The list's order** (`RANK`, `rankOf`) sorts each lane: pinned first, then by last word (`wordAt`). `wordAt`,
+  `movedAt` are on server and page: change both. New replies and Pinned are filters (`FILTERS`), never lanes.
+  → `lanes.mjs`, `seen.test.mjs`
 * **A new chat has a card before its first word** (`visible()`, `startedAt`). Empty means no word, not no file:
   `/clear` writes lines. Test `!s.lastActivity`. → `new-chat-card.mjs`
 * **A project is a folder** (the registry's `cwd`, never the transcript's) **or a named set of folders**. A chat in
-  `<repo>/.claude/worktrees/<name>` belongs to the repo (`projDir`). A pinned one leads ⌥⌘P's and ⌥⌘N's lists in the
-  order pinned and says `pinned` there (`state.pins`, `projectList`, `pinProject`). → `project-pins.mjs`
+  `<repo>/.claude/worktrees/<name>` belongs to the repo (`projDir`). A pinned one leads ⌥⌘P's and ⌥⌘N's lists in
+  pinned order, saying `pinned` (`state.pins`, `projectList`, `pinProject`). → `project-pins.mjs`
 * **A snoozed chat is counted nowhere** (`asleep`). A muted chat's alerts go out `quiet`, and nothing that calls you
   counts it (`hushOf`, `askingLoud`). → `snooze.test.mjs`, `mute-chat.test.mjs`
 * **Ticking the open chat moves on** (`tickDone`, `moveOn`). The page's copy is set first (`heldTick`) and restored if

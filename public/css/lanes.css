@@ -159,17 +159,6 @@
 :root[data-theme='light'] [data-rank='working'] {
   --glc: color-mix(in srgb, var(--working) 55%, var(--ink));
 }
-/* a new reply (`replied`, the New replies filter's): Ready's glyph wears an accent pip at its corner, a gap cut round
-     it, till the chat is opened */
-.newreply:is([data-rank='ready'], [data-rank='idle']) {
-  --glm:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Ccircle cx='11.5' cy='2.5' r='2.5'/%3E%3C/svg%3E")
-      center / contain no-repeat add,
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath fill-rule='evenodd' d='M0 0h14v14H0zM8.2 2.5a3.3 3.3 0 1 0 6.6 0a3.3 3.3 0 1 0-6.6 0z'/%3E%3C/svg%3E")
-      center / contain no-repeat intersect,
-    var(--gl) center / contain no-repeat;
-  --glb: radial-gradient(circle at 82% 18%, var(--accent) 18%, transparent 0), var(--glc);
-}
 #sbar .seg.ask {
   cursor: pointer;
 }
@@ -326,6 +315,29 @@
 .gsep.lane b + .tally::before {
   content: '· ';
 }
+/* a lane's new replies (2026-12-17, newHtml): a dot and how many, in the unread colour, as the cards' edges; a press
+     shows them alone, so it lights under the pointer as a control */
+.gsep.lane .lnew {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+  margin: 0 0 0 -2px;
+  padding: 0 6px;
+  border-radius: var(--r-2);
+  color: var(--unread);
+  font-weight: 600;
+}
+.gsep.lane .lnew::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.gsep.lane .lnew:hover {
+  background: var(--ctl);
+}
 /* Clear done keeps its whole width at the head's end, by the chevron: the tally gives way first */
 .gsep.lane .clr {
   flex: none;
@@ -442,7 +454,32 @@
   width: 20px;
   height: 18px;
   margin-right: -5px;
-} /* the pin, the moon and the ✓ 2 px apart, not the row's 7 (2026-11-25) */
+} /* the moon and the ✓ 2 px apart, not the row's 7 (2026-11-25) */
+/* The pin (2026-12-17): the top line's first, out of its flow, in the gutter over the state glyph, so a pinned chat
+     says so before its title and nothing on the line moves when it comes; filled when pinned, in the accent, the open
+     row's too, and an unpinned one's outline faint under the pointer where its pin would sit */
+.card .top .ax.pin {
+  position: absolute;
+  top: calc(50% - 9px);
+  left: -3px;
+  margin: 0;
+}
+.card .top .ax.pin.on {
+  opacity: 1;
+}
+.card .top .ax.pin:not(.on, :hover) {
+  opacity: 0.5;
+}
+:is(#slist, .clab) .card .top .ax.pin .ic {
+  width: 13px;
+  height: 13px;
+}
+:is(#slist, .clab) .card .top .ax.pin.on .ic {
+  fill: currentColor;
+}
+#slist .card.active .top .ax.pin.on {
+  color: var(--accent);
+}
 #sessions:not([data-hide~='pin']) #slist .card:hover .top .ax.pin,
 #sessions:not([data-hide~='pin']) #slist .card .top .ax.pin.on,
 #sessions:not([data-hide~='nap']) #slist .card:hover .top .ax.zz,

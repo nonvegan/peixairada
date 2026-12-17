@@ -13,8 +13,9 @@ setup file, and how the pictures are made.
 - 🚦 **Sorted by who owes whom** — in lanes: asking you, clauding, watching (Claude will come back by itself: a
   monitor or a command still running, or a wake-up it set — *wakes at 14:30 · in 52 min*), then the rest by their last
   word — ready, and idle (untouched for more than four days). Each lane's head wears its state's glyph and stays at the
-  top while its lane scrolls under it; every row wears it too, and a reply you haven't read puts a dot
-  on its corner and the title in bold till you open the chat. A turn that ended on an API error, the token limit or a refusal says *stopped*
+  top while its lane scrolls under it; every row wears it too, and a reply you haven't read draws a bar
+  down the row's left edge and puts the title in bold till you open the chat; its lane's head counts them (*3 new*),
+  and a click on the count shows them alone; scrolled past, the list's end says how many are out of sight (*· 2 new*). A turn that ended on an API error, the token limit or a refusal says *stopped*
   and why on its card. *Done* is a tick you give — on its card, or ✓ Done at the top of the open chat (*Bring back* there once it is done; greyed while it is at work) — and on the chat you have open it opens the next one to do, or the home once none is left — and there, the first chat to want you again opens by itself;
   on a watching chat it says what it would end and asks once more;
   Idle and Done start folded, and a click on any lane's head folds or opens it. **+ Filter** in the list's bar shows only
@@ -44,11 +45,11 @@ setup file, and how the pictures are made.
   update or a chat-room error is amber, with a !); while you fish, a chip beside it says till when, as it does for
   notifications off, and a click on it ends the quiet it names. Settings › Appearance has a trial for the
   fish's lane: your day as its seabed.
-- 📌 **Pinned** — the pin under the pointer on a card, beside its moon and ✓, pins the chat; from then on the pin
-  stays on its card. On the list a pinned chat is in its lane as any other — asking, clauding, ready by its last word.
-  The list bar's pin and count (📌 7, beside *Chats*), **⌥⌘U** or + Filter's *Pinned only* show the pinned alone, in
+- 📌 **Pinned** — the pin under the pointer on a card, faint over its state's circle, pins the chat; from then on the
+  pin stays there, filled. On the list a pinned chat leads its lane — asking, clauding, ready or done, as it does — the
+  pinned in your order and a reply moving none of them, the rest under them by last word. The list bar's pin and count (📌 7, beside *Chats*), **⌥⌘U** or + Filter's *Pinned only* show the pinned alone, in
   your order, under a head counting who asks and who is clauding; the pin again, or ⌥⌘U, is every chat. There, drag
-  one between two others to reorder, or drop a card on the empty place when none is pinned; ⌥⌘⇧↑ ⌥⌘⇧↓ and the
+  one between two others to reorder; ⌥⌘⇧↑ ⌥⌘⇧↓ and the
   right-click's *Move up*, *Move down*, *To the top*, *To the bottom* work anywhere. A chat ticked there stays, dimmed,
   till the head's *Clear done*. Pin one from its card's right-click (*Pin this chat*), ⌥⌘I, ··· in its header, the
   properties' Pin or the launcher too. With a project in view, the pinned are that project's. It only filters: the
@@ -67,9 +68,9 @@ setup file, and how the pictures are made.
   the title the card says the most pressing one — `REPLY #57 · 1 comment from joel` — and, when several need you,
   counts them by step (*2 reply · 2 fix · 1 review · 2 merge*), each count a way to those PRs in the properties.
   PRs stacked on each other on
-  GitHub sit together, joined by a line, base first. The number before them is the PR that needs you, in the accent —
-  else the one updated last. The squares keep their size however many there are; past the row's room they scroll
-  under the pointer. Hover a square (or the number) and it lifts, with a card about its PR: the repo and state, its
+  GitHub sit together, joined by a line, base first. Past four PRs the card shows the four most pressing and how many
+  more (*+8*): hover it for what they are, click it for the list in the properties. A card with one PR names it
+  before its square, unless the line under the title already does. Hover a square (or the number) and it lifts, with a card about its PR: the repo and state, its
   number and title, its step and why, where its review stands and whose word that is, its threads (how many wait on
   you, how many you answered, how many are resolved), CI and whether GitHub would merge it, its place in a stack, the
   other chats that hold it — each a button to that chat —, who's on it and when it last changed; click the square for
@@ -733,7 +734,7 @@ or *key* to find a setting wherever it is):
 - **General** — notifications and sounds, which editor a file path opens in, and (in the app) which full screen ⌃⌘F is.
 - **Appearance** — Auto, Dark or Light (Auto follows macOS), your accent and ground, a dark frame round the light chat, the text size, and what else the status
   bar shows (a right-click on the bar picks that too).
-- **Chat list** — a card you click to choose its parts (the list bar's Display has them too); the card size (*One line* keeps every card one height, with a line for the question, a PR that needs you, what it is doing or the last word; or larger only where a chat needs you); *Its words on one line*, for the last word at Medium, and the prompt and reply at Large.
+- **Chat list** — a card you click to choose its parts, down to the square of the project's colour (the list bar's Display has them too); the card size (*One line* keeps every card one height, with a line for the question, a PR that needs you, what it is doing or the last word; or larger only where a chat needs you); *Its words on one line*, for the last word at Medium, and the prompt and reply at Large.
 - **Terminal** — the drawers' font and its glyphs, ⌥ as Meta, and a screen reader in the drawer (on by itself while VoiceOver runs). A font you installed yourself, a Nerd Font say, is read from your Fonts folders (`~/Library/Fonts`, `/Library/Fonts`), so it is spaced as its maker drew it. **Built-in glyphs** (on at first) draws the lines of boxes, the blocks and Powerline's shapes to the cell's edges whatever the font, on the GPU only. **Built-in icons** (on at first) draws a prompt's icons — the branch, the folder, every other a Nerd Font is patched for — with no such font installed; a picked font's own come first. **Draw on the GPU** (on at first) is lighter on the Mac while Claude writes and joins the lines of its boxes, for some 40 MB more a terminal; at most eight terminals are drawn that way, and one the GPU lets go of is drawn as before, then on the GPU again when it next comes up half a minute on (twice at most). Turn it off for a font whose file is in neither Fonts folder (the GPU draws a stand-in), to save that memory, or if a drawer tears. **Auto-tiling** gives every new zsh or vim a pane of its own, and **Split by dropping a tab on an edge** (on at first) lets a tab held at a pane's edge split it there.
 - **Usage** — what the board keeps of your usage, each off until you turn it on: your plan's limits over time (the
   panel's graph — the board then asks for them on its own, a page open or not, every 2 minutes or as often as you pick

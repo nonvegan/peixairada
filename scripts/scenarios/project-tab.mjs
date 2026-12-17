@@ -2,7 +2,8 @@
 // 2026-12-13), on the prefs it was chosen on. A row's project is its top line: its square on the title's edge, its name
 // after it, no ground and no corner, the PRs and the marks on its line; a project in view changes nothing on it
 // (2026-11-04). What only the pointer shows keeps no room at rest, so the chips run to the right edge, the row's padding
-// in; it comes under the pointer (the ✓, and the pin and the moon close by it, 2026-11-25) and the row keeps its height;
+// in; it comes under the pointer (the ✓, and the moon close by it, 2026-11-25; the pin over the state glyph,
+// 2026-12-17) and the row keeps its height;
 // the ✓ stays in the keys' way. A chat with no process dims its row, not its project; open, nothing. The toolbar's
 // project at its padding, its words level with the title — lowered at the notch too; a header with no project keeps its
 // words where they were. The lane heads' marks on the rows' edge. The chips one corner. Rows a pixel apart, a day line
@@ -75,7 +76,7 @@ export default async function (ctx) {
   const read = id =>
     ctx.evaluate(`(c => {
     const box = s => { const e = s ? c.querySelector(s) : c; if (!e || !e.getClientRects().length) return null; const b = e.getBoundingClientRect(), st = getComputedStyle(e); return { l: b.left, r: b.right, t: b.top, b: b.bottom, h: b.height, w: b.width, mid: (b.top + b.bottom) / 2, op: st.opacity, round: st.borderRadius }; };
-    const words = s => { const r = document.createRange(); r.selectNodeContents(c.querySelector(s)); return r.getBoundingClientRect().left; };
+    const words = s => { const e = c.querySelector(s), r = document.createRange(), square = e.querySelector('.psq'); r.selectNodeContents(e); if (square) r.setStartAfter(square); return r.getBoundingClientRect().left; };
     const squares = c.querySelectorAll('.tmx .mxs'), last = squares[squares.length - 1]?.getBoundingClientRect();
     return { card: box(), top: box('.top'), tab: box('.top .repo'), tabWords: c.querySelector('.top .repo') && words('.top .repo'), titleWords: words('.title'), title: box('.title'), trow: box('.trow'), titleRoom: parseFloat(getComputedStyle(c.querySelector('.title')).marginRight),
       act: box('.act'), pin: box('.top .ax.pin'), zz: box('.top .ax.zz'), time: box('.time'), where: box('.chip.elsewhere'), tmx: box('.tmx'), lastSquare: last ? last.right : null, ymove: box('.ymove'), trowEnd: [...c.querySelectorAll('.trow > *')].filter(e => e.getClientRects().length).pop().getBoundingClientRect().right };
@@ -189,8 +190,9 @@ export default async function (ctx) {
     ctx.assert.equal(LH.act.w, 22, 'the ✓ comes');
     near(LH.act.r, rightEdge, 'on the right edge');
     near(LH.zz.r, LH.act.l - 2, 'the moon beside it, 2 px off (2026-11-25)');
-    near(LH.pin.r, LH.zz.l - 2, 'the pin beside the moon');
-    near(LH.where.r, LH.pin.l - 7, '>_ pushed left of the three');
+    near((LH.pin.l + LH.pin.r) / 2, LH.trow.l + 7, 'the pin over the glyph (2026-12-17)');
+    near(LH.pin.mid, LH.tab.mid, 'on the project’s line', 1);
+    near(LH.where.r, LH.zz.l - 7, '>_ pushed left of the two');
     ctx.assert.ok(LH.time, 'the age comes');
     near(LH.trowEnd, rightEdge, 'the title’s row still ends on the right edge');
     ctx.assert.equal(LH.card.h, liveCard.card.h, 'the row keeps its height');
