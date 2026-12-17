@@ -2,7 +2,7 @@
 // A modal dialog the size of the window (#tour): a hole in a dim veil round one part of the board and a card beside
 // it saying what the part is and its keys — ← → or the buttons, esc or Skip to leave. It comes up on its own once,
 // after the first run's question is answered (welcomeAnswer, unless prefs.toured), and whenever asked: Settings'
-// head, the launcher (⌥⌘L), home's keys line, the ? sheet and the About box. A step's part is looked for on the
+// head, the launcher (⌥⌘L), home's keys line and the ? sheet. A step's part is looked for on the
 // board as it stands — a chat open or not, the list hidden or not —: one that is not
 // there shows the card in the middle, or is left out when the step is about it alone (`need`). Look, don't touch: the
 // board under the veil is inert, and nothing is opened, folded or moved for the tour but a card brought into view.
@@ -79,7 +79,7 @@ const TOUR = [
     at: () => onScreen($('#rail')),
     title: 'Places, down the left',
     text: () =>
-      '<b>Home</b> — what wants you, a dot on it when something does —, every chat, <b>PRs</b> while a chat holds one of yours (<kbd>⌥⌘Y</kbd>), <b>Skills</b>, <b>Loops</b> and <b>Find</b>: <kbd>⌥⌘K</kbd> finds any chat, a skill or an agent, by any letters in order (<em>chk rtr</em> finds <em>checkout retry</em>). Then your saved views, the switches for Space (<kbd>⌥⌘X</kbd>, experimental: every chat as a node of its agents, in the list’s place), the list (<kbd>⌥⌘B</kbd>) and the properties, and at the foot <kbd>⌥⌘L</kbd> and the settings. The fish on top is About, and turns belly-up while the server is not answering.',
+      'The fish on top is <b>Home</b> — what wants you; it turns belly-up while the server is not answering —, then every chat, <b>PRs</b> while a chat holds one of yours (<kbd>⌥⌘Y</kbd>), <b>Skills</b>, <b>Loops</b> and <b>Find</b>: <kbd>⌥⌘K</kbd> finds any chat, a skill or an agent, by any letters in order (<em>chk rtr</em> finds <em>checkout retry</em>). Then your saved views, the switches for Space (<kbd>⌥⌘X</kbd>, experimental: every chat as a node of its agents, in the list’s place), the list (<kbd>⌥⌘B</kbd>) and the properties, and at the foot <kbd>⌥⌘L</kbd> and the settings, About their last part.',
   },
   {
     id: 'find',
@@ -87,7 +87,7 @@ const TOUR = [
     at: () => onScreen($('#gbar')),
     title: 'Narrow the list',
     text: () =>
-      'The bar atop the list says what it shows and how many. <b>Filter</b> narrows it — the chats with a new reply, the pinned alone (<kbd>⌥⌘U</kbd>: the others quiet but for their questions), a person on their PRs —, a project’s chip is <kbd>⌥⌘P</kbd>’s, and each × lets one go; <b>Save view</b> keeps them as a place on the rail. <b>Display</b> sets how a chat is drawn; <b>＋</b> starts one.',
+      'The bar atop the list says what it shows and how many. <b>Filter</b> narrows it — the chats with a new reply, the pinned alone in your order (its pin and count on the bar too, <kbd>⌥⌘U</kbd>), a person on their PRs —, a project’s chip is <kbd>⌥⌘P</kbd>’s, and each × lets one go; <b>Save view</b> keeps them as a place on the rail. <b>Display</b> sets how a chat is drawn; <b>＋</b> starts one.',
   },
   {
     id: 'new',

@@ -619,11 +619,6 @@ const QUIET = {
     tip: `Gone fishing till ${hhmm(fishing.until)}: questions still ring, the rest waits and arrives as one`,
     end: 'to come back now',
   }),
-  focus: () => ({
-    said: 'Focus: pinned only',
-    tip: 'Focus: only the chats you pinned call you, the others quiet but for their questions',
-    end: 'for every chat · ⌥⌘U',
-  }),
 };
 
 function quietSeg() {
@@ -642,7 +637,7 @@ function quietSeg() {
   const hours = state.notifications ? 0 : Math.floor((Date.now() - prefs.mutedAt) / 3600e3);
 
   const whys = /** @type {(keyof typeof QUIET)[]} */ (
-    [!state.notifications && 'notify', fishing.until && 'fishing', prioFocus() && 'focus'].filter(Boolean)
+    [!state.notifications && 'notify', fishing.until && 'fishing'].filter(Boolean)
   );
 
   if (!whys.length) return [];
@@ -768,6 +763,7 @@ function renderBar() {
     ),
     updSeg(),
     ...lpHoldSeg(), // loops held back (2026-12-14): how many, till when
+    ...goatSeg(), // Ronaldo's goals to go (2026-12-16, goat.js), by the fish's lane
     ...musicSeg('right'),
   ];
 
@@ -860,6 +856,7 @@ function renderBar() {
   bedLoad();
 
   setHtml($('#sbRight'), right.join(''));
+  goatHop();
   musicFill();
   drawBarPanel();
   fitBar();
@@ -1077,7 +1074,6 @@ $('#sbar').addEventListener('click', event => {
 
     if (why === 'notify') setNotify(true);
     else if (why === 'fishing') backFromFishing();
-    else if (why === 'focus') setFilter(null);
     return;
   } // the quiet it names ends (2026-12-14), as it ends anywhere
 
@@ -1112,24 +1108,33 @@ $('#sbar').addEventListener('click', event => {
 });
 
 // What else the bar says (prefs.barStats): Settings › Appearance's checkboxes, or a right-click on the bar (2026-10-16,
-// ctxRows) — the settings' boxes follow either way.
+// ctxRows) — the settings' boxes follow either way. The goat (2026-12-16) is one of them, kept in a pref of its own
+// (prefs.goat), so it shows on a board whose meters were picked before it came, as on a new one.
 const BAR_STATS = [
   ['cpu', 'CPU'],
   ['mem', 'Memory'],
   ['claude', 'Claude’s memory'],
+  ['goat', 'Ronaldo’s goat'],
 ];
 
+/** The keys of BAR_STATS the bar shows now. */
+const barShows = () => [...(prefs.barStats || []), ...(prefs.goat ? ['goat'] : [])];
+
 function setBarStats(on) {
-  prefs.barStats = BAR_STATS.map(([key]) => key).filter(key => on.includes(key));
+  const goatWas = prefs.goat;
+
+  prefs.barStats = BAR_STATS.map(([key]) => key).filter(key => key !== 'goat' && on.includes(key));
+  prefs.goat = on.includes('goat');
   savePrefs();
-  for (const box of $('#sbarStats').querySelectorAll('input')) box.checked = prefs.barStats.includes(box.dataset.stat);
+  for (const box of $('#sbarStats').querySelectorAll('input')) box.checked = barShows().includes(box.dataset.stat);
   bar.stats = {};
   renderBar();
   loadStats();
+  if (prefs.goat && !goatWas) loadGoat();
 }
 
 for (const box of $('#sbarStats').querySelectorAll('input')) {
-  box.checked = (prefs.barStats || []).includes(box.dataset.stat);
+  box.checked = barShows().includes(box.dataset.stat);
 
   box.addEventListener('change', () =>
     setBarStats([...$('#sbarStats').querySelectorAll('input:checked')].map(input => input.dataset.stat)),

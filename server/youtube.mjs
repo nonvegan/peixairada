@@ -10,14 +10,14 @@
 // Nothing is kept and nothing signed in to. No queue and no devices: neither says them.
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { closeSync, constants as fsc, fstatSync, openSync, readFileSync, realpathSync } from 'node:fs';
+import { closeSync, constants as fsc, fstatSync, openSync, readlinkSync, readSync, realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { findBin } from './bins.mjs';
 import { failure } from './music.mjs';
-import { DAY_MS, imageType, text, whole } from './music-said.mjs';
+import { DAY_MS, imageType, listOf, text, whole } from './music-said.mjs';
 import { sseClients } from './sse.mjs';
 
 const run = promisify(execFile);
@@ -25,12 +25,13 @@ const MPRIS = 'org.mpris.MediaPlayer2';
 const PLAYER = `${MPRIS}.Player`;
 const OBJECT = '/org/mpris/MediaPlayer2';
 const onLinux = process.platform === 'linux' || !!process.env.BUSCTL_BIN; // …or a busctl named outright, the tests' anywhere
-const YT_MUSIC = /^https?:\/\/music\.youtube\.com(?:[/?#:]|$)/i;
 const YT_APP = /youtube[ ._-]?music|ytm(?:desktop|usic)/i; // its desktop apps, by the name they go by
 const BROWSER = /chrom(?:e|ium)|firefox|librewolf|brave|vivaldi|opera|edge|epiphany/i;
 
+const TAB_MS = Number(process.env.MUSIC_TAB_MS || 20_000); // a tab that plays speaks every five seconds, and after each command
+
 const yt = {
-  tab: null, // the app's tab as last heard: {track, state, volume, progressMs, at}
+  tab: null, // the app's tab as last heard: {track, state, volume, progressMs, at, due}: `due`, when it is to have spoken again
   player: null, // the player on the bus at the last look: its name, kept while another is no better
   names: new Map(), // bus name -> Identity: asked once, a name is one process's
   deaf: new Set(), // players that took a volume and did not move
@@ -71,12 +72,15 @@ export function ytTab(body) {
     artUrl: /^https:\/\//i.test(art) ? art : null,
   });
 
+  const playing = !!track && body.playing === true;
+
   yt.tab = {
     track,
-    state: !track ? 'idle' : body.playing === true ? 'playing' : 'paused',
+    state: !track ? 'idle' : playing ? 'playing' : 'paused',
     volume: whole(body.volume, 100),
     progressMs: whole(body.ms, DAY_MS),
     at: Date.now(),
+    due: playing ? Date.now() + TAB_MS : Infinity, // paused, it has nothing to say
   };
 }
 
@@ -84,6 +88,21 @@ function tellTab(what, value) {
   const payload = `event: music-do\ndata: ${JSON.stringify({ do: what, value })}\n\n`;
 
   for (const res of sseClients) if (res.app) res.write(payload);
+}
+
+/** The tab as a command leaves it, till it says itself what it does — and it does, or it is there no more: gone on to
+ *  another page, or stopped. */
+function tabMoved(what, { ms, pct }) {
+  const at = Date.now();
+  const tab = { ...yt.tab, due: Math.min(yt.tab.due, at + TAB_MS) };
+
+  const progressMs = tab.state === 'playing' ? tab.progressMs + at - tab.at : tab.progressMs;
+
+  yt.tab = tab;
+  if (what === 'volume') yt.tab = { ...tab, volume: pct };
+  else if (what === 'seek') yt.tab = { ...tab, progressMs: ms, at };
+  else if (tab.track && what === 'play') yt.tab = { ...tab, state: 'playing', progressMs, at };
+  else if (tab.track && what === 'pause') yt.tab = { ...tab, state: 'paused', progressMs, at };
 }
 
 // ---- Linux's media controls --------------------------------------------------------------------------------------------
@@ -114,23 +133,39 @@ function plain(value) {
   return Object.fromEntries(Object.entries(value).map(([key, inner]) => [key, plain(inner)]));
 }
 
-const ask = async (...args) => plain(JSON.parse(await busctl('call', ...args)))?.[0];
+/** What busctl said, read; not JSON, it did not answer. */
+function read(said) {
+  try {
+    return plain(JSON.parse(said));
+  } catch {
+    throw failure(502, 'bus', 'the media controls did not answer: no sense in what came back');
+  }
+}
+
+const ask = async (...args) => read(await busctl('call', ...args))?.[0];
 const allOf = (name, face) => ask(name, OBJECT, 'org.freedesktop.DBus.Properties', 'GetAll', 's', face);
 const tell = (name, method, ...args) => busctl('call', name, OBJECT, PLAYER, method, ...args);
+
+/** An address is one of YouTube Music's pages: its host, not only how it begins. */
+function ytPage(address) {
+  const url = URL.canParse(address) ? new URL(address) : null;
+
+  return !!url && /^https?:$/.test(url.protocol) && url.hostname === 'music.youtube.com';
+}
 
 /** How surely a player is YouTube Music: 3 its page's address is, 2 its desktop app by name, 1 a browser that names no
  *  page — Chromium and Chrome say neither an address nor a site (measured, 2026-12-06), so what one plays is taken for it
  *  when nothing surer is there —, 0 not: a player that names another page, or anything else. */
 export function playerRank(name, identity, url) {
-  if (url) return YT_MUSIC.test(url) ? 3 : 0;
+  if (url) return ytPage(url) ? 3 : 0;
   if (YT_APP.test(`${name} ${identity}`)) return 2;
   return BROWSER.test(`${name.slice(MPRIS.length)} ${identity}`) ? 1 : 0;
 }
 
 async function players() {
-  const names = (
-    await ask('org.freedesktop.DBus', '/org/freedesktop/DBus', 'org.freedesktop.DBus', 'ListNames')
-  ).filter(
+  const all = await ask('org.freedesktop.DBus', '/org/freedesktop/DBus', 'org.freedesktop.DBus', 'ListNames');
+
+  const names = listOf(all).filter(
     // playerctl's daemon stands for another player, which is here too
     name => /^org\.mpris\.MediaPlayer2\.[\w.-]+$/.test(name) && name !== `${MPRIS}.playerctld`,
   );
@@ -150,7 +185,8 @@ async function players() {
         const rank = playerRank(name, identity, text(meta['xesam:url'], 2000));
 
         return { name, identity, props, meta, rank };
-      } catch {
+      } catch (error) {
+        if (name === yt.player) throw error; // the one there was: not seen is not gone
         return null; // gone between the two asks, or not one to answer: the others still are
       }
     }),
@@ -174,7 +210,7 @@ async function setVolume(player, pct) {
   await busctl('set-property', player.name, OBJECT, PLAYER, 'Volume', 'd', String(pct / 100));
   // a player may take it and not move, with no word of it (Chromium does): read back
   await new Promise(resolve => setTimeout(resolve, 150));
-  const now = plain(JSON.parse(await busctl('get-property', player.name, OBJECT, PLAYER, 'Volume')));
+  const now = read(await busctl('get-property', player.name, OBJECT, PLAYER, 'Volume'));
 
   if (Math.abs(now - pct / 100) < 0.02) return;
   yt.deaf.add(player.name);
@@ -196,10 +232,10 @@ const nothing = () => ({ state: 'idle', track: null, device: null, at: Date.now(
 
 /** What plays now, as music.mjs keeps it; `player` the one on the bus, for the commands after. */
 export async function ytLook() {
-  if (!appHere()) yt.tab = null;
+  if (!appHere() || Date.now() > yt.tab?.due) yt.tab = null;
 
   if (yt.tab) {
-    const { volume, ...tab } = yt.tab;
+    const { volume, due: _due, ...tab } = yt.tab;
 
     return {
       ...tab,
@@ -232,7 +268,7 @@ export async function ytLook() {
     state: !track ? 'idle' : props.PlaybackStatus === 'Playing' ? 'playing' : 'paused',
     track,
     device: {
-      id: null,
+      id: createHash('sha256').update(name).digest('hex').slice(0, 12), // two windows of one browser are two
       name: identity,
       kind: 'Computer',
       volume: canVolume ? whole(props.Volume * 100, 100) : null,
@@ -249,7 +285,12 @@ export async function ytLook() {
 
 /** One command, to the tab if it is there, else to the player of the last look (`now`). */
 const act = (what, onBus) => async (args, now) => {
-  if (yt.tab && appHere()) return tellTab(what, args.ms ?? args.pct ?? null);
+  if (yt.tab && appHere()) {
+    tellTab(what, args.ms ?? args.pct ?? null);
+    tabMoved(what, args); // it says so itself only a moment later: a second press before that is on this
+    return;
+  }
+
   if (!now?.player) throw failure(409, 'device', ytHint());
   await onBus(now.player, args);
 };
@@ -265,19 +306,29 @@ export const YT_ACTS = {
 
 // ---- the cover -------------------------------------------------------------------------------------------------------
 /** A cover a player left on disk (`file:`): only under the system's temp folder, where a browser puts it — the real path,
- *  a link out of it followed first —, a file, at most `max` bytes, an image by its own bytes. Null: none of that. */
+ *  a link out of it followed first, and the file opened the one that is there —, a file, at most `max` bytes, an image
+ *  by its own bytes. Null: none of that. */
 export function coverFile(url, max) {
   let fd = null;
 
   try {
+    const inTemp = path => path.startsWith(realpathSync(tmpdir()) + sep);
     const path = realpathSync(fileURLToPath(url));
 
-    if (!path.startsWith(realpathSync(tmpdir()) + sep)) return null;
+    if (!inTemp(path)) return null;
     fd = openSync(path, fsc.O_RDONLY | fsc.O_NOFOLLOW | fsc.O_NONBLOCK); // a pipe left there must not hold the server
     const stat = fstatSync(fd);
 
     if (!stat.isFile() || stat.size > max) return null;
-    const bytes = readFileSync(fd);
+    // a folder on the way to it can be another by the time it is opened: where what was opened is, on Linux, whose
+    // players these are
+    if (process.platform === 'linux' && !inTemp(readlinkSync(`/proc/self/fd/${fd}`))) return null;
+    const room = Buffer.alloc(stat.size + 1);
+    let size = 0;
+
+    for (let got = 1; got && size < room.length; size += got) got = readSync(fd, room, size, room.length - size, null);
+    if (size > stat.size) return null; // being written
+    const bytes = room.subarray(0, size);
     const type = imageType(bytes);
 
     return type && { type, bytes };

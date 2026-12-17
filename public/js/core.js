@@ -33,7 +33,6 @@ renderBoard.held = false;
 renderBoard.owed = false;
 renderBoardSoon.t = 0;
 renderBoardSoon.raf = 0;
-renderSessionList.zone = false;
 rollSoon.f = 0;
 tvHint.done = false;
 
@@ -203,6 +202,8 @@ const prefs = {
   cardsByLane: false,
   optMeta: true,
   termFont: null, // the drawers' font (2026-11-28): a family by its name, the board's stack behind it; none, the board's
+  termGlyphs: true, // boxes, blocks and Powerline's shapes drawn by xterm, not the font (2026-12-15, term-font.js)…
+  termIcons: true, // …and a Nerd Font's icons from the board's own font of them
   termSize: null, // the last drawer's {cols, rows}: what a drawer started before any xterm exists asks for (termSize())
   termGpu: true, // the drawers drawn on the GPU (2026-12-12, term-gpu.js), on at first (2026-12-13)
   gpuOn: 0, // …and turned on once on a board saved before that, which held it off whether turned or not
@@ -214,6 +215,7 @@ const prefs = {
   cardsSnipOne: false,
   sounds: false,
   barStats: ['cpu', 'mem'],
+  goat: true, // Ronaldo's goals to go on the status bar (2026-12-16, goat.js)
   musicSets: 2,
   musicPlace: 'right', // where what plays shows (2026-12-06): right · left (the status bar's), list (a strip at its foot), called
   musicParts: ['cover', 'bars', 'title', 'artist', 'progress', 'time', 'controls'], // …and what it shows on the bar (2026-12-06, midnight; the line 2026-12-08): of MUSIC_PARTS
@@ -268,7 +270,6 @@ const prefs = {
   autoTile: false,
   edgeDrops: true, // a tab held at a pane's edge splits it there (2026-12-14; Settings › Terminal)
   mornings: 9,
-  focusSince: 0,
   usageView: {}, // a usage graph's view per window kind (2026-12-02): { span: 'far' | 'whole', fit: true | false }
   edenBig: false, // the desk's map large (2026-12-10)
   edenParts: ['desk', 'day', 'lack', 'left'], // what the desk on the bar shows (2026-12-10; EDEN_PARTS)

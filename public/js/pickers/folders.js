@@ -163,6 +163,36 @@ const pickHint = () => {
   if (html && $('#pickfoot').innerHTML !== html) $('#pickfoot').innerHTML = html;
 };
 
+// Find's scope: Chats | Skills at the box's end. Skills is the / typed in front of the words, so a click teaches the
+// key; Chats takes it off. ⇥ flips it from the keys. The switch only says what the box holds.
+const scopeSkills = () => $('#pickq').value.trim().startsWith('/');
+
+const pickScope = () => {
+  const on = pick.mode === 'chat';
+  const skills = on && scopeSkills();
+
+  $('#pick').classList.toggle('scoped', on);
+  $('#pickscope').hidden = !on;
+
+  for (const button of document.querySelectorAll('#pickscope button')) {
+    const checked = String((button.dataset.sk === '1') === skills);
+
+    if (button.getAttribute('aria-checked') !== checked) button.setAttribute('aria-checked', checked);
+  }
+};
+
+const findTo = skills => {
+  const box = $('#pickq');
+
+  box.focus();
+  if (skills === scopeSkills()) return;
+  const words = box.value.trim().replace(/^\/\s*/, '');
+
+  box.value = skills ? `/${words}` : words;
+  box.setSelectionRange(box.value.length, box.value.length);
+  box.dispatchEvent(new Event('input'));
+};
+
 function pickOpen(mode = 'project', ctx = {}) {
   const dlg = $('#pick');
 
@@ -221,6 +251,7 @@ function pickOpen(mode = 'project', ctx = {}) {
  *  moved it; a chat that left gives its place to the one that slid up into it. */
 function pickRender(keep = false) {
   if (pick.cloning) return; // the box says what is happening until the clone answers
+  pickScope();
   const was = keep ? pick.list[pick.sel] : null;
   const query = $('#pickq').value.trim().toLowerCase();
   const mark = text => markHits(text, query);
@@ -273,8 +304,7 @@ function pickRender(keep = false) {
     row = (pr, index) =>
       `<div class="pkrow pr${sel(index)}" data-i="${index}" data-state="${esc(pr.state || '')}" title="${esc(pr.url)}"><span class="st">${esc(pr.state || 'PR')}</span><span class="num">${mark(pr.label)}</span><span class="n${pr.title ? '' : ' pending'}">${pr.title ? mark(pr.title) : 'title on its way from gh…'}${pr.url === (pick.ctx.at || shownPr.url) ? '<span class="cur">current</span>' : ''}</span><span class="t" data-at="${esc(pr.lastAt || '')}"></span></div>`;
   } else if (pick.mode === 'chat') {
-    // Find (2026-12-13): the chats, and once something is typed the skills, in a section of their own — first when the
-    // best of them matches better than the best chat. A leading / is the skills alone, as they are typed in a chat.
+    // Find: the chats alone. A leading / is the skills and agents instead, as a skill is typed in a chat; ⌥⌘L has both.
     const order = (left, right) => RANK[rankOf(left)] - RANK[rankOf(right)] || byWord(left, right);
     const slash = query.startsWith('/');
 
@@ -295,29 +325,23 @@ function pickRender(keep = false) {
       .filter(session => session && !found.includes(session))
       .sort(order); // what the chips did not know
 
-    const skq = slash ? query.slice(1).trim() : query;
+    const skq = query.slice(1).trim();
     const skMark = text => markHits(text, skq);
 
-    const skillHits = !query
+    const skills = !slash
       ? []
       : skFindable()
           .map((skill, index) => [fuzzy(skFields(skill), skq)?.score, index, skill])
           .filter(hit => hit[0] !== undefined)
-          .sort((left, right) => right[0] - left[0] || left[1] - right[1]);
+          .sort((left, right) => right[0] - left[0] || left[1] - right[1])
+          .map(([, , skill]) => ({ kind: 'skill', id: `sk:${skill.id}`, k: skill }));
 
-    const skills = skillHits.map(([, , skill]) => ({ kind: 'skill', id: `sk:${skill.id}`, k: skill }));
-    const chats = [...found, ...named];
-    const chatBest = found.length ? fuzzy(chatFields(found[0]), query).score * doneWorth(found[0], query) : -1;
-    const both = !!(skills.length && chats.length);
-
-    pick.list = skillHits.length && skillHits[0][0] > chatBest ? [...skills, ...chats] : [...chats, ...skills];
-
-    const chatsAt = pick.list.indexOf(chats[0]);
+    pick.list = slash ? skills : [...found, ...named];
 
     const chatRow = (session, index) =>
-      `${both && index === chatsAt ? '<div class="pkhd">Chats</div>' : ''}<div class="pkrow chat${sel(index)}" data-i="${index}" data-state="${chatState(session)}" style="${repoStyle(chatColor(session))}" title="${esc(session.cwd || '')}"><span class="sq"></span><span class="n">${chatIcon(session)}${ticks(mark(session.title))}${agentTag(session, 'cur runas')}${idsHit(session, query)}${named.includes(session) ? '<span class="cur ids">named in its transcript</span>' : ''}${asleep(session) ? `<span class="cur zzt">${ICON.moon}snoozed ${esc(snoozeSay(session.snooze))}</span>` : ''}${session.removed ? '<span class="cur">deleted from the board</span>' : ''}${session.id === state.current ? '<span class="cur">current</span>' : ''}</span><span class="num">${projIcon(session.project)}${mark(session.project)}</span><span class="st">${chatState(session)}</span><span class="t" data-at="${esc(wordAt(session))}"></span></div>`;
+      `<div class="pkrow chat${sel(index)}" data-i="${index}" data-state="${chatState(session)}" style="${repoStyle(chatColor(session))}" title="${esc(session.cwd || '')}"><span class="sq"></span><span class="n">${chatIcon(session)}${ticks(mark(session.title))}${agentTag(session, 'cur runas')}${idsHit(session, query)}${named.includes(session) ? '<span class="cur ids">named in its transcript</span>' : ''}${asleep(session) ? `<span class="cur zzt">${ICON.moon}snoozed ${esc(snoozeSay(session.snooze))}</span>` : ''}${session.removed ? '<span class="cur">deleted from the board</span>' : ''}${session.id === state.current ? '<span class="cur">current</span>' : ''}</span><span class="num">${projIcon(session.project)}${mark(session.project)}</span><span class="st">${chatState(session)}</span><span class="t" data-at="${esc(wordAt(session))}"></span></div>`;
 
-    row = (item, index) => (item.kind === 'skill' ? launchRow(item, index, sel, skMark, both) : chatRow(item, index));
+    row = (item, index) => (item.kind === 'skill' ? launchRow(item, index, sel, skMark, false) : chatRow(item, index));
   } else if (pick.mode === 'chatpick') {
     // a chat to send to (2026-10-31): ⌥⌘K's rows, one it cannot go to dimmed and saying why
     // …or several to merge (`many`): ⏎ takes one in or out, ✓ before it; the first row goes on with those taken in
@@ -580,7 +604,15 @@ function pickRender(keep = false) {
 
   $('#picklist').innerHTML =
     rows.join('') + (reading && `<div class="none">${esc(reading)}</div>`) ||
-    `<div class="none">${starred ? esc(musicLaunchSay()) : `no ${PICK_NOUN[pick.mode] || 'project'} matches`}</div>`;
+    `<div class="none">${
+      starred
+        ? esc(musicLaunchSay())
+        : pick.mode !== 'chat'
+          ? `no ${PICK_NOUN[pick.mode] || 'project'} matches`
+          : query.startsWith('/')
+            ? 'no skill or agent matches'
+            : `no chat matches${asked ? '' : ' · / finds a skill or agent'}`
+    }</div>`;
 
   if (starred) musicCovers($('#picklist'));
   fillAges($('#picklist'));
@@ -791,7 +823,10 @@ const caretAt = end => {
 };
 
 $('#pickq').addEventListener('keydown', event => {
-  if (event.key === 'ArrowDown') {
+  if (event.key === 'Tab' && pick.mode === 'chat' && !(event.altKey || event.metaKey || event.ctrlKey)) {
+    event.preventDefault();
+    findTo(!scopeSkills());
+  } else if (event.key === 'ArrowDown') {
     event.preventDefault();
     pick.sel++;
     pickRender();
@@ -932,6 +967,14 @@ $('#picklist').addEventListener('click', event => {
 $('#pick').addEventListener('click', event => {
   if (event.target === event.currentTarget) event.currentTarget.close();
 }); // a click on the backdrop
+
+$('#pickscope').addEventListener('mousedown', event => event.preventDefault()); // the box keeps the caret
+
+$('#pickscope').addEventListener('click', event => {
+  const button = event.target.closest('button');
+
+  if (button) findTo(button.dataset.sk === '1');
+});
 
 $('#pick').addEventListener('close', () => {
   pick.gen++;

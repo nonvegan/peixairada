@@ -1,9 +1,8 @@
 // ---- the rail (2026-12-12): a slim column of places at the window's left ------------------------------------------
-// Each place is a key the board already answers (runHotkey), so the rail holds no state of its own: Home — marked when
-// something wants you —, Chats, PRs — ⌥⌘Y: there while a chat holds an open PR of yours (2026-12-14) —, Skills, Loops and
-// Find; a saved view of the list (list/bar.js) as a button of its initials;
-// Space's switch over the list's; the launcher and the settings. The fish on top is Home and the link to
-// the server (railLink). drawSides draws it, the list's bar (list/bar.js) and the open chat's properties
+// Each place is a key the board already answers (runHotkey), so the rail holds no state of its own: Home, the fish on
+// top — and the link to the server (railLink) —, Chats, PRs — ⌥⌘Y: there while a chat
+// holds an open PR of yours (2026-12-14) —, Skills, Loops and Find; a saved view of the list (list/bar.js) as a button
+// of its initials; Space's switch over the list's; the launcher and the settings. drawSides draws it, the list's bar (list/bar.js) and the open chat's properties
 // (chat/props.js) as the board stands, after every draw of the board and when a place comes or goes; the core calls
 // it when the column is left. The last part of the page before the stream and the boot, so the board's first draw
 // finds all three parts read.
@@ -12,7 +11,7 @@
 const railIcon = paths =>
   `<svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">${paths}</svg>`;
 
-// [what it is, its glyph, the key it presses (code, map), the place it lights for]
+// [what it is, its glyph, the key it presses (code, map), the place it lights for]; Home is the fish, apart
 const RAIL = [
   [
     'Chats — every chat of every project, by state, and from Home the chat you left; Space’s nodes when it has the list’s place',
@@ -43,7 +42,7 @@ const RAIL = [
     'loops',
   ],
   [
-    'Find — a chat in any project, or a skill · ⌥⌘K',
+    'Find — a chat in any project · ⌥⌘K',
     '<circle cx="7" cy="7" r="4.300"/><path d="m10.300 10.300 3.200 3.200"/>',
     'KeyK',
     'altcmd',
@@ -92,7 +91,7 @@ const viewInitials = name =>
 
   const rail = document.getElementById('rail');
 
-  rail.innerHTML = `<button type="button" class="rlogo" data-place="home" data-code="Digit0" data-mods="altcmd" aria-label="Home"><svg viewBox="5 5 90 90" aria-hidden="true"><path d="M88.4 54 65 31 54 53 59 76Z M58 29 36 14.6 43 36 34 44 48 50Z M47 57 33 51 33 61 52 77.4Z M26 46 12.6 31.6 16 54 12.6 73.4 26 61Z M64.8 52a5.2 5.2 0 1 1 10.4 0a5.2 5.2 0 1 1 -10.4 0Z" fill="currentColor" stroke="currentColor" stroke-width="1" stroke-linejoin="round" fill-rule="evenodd"/></svg><i class="rdot" hidden></i></button>${RAIL.map(button).join('')}<span id="gviews"></span><span class="rgrow"></span>${RAIL_SIDES}<i class="rsep"></i>${RAIL_FOOT.map(button).join('')}`;
+  rail.innerHTML = `<button type="button" class="rlogo" data-code="Digit0" data-mods="altcmd" data-place="home" aria-label="Home"><svg viewBox="5 5 90 90" aria-hidden="true"><path d="M88.4 54 65 31 54 53 59 76Z M58 29 36 14.6 43 36 34 44 48 50Z M47 57 33 51 33 61 52 77.4Z M26 46 12.6 31.6 16 54 12.6 73.4 26 61Z M64.8 52a5.2 5.2 0 1 1 10.4 0a5.2 5.2 0 1 1 -10.4 0Z" fill="currentColor" stroke="currentColor" stroke-width="1" stroke-linejoin="round" fill-rule="evenodd"/></svg></button>${RAIL.map(button).join('')}<span id="gviews"></span><span class="rgrow"></span>${RAIL_SIDES}<i class="rsep"></i>${RAIL_FOOT.map(button).join('')}`;
 
   rail.addEventListener('click', event => {
     const el = /** @type {Element} */ (event.target).closest('button');
@@ -144,29 +143,26 @@ const viewInitials = name =>
   });
 }
 
-// The fish on top is the board's own (2026-12-12, later): Home, and the link to the server the status bar's
-// fish said — the status bar has none since. Amber and belly-up while it tries again, red when the server turned it
-// away (its CSS), and said in its name. The stream calls it as it opens or drops (sse.js).
-function railLink(count = undefined) {
+// The fish on top is Home (2026-12-16; About until then, Settings' last pane since): what wants you, said in its name
+// and with no dot, since something nearly always does — and the link to the server the status bar's fish said
+// (2026-12-12). Amber and belly-up while it
+// tries again, red when the server turned it away (its CSS), and said in its name. The stream calls it as it opens or
+// drops (sse.js), the rail's draw with what wants you.
+function railLink(wants = [...state.sessions.values()].filter(wantsWhy).length) {
   const fish = /** @type {HTMLElement} */ (document.querySelector('#rail .rlogo'));
   const link = bar.conn ? 'on' : bar.lost ? 'lost' : 'off';
 
-  if (count !== undefined) fish.dataset.wants = String(count);
-  const wants = Number(fish.dataset.wants);
-  const status = wants ? `${wants} want${wants === 1 ? '' : 's'} you` : 'nothing wants you';
+  const said = {
+    on: wants ? `${wants} want${wants === 1 ? 's' : ''} you` : 'nothing wants you',
+    off: 'its server is not answering, reconnecting',
+    lost: 'its server turned the stream away',
+  }[link];
 
-  fish.dataset.link = link;
-
-  fish.title = `Home — ${status} · ⌥⌘0 · Option-click for About · ${
-    {
-      on: 'connected to its server',
-      off: 'its server is not answering, reconnecting',
-      lost: 'its server turned the stream away',
-    }[link]
-  }`;
+  if (fish.dataset.link !== link) fish.dataset.link = link;
+  fish.title = `Home — ${said} · ⌥⌘0`;
 }
 
-/** The rail's lit place, its views, Home's mark and Space's and the list's switches, as the board stands. */
+/** The rail's lit place, its views, Loops' mark and Space's and the list's switches, as the board stands. */
 function drawRail() {
   const saved = prefs.listHidden || prefs.space ? -1 : viewAt();
 
@@ -189,16 +185,7 @@ function drawRail() {
   // PRs: there while a chat holds an open PR of yours, or while it is where you are
   /** @type {HTMLElement} */ (document.querySelector('#rail [data-place="prs"]')).hidden = !prsOn() && !ppAny();
 
-  const wants = [...state.sessions.values()].map(wantsWhy).filter(Boolean);
-  const homeEl = /** @type {HTMLElement} */ (document.querySelector('#rail [data-place="home"]'));
-  const dot = /** @type {HTMLElement} */ (homeEl.querySelector('.rdot'));
-
-  dot.hidden = !wants.length;
-
-  dot.classList.toggle(
-    'ask',
-    wants.some(why => why.k === 'ask'),
-  );
+  railLink();
 
   // Loops' dot: a run waits on you, or a loop asks (2026-12-14)
   const waiting = [...lpWaiting(), ...lgAsking()];
@@ -209,8 +196,6 @@ function drawRail() {
   loopsEl.title = waiting.length
     ? `Loops — ${waiting.length === 1 ? 'one waits' : `${waiting.length} wait`} on you · ⌥⌘Z`
     : RAIL.find(entry => entry[4] === 'loops')[0];
-
-  railLink(wants.length);
 
   setHtml(
     document.getElementById('gviews'),

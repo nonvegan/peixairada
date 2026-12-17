@@ -7,6 +7,7 @@
 // its tab alone. In the launcher the same search is behind a star: ⏎ plays, ⌥⏎ adds to the queue, → opens an artist, album
 // or playlist here.
 const MFIND_STILL_MS = 250; // the typing at rest: then Spotify is asked
+const MASKED_MS = 10_000; // a song started plays by then, or is not known to
 const MUSIC_START_MAX = 50; // songs a start takes by name, as the server's
 const MCOVERS_KEPT = 400;
 
@@ -18,12 +19,27 @@ const mlib = {
   find: { words: '' }, // the search box's: {words, found: {words, songs, artists, albums, playlists}, err, timer}
   library: null,
   libErr: null,
+  asks: 0,
+  asked: null, // {song, was, till, as}: the one started last from a row here, over what, and the address it plays `as`: Spotify may have another copy of it
   added: new Set(), // the songs added to the queue from the rows in sight: a tick where their + was
   rows: [], // the rows drawn, by their `data-k`: {song, …how it starts} or {thing}
   shown: '', // which view the scroller holds: another starts at its top
 };
 
 const mlaunch = { words: '' }; // the launcher's search, as `mlib.find`; `go`: ⏎ came before the answer
+
+/** Another's music: your library, what is open and what was found with it (which playlists are yours) go. */
+function mlibNew() {
+  clearTimeout(mlib.find.timer);
+  clearTimeout(mlaunch.timer);
+  Object.assign(mlib, { library: null, libErr: null, trail: [], shown: '', lent: null, find: { words: '' } });
+  mlib.asked = null;
+  mlib.added.clear();
+  for (const key of Object.keys(mlaunch)) delete mlaunch[key];
+  mlaunch.words = '';
+  musicFinds.clear();
+  $('#mfindq').value = '';
+}
 
 const MTABS = [
   ['library', 'Library', '<circle cx="8" cy="8" r="5.75"/><circle cx="8" cy="8" r="1.75"/>'],
@@ -98,13 +114,24 @@ const coverSeen = new IntersectionObserver(entries => {
   }
 });
 
-/** The covers of a box just drawn: those known at once, the rest as they come into sight. */
+const coversIn = new Map(); // a box -> the slots of its last draw not seen yet
+
+/** The covers of a box just drawn: those known at once, the rest as they come into sight; those of the draw before, which
+ *  are gone, no more. */
 function musicCovers(box) {
+  for (const slot of coversIn.get(box) || []) coverSeen.unobserve(slot);
+  const waiting = [];
+
+  coversIn.set(box, waiting);
+
   for (const slot of box.querySelectorAll('[data-art]')) {
     const url = mcovers.get(slot.dataset.art);
 
     if (typeof url === 'string') coverPut(slot, url);
-    else coverSeen.observe(slot);
+    else {
+      coverSeen.observe(slot);
+      waiting.push(slot);
+    }
   }
 }
 
@@ -119,7 +146,7 @@ function musicFind(words) {
     const asked = api('GET', `/api/music/search?q=${encodeURIComponent(words)}`);
 
     musicFinds.set(words, asked);
-    asked.catch(() => musicFinds.delete(words));
+    asked.catch(() => musicFinds.get(words) === asked && musicFinds.delete(words));
     if (musicFinds.size > 12) musicFinds.delete(musicFinds.keys().next().value);
   }
 
@@ -140,6 +167,10 @@ function findFollow(slot, typed, drawn) {
     return;
   }
 
+  const mine = {}; // this search's: the same words typed again after others are another
+
+  slot.asked = mine;
+
   slot.timer = setTimeout(async () => {
     let found = null;
     let err = null;
@@ -150,7 +181,7 @@ function findFollow(slot, typed, drawn) {
       err = error.message;
     }
 
-    if (slot.words !== words) return;
+    if (slot.asked !== mine) return;
     Object.assign(slot, { found, err });
     drawn();
   }, MFIND_STILL_MS);
@@ -170,6 +201,26 @@ const isPlaying = song => {
   return !!track?.uri && (song.uri === track.uri || (song.title === track.title && song.artist === track.artist));
 };
 
+/** …and the one a press on the row is for: not another recording of the same name, unless it is what Spotify plays of the
+ *  one started here. */
+const isIt = song =>
+  isPlaying(song) &&
+  (song.uri === state.music.track.uri ||
+    (mlib.asked?.as === state.music.track.uri && mlib.asked.song.uri === song.uri));
+
+/** What plays by now: the first of that name that is not what played before is what Spotify made of the song started here,
+ *  till another does. Were it the very one before, it cannot be told from a start that did nothing: its row starts it. */
+function mlibHeard(track) {
+  const { asked } = mlib;
+
+  if (!asked || (asked.as && asked.as === track?.uri)) return;
+
+  if (asked.as || Date.now() > asked.till) mlib.asked = null;
+  else if (track?.title === asked.song.title && track.artist === asked.song.artist && track.uri !== asked.was) {
+    asked.as = track.uri;
+  }
+}
+
 /** A press on what plays pauses it, or goes on with it; on anything else, starts it (2026-12-08). Your albums have no
  *  first song: one of them at random, or songs of theirs when shuffled. */
 const pressWord = (on, word = 'Play it') => (on ? (state.music.state === 'playing' ? 'Pause' : 'Play') : word);
@@ -188,6 +239,7 @@ function mlibSong(song, how, num = null) {
   const key = mlib.rows.push({ song, ...how }) - 1;
   const queued = how.nth !== undefined;
   const on = !queued && isPlaying(song);
+  const it = on && isIt(song);
   const added = mlib.added.has(song.uri);
 
   const lead =
@@ -197,7 +249,7 @@ function mlibSong(song, how, num = null) {
     ? ''
     : `<button type="button" class="madd${added ? ' ok' : ''}" data-m="add" data-k="${key}" title="${added ? 'Added to the queue' : 'Add to the queue'}" aria-label="${added ? `${esc(song.title)}, added to the queue` : `Add ${esc(song.title)} to the queue`}">${added ? ML.tick : ML.plus}</button>`;
 
-  return `<li class="mrow${on ? ' on' : ''}"><button type="button" class="mgo" data-m="song" data-k="${key}" title="${queued ? 'Skip to it' : pressWord(on)}">${pressPic(lead, on)}<span class="mw"><span class="qt">${esc(song.title)}</span><span class="qa">${esc(song.artist)}</span></span>${on ? playsHtml() : ''}<span class="qd">${mmss(song.durationMs)}</span></button><button type="button" class="mmore" data-m="more" data-k="${key}" title="More" aria-haspopup="menu" aria-label="More for ${esc(song.title)}">${ML.more}</button>${add}</li>`;
+  return `<li class="mrow${on ? ' on' : ''}"><button type="button" class="mgo" data-m="song" data-k="${key}" title="${queued ? 'Skip to it' : pressWord(it)}">${pressPic(lead, it)}<span class="mw"><span class="qt">${esc(song.title)}</span><span class="qa">${esc(song.artist)}</span></span>${on ? playsHtml() : ''}<span class="qd">${mmss(song.durationMs)}</span></button><button type="button" class="mmore" data-m="more" data-k="${key}" title="More" aria-haspopup="menu" aria-label="More for ${esc(song.title)}">${ML.more}</button>${add}</li>`;
 }
 
 const isSet = thing => /^spotify:/.test(thing.uri); // an artist, an album, a playlist: not a shelf of your library
@@ -212,6 +264,7 @@ const isFrom = thing => {
   return !isSet(thing) && !from.uri && from.name === thing.title;
 };
 
+const songsWord = count => `${count} ${count === 1 ? 'song' : 'songs'}`;
 const isAlbums = thing => thing.uri === 'albums';
 
 const albumsWord = () => (state.music?.shuffle ? 'Play songs from them at random' : 'Play one of them at random');
@@ -293,11 +346,7 @@ function libraryHtml() {
   const { liked, albums } = library;
 
   const shelves = [
-    mlibShelf(
-      { uri: 'liked', title: 'Liked songs', sub: `${liked} ${liked === 1 ? 'song' : 'songs'}` },
-      ML.liked,
-      liked,
-    ),
+    mlibShelf({ uri: 'liked', title: 'Liked songs', sub: songsWord(liked) }, ML.liked, liked),
     mlibShelf({ uri: 'recent', title: 'Played lately', sub: 'the newest first' }, ML.clock),
     mlibShelf({ uri: 'albums', title: 'Albums', sub: `${albums} saved` }, ML.disc, albums),
   ];
@@ -390,6 +439,7 @@ function mlibDraw() {
 
   box.querySelector('.mfind').hidden = mlib.tab !== 'search' || !!step;
   const list = $('#mlist');
+  const waits = !step && mlib.tab === 'search' && findWaits(mlib.find); // what is there is an older search's: not to be pressed
   const view = [mlib.tab, ...mlib.trail.map(one => one.what)].join(' ');
 
   mlib.rows = [];
@@ -397,7 +447,8 @@ function mlibDraw() {
   const html = step ? pageHtml(step) : { next: nextHtml, search: searchHtml, library: libraryHtml }[mlib.tab]();
 
   list.setAttribute('aria-labelledby', `mtab-${mlib.tab}`);
-  list.classList.toggle('waits', !step && mlib.tab === 'search' && findWaits(mlib.find));
+  list.classList.toggle('waits', waits);
+  list.inert = waits;
 
   if (musicPut(list, html)) {
     musicCovers(list);
@@ -467,13 +518,20 @@ function mlibTab(tab, focus = true) {
 
 async function libraryLoad() {
   if (!musicBrowses() || !musicLibraryOk()) return;
+  const nth = ++mlib.asks;
+  const turn = musicTurn();
+  let library = null;
+  let libErr = null;
 
   try {
-    mlib.library = await api('GET', '/api/music/library');
-    mlib.libErr = null;
+    library = await api('GET', '/api/music/library');
   } catch (error) {
-    mlib.libErr = error.message;
+    libErr = error.message;
   }
+
+  if (nth !== mlib.asks || turn !== musicTurn()) return; // asked again since, or another's music
+  if (library) mlib.library = library;
+  mlib.libErr = libErr;
 
   mlibDraw();
   if ($('#pick').open && pick.mode === 'launch') pickRender(pick.sel > 0); // its playlists, behind a star
@@ -503,14 +561,17 @@ function mlibOpenRow(button) {
 async function pageLoad(step) {
   const from = step.page?.next || 0;
 
-  step.more = true;
-  step.err = null;
+  const mine = {}; // this reading's: one begun since has its place
+
+  Object.assign(step, { more: mine, err: null });
 
   try {
     const page = await api(
       'GET',
       `/api/music/open?what=${encodeURIComponent(step.what)}${from ? `&from=${from}` : ''}`,
     );
+
+    if (step.more !== mine) return;
 
     if (!from) step.page = page;
     else {
@@ -521,10 +582,11 @@ async function pageLoad(step) {
 
     step.title = step.page.title || step.title;
   } catch (error) {
+    if (step.more !== mine) return;
     step.err = error.message;
   }
 
-  step.more = false;
+  step.more = null;
   mlibDraw();
 }
 
@@ -638,7 +700,10 @@ function musicQueueSoon() {
 const songsFrom = (list, at, name) => ({ uris: list.slice(at, at + MUSIC_START_MAX).map(song => song.uri), name });
 
 async function musicStart(what) {
-  if (await musicDo('start', what)) musicQueueSoon();
+  const done = await musicDo('start', what);
+
+  if (done) musicQueueSoon();
+  return done;
 }
 
 async function songPlay(row) {
@@ -649,7 +714,13 @@ async function songPlay(row) {
     return;
   }
 
-  await musicStart(row.set ? { set: row.set, uri: song.uri } : songsFrom(row.list, row.at, row.name));
+  const how = row.set ? { set: row.set, uri: song.uri } : songsFrom(row.list, row.at, row.name);
+
+  const was = state.music?.track?.uri;
+
+  if (!(await musicStart(how))) return;
+  mlib.asked = { song, was, till: Date.now() + MASKED_MS, as: null };
+  mlibHeard(state.music?.track);
 }
 
 /** What is open in the tab, from its first song; your albums as their shelf does. */
@@ -694,20 +765,33 @@ async function songAdd(song) {
   return true;
 }
 
+/** Your Liked songs, or your albums, open in the tab with one more or one less: a song taken out goes where it is, and the
+ *  next page starts one sooner; else it is read anew. A page on its way is of the list as it was. */
+function likedMoved(step, uri, on) {
+  const page = step.page;
+
+  if (on || !page?.songs) return void pageLoad(Object.assign(step, { page: null }));
+  const left = page.songs.filter(song => song.uri !== uri);
+  const gone = page.songs.length - left.length;
+
+  page.total = Math.max(0, page.total - 1);
+  Object.assign(page, { songs: left, sub: songsWord(page.total), next: page.next && page.next - gone });
+  step.more = null;
+}
+
 /** A song in or out of your Liked songs; a sign-in that may not goes where another is asked for. */
 async function songLike(uri, on) {
   if (!musicLibraryOk()) return mlibTab('library');
   if (!(await musicDo('like', { uri, on }))) return;
-  const step = mlib.trail.at(-1);
 
-  if (step?.what === 'liked' && step.page) {
-    if (on) pageLoad(Object.assign(step, { page: null }));
-    else step.page.songs = step.page.songs.filter(song => song.uri !== uri);
+  for (const step of mlib.trail) {
+    if (step.what === (/^spotify:album:/.test(uri) ? 'albums' : 'liked')) likedMoved(step, uri, on);
+    if (step.page && step.what === uri) step.page.saved = on; // an album's heart
   }
 
-  if (step?.page && step.what === uri) step.page.saved = on; // an album's heart
   if (mplay.from?.uri === uri) musicQueueSoon(); // …and whether it is Albums that plays
   mlibDraw();
+  if (mplay.open) mlibEnd();
   if (mlib.library) libraryLoad();
 }
 
@@ -729,12 +813,19 @@ const spotifyPage = uri => {
   return `https://open.spotify.com/${kind}/${id}`;
 };
 
+/** A menu's rows, of the music there is: of another's by the time one is pressed, nothing (`musicAway` closes it too). */
+const menuOf = rows => {
+  const turn = musicTurn();
+
+  return rows.map(row => (row.fn ? { ...row, music: true, fn: () => turn === musicTurn() && row.fn() } : row));
+};
+
 /** A song's menu; with no row of its own — the song playing — none of what starts it. */
 function songMenu(song, row = null) {
   const liked = song.uri === state.music?.track?.uri ? state.music.liked === true : mlib.trail.at(-1)?.what === 'liked';
   const artists = (song.artists || []).filter(artist => artist.uri).slice(0, 3);
 
-  return [
+  const rows = [
     ...(row
       ? [
           { t: row.nth === undefined ? 'Play now' : 'Skip to it', fn: () => songPlay(row) },
@@ -752,13 +843,16 @@ function songMenu(song, row = null) {
     ...(song.albumUri ? [{ t: 'Go to the album', fn: () => mlibOpen(song.albumUri, song.album) }] : []),
     { t: 'Open in Spotify', fn: () => musicOut(spotifyPage(song.uri)) },
   ].filter((row, index, all) => !row.hr || index > 0 || !all[0].hr);
+
+  return menuOf(rows);
 }
 
-const thingMenu = (thing, key) => [
-  { t: 'Play now', fn: () => thingPlay(thing) },
-  { t: 'Open it here', fn: () => mlibOpen(thing.uri, thing.title, key) },
-  ...(/^spotify:/.test(thing.uri) ? [{ t: 'Open in Spotify', fn: () => musicOut(spotifyPage(thing.uri)) }] : []),
-];
+const thingMenu = (thing, key) =>
+  menuOf([
+    { t: 'Play now', fn: () => thingPlay(thing) },
+    { t: 'Open it here', fn: () => mlibOpen(thing.uri, thing.title, key) },
+    ...(/^spotify:/.test(thing.uri) ? [{ t: 'Open in Spotify', fn: () => musicOut(spotifyPage(thing.uri)) }] : []),
+  ]);
 
 /** The card's right-click (`ctxRows`): a row's menu, or the playing song's on its cover and names; else none. */
 function musicMenuAt(target) {
@@ -803,7 +897,7 @@ function mlibPress(button) {
     const line = button.closest(MLINES);
 
     const start = () => {
-      if (line.classList.contains('on')) return musicDo('toggle');
+      if (line.classList.contains('on') && (!row?.song || isIt(row.song))) return musicDo('toggle');
       if (what === 'playall') return pagePlay(step);
       return row.song ? songPlay(row) : thingPlay(row.thing);
     };
@@ -872,6 +966,9 @@ function mlibEscape() {
   return true;
 }
 
+// anything typed there since, a ⏎ that waits for its answer is of something else
+$('#pickq').addEventListener('input', () => (mlaunch.go = false));
+
 // ---- in the launcher, behind a star ------------------------------------------------------------------------------------
 /** The launcher's rows for `* words`: your own playlists by name, the songs found, the artists, albums and playlists; with
  *  no words, your playlists and what the player does. */
@@ -888,7 +985,9 @@ function musicLaunchRows(typed) {
   findFollow(mlaunch, typed, () => {
     if (!$('#pick').open || pick.mode !== 'launch') return;
     pickRender(pick.sel > 0); // the first row stays the first, whatever it was
-    if (mlaunch.go) pickChoose(pick.sel);
+    const item = pick.list[pick.sel];
+
+    if (mlaunch.go && MLAUNCH_KINDS.includes(item?.kind)) musicLaunchGo(item);
   });
 
   const mine = (mlib.library?.playlists || [])
@@ -920,10 +1019,13 @@ const MLAUNCH_KINDS = ['song', 'set', 'mine'];
 const MLAUNCH_FOOT =
   '<kbd>⏎</kbd> play now <kbd>⌥⏎</kbd> add to the queue <kbd>→</kbd> open an artist, album or playlist';
 
+/** What is found is an older search's: none of it to be pressed. */
+const launchOld = item => findWaits(mlaunch) && item?.kind !== 'mine';
+
 /** ⏎ on one of those rows — on none yet, or on the first of an older answer, the one on its way has it. */
 function musicLaunchGo(item) {
-  if (findWaits(mlaunch) && pick.sel === 0 && item?.kind !== 'mine') {
-    mlaunch.go = true;
+  if (launchOld(item)) {
+    if (pick.sel === 0) mlaunch.go = true;
     return;
   }
 
@@ -934,12 +1036,14 @@ function musicLaunchGo(item) {
 
 /** ⌥⏎: added to the queue, the launcher staying up for the next. */
 async function musicLaunchAdd(item) {
+  if (launchOld(item)) return;
   if (item.kind !== 'song') return note($('#pickq'), 'Spotify queues a song at a time — ⏎ plays it, → opens it', true);
   if (await songAdd(item.song)) $('#pick').open && pickRender(true);
 }
 
 /** →: an artist, album or playlist in the card, the search behind it. */
 function musicLaunchInto(item) {
+  if (launchOld(item)) return;
   $('#pick').close();
 
   if (item.kind === 'set') {

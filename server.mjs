@@ -78,7 +78,7 @@ export {
   wholeDay,
 } from './server/bamboo.mjs';
 export { away, idleMs } from './server/loops/away.mjs';
-export { loopRules, loopsSummary, loopsTick, startRun } from './server/loops/engine.mjs';
+export { holdOf, loopRules, loopsSummary, loopsTick, startRun } from './server/loops/engine.mjs';
 export { cleanLoop, cleanLoops, cleanRules, cronWords, inQuiet, quietEnd } from './server/loops/model.mjs';
 export { loadStore, markOf, runsOf } from './server/loops/store.mjs';
 export { goalSentence, reviewIn, TEMPLATES } from './server/loops/goals/kinds.mjs';

@@ -548,7 +548,7 @@ test(
 
       assert.equal(res.status, 200, JSON.stringify(res.body));
       assert.equal(nectar.sent.length, 1);
-      assert.equal(res.body.sent.undo, true);
+      assert.equal(res.body.sent.undo, false, 'Nectar never said which one that is');
 
       // taken, the answer lost, not on the feed: said as maybe, not as a failure…
       nectar.hideSent = true;

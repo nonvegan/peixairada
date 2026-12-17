@@ -118,7 +118,7 @@ export default async function (ctx) {
   await ctx.js(`document.querySelector('#rail .rlogo').click(); return true`);
 
   await ctx.until(
-    `document.querySelector('#rail .rlogo.on[data-place="home"]') && !document.querySelector('#about').open`,
+    `document.querySelector('#rail .rlogo.on[data-place="home"]') && !document.querySelector('#settings').open`,
     'fish opens Home',
   );
 

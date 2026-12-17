@@ -21,6 +21,29 @@ export const carText = (value, most = 80) =>
         .slice(0, most)
     : '';
 
+const REASONS = {
+  __proto__: null,
+  already_set: 'it is so already',
+  already_on: 'it is on already',
+  already_off: 'it is off already',
+  charging: 'it is charging already',
+  is_charging: 'it is charging already',
+  not_charging: 'it is not charging',
+  complete: 'the battery is at its limit',
+  disconnected: 'it is not plugged in',
+  no_power: 'the charger gives no power',
+  user_present: 'somebody is in it',
+  vehicle_unavailable: 'it is out of reach',
+};
+
+/** Why Tesla or the car said no, fit to be shown and kept: a reason the board knows, or its code as it is (`too_cold`).
+ *  Anything else they say may have an address, a place or a secret in it, and is not repeated: ''. */
+export const reasonOf = value => {
+  const said = carText(value, 2000);
+
+  return REASONS[said] || (/^(?=.{3,60}$)[a-z]+(_[a-z]+)+$/.test(said) ? said : '');
+};
+
 const num = (value, least = -1e9, most = 1e9) =>
   typeof value === 'number' && Number.isFinite(value) && value >= least && value <= most ? value : null;
 
@@ -28,11 +51,8 @@ const times = (value, by, digits = 0) => (value == null ? null : Number((value *
 const flag = value => (typeof value === 'boolean' ? value : null);
 
 /** A block's own time: Tesla's `timestamp`, in ms — never one ahead of this clock, which would hold off every later one. */
-const timeOf = (block, now) => {
-  const said = num(block?.timestamp, 1e12, 1e14);
-
-  return said == null ? now : Math.min(said, now);
-};
+const saysWhen = block => num(block?.timestamp, 1e12, 1e14);
+const timeOf = (block, now) => Math.min(saysWhen(block) ?? now, now);
 
 export const VIN_RE = /^[A-HJ-NPR-Z0-9]{17}$/;
 
@@ -174,6 +194,8 @@ function unitsOf(block) {
   };
 }
 
+const STAMPED = ['charge_state', 'climate_state', 'vehicle_state', 'drive_state'];
+
 /** One answer of Tesla's, the car's own or the copy's, as the board keeps it; a part it lacks, or has no word in, null. */
 export function readCar(answer, now = Date.now()) {
   const said = answer && typeof answer === 'object' && !Array.isArray(answer) ? answer : {};
@@ -187,6 +209,8 @@ export function readCar(answer, now = Date.now()) {
     body: bodyOf(block('vehicle_state'), now),
     drive: driveOf(block('drive_state'), now),
     units: unitsOf(block('gui_settings')),
+    toldAt: Math.max(0, ...STAMPED.map(name => (saysWhen(block(name)) == null ? 0 : timeOf(block(name), now)))),
+    undated: { charge: saysWhen(block('charge_state')) == null, drive: saysWhen(block('drive_state')) == null },
   };
 }
 
@@ -229,11 +253,29 @@ export function mergeCar(held, read) {
     };
   }
 
-  if (read.drive?.place && merged.body?.odoKm != null) merged.placeOdoKm = merged.body.odoKm; // where it stood there
+  if (read.drive?.place && merged.drive === read.drive && merged.body?.odoKm != null) {
+    merged.placeOdoKm = merged.body.odoKm;
+  } // where it stood there
+
   merged.name = read.name || held?.name || null;
   merged.units = read.units || held?.units || { miles: false, fahrenheit: false, psi: false };
   return merged;
 }
+
+/** A car without where it is or goes: the sign-in does not say it, or no longer. */
+export function placeless(car) {
+  if (!car?.drive) return car;
+  const { placeOdoKm: _odo, ...rest } = car;
+  const { placeAt: _at, ...drive } = car.drive;
+
+  return { ...rest, drive: { ...drive, place: null, to: null } };
+}
+
+/** A car last seen on the road, and asleep since: it stands, nobody knows where. */
+export const stood = car => ({
+  ...car,
+  drive: { ...car.drive, gear: 'P', kmh: 0, place: null, placeAt: undefined, to: null, mins: null, pctThere: null },
+});
 
 /** Metres between two places, on a sphere: near enough for "at home". */
 export function metresApart(one, two) {
@@ -304,7 +346,7 @@ export function carAlerts({ was, car, rules, marks, home, now, stoppedHere = 0, 
       });
     }
 
-    const stopped = ['stopped', 'nopower'].includes(charge.state) && isCharging(was) && !before.guess; // one asked for here and not begun is no stop
+    const stopped = ['stopped', 'nopower'].includes(charge.state) && isCharging(was);
 
     if (
       rules.stopped &&

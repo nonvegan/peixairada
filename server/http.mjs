@@ -66,6 +66,10 @@ const ROUTES = [
   eventRoutes,
 ];
 
+// What the page does by itself, at no one's press: a look for updates, the room read, a reply shown, what the app's tab of
+// YouTube Music plays (every five seconds).
+const OWN_DOING = /^\/api\/(?:update|chat\/watch|music\/tab)$|\/seen$/;
+
 // Requests wait for the boot, which starts once the port is ours (main()). Everything a route does is inside the try,
 // and every answer's head is written only once its body is in hand: a throw after a writeHead used to throw again in
 // the catch's own writeHead, and the rejection nobody handled ended the server (2026-10-03).
@@ -88,9 +92,8 @@ export const server = createServer(async (req, res) => {
       });
     } // its body unread: the socket goes
 
-    if (req.method !== 'GET' && path !== '/api/update' && path !== '/api/chat/watch' && !path.endsWith('/seen')) {
-      setLastTouchAt(Date.now());
-    } // something done on the board (a reply shown is the page's own doing): no update until it rests
+    // something done on the board: no update until it rests
+    if (req.method !== 'GET' && !OWN_DOING.test(path)) setLastTouchAt(Date.now());
 
     for (const route of ROUTES) if ((await route(req, res, url, path)) !== NEXT) return;
     json(res, 404, { error: 'not found' });

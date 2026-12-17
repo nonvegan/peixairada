@@ -366,9 +366,23 @@ test('your albums played as one: one at random, or songs of theirs', { timeout: 
     assert.deepEqual([songs.name, songs.uris.length, new Set(songs.uris).size], ['Albums', 50, 50]);
     assert.ok(songs.uris.every(uri => theirs.includes(uri)));
     assert.notDeepEqual((await pick(true)).uris, songs.uris);
-    await act('start', songs);
-    await plays(spotify.catalog.songs.find(song => song.uri === songs.uris[0]).name);
+    // …the first of them not the one played next: its playing would be no sign of that
+    const [first, second, ...more] = songs.uris;
+    const uris = first === uriOf(spotify, 'Night Trawler') ? [second, first, ...more] : songs.uris;
+
+    await act('start', { ...songs, uris });
+    await plays(spotify.catalog.songs.find(song => song.uri === uris[0]).name);
     assert.deepEqual(await from(), { name: 'Albums', uri: null });
+
+    // an album's later songs, past the fifty it is listed with, as much as the first
+    const days = spotify.catalog.songs.filter(song => song.of === 'logbook').map(song => song.uri);
+
+    spotify.catalog.albums = ['spotify:album:logbook'];
+    const some = await pick(true);
+
+    assert.equal(new Set(some.uris).size, 50);
+    assert.ok(some.uris.some(uri => days.indexOf(uri) >= 50));
+    spotify.catalog.albums = ['spotify:album:nets', 'spotify:album:logbook'];
 
     // an album of yours that plays is the shelf's, started wherever; one that is not is none's; one let go no more
     await act('start', { set: 'spotify:album:nets' });

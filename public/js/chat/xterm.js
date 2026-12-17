@@ -7,6 +7,7 @@ function ensureXterm(tm) {
   tm.xt = new Terminal({
     fontFamily: termFontFamily(),
     fontSize: termFontSize(),
+    customGlyphs: prefs.termGlyphs,
     lineHeight: 1.1,
     cursorBlink: true,
     scrollback: 5000,
@@ -616,6 +617,7 @@ window.peix = {
   alert: alert => onAlert(alert), // the harness's: an alert as the stream would bring it (2026-11-01)
   priority: () => [...state.priority], // the pinned chats' order as this page holds it (2026-11-24)
   update: () => state.update ?? null, // the updater's word as this page last heard it (2026-11-27: the releases' scenario)
+  music: () => state.music, // what plays, as this page holds it (2026-12-16)
   details: () => detailsText(), // About's Copy details (2026-11-04), its text with no clipboard touched
   colors: given => (colorsWear(colorsKept(given ?? colorsHeld())), JSON.stringify(colorsShown)), // an accent and a ground worn as the colour panel's preview is, none the setup's back (2026-12-13: the inks' check)
   spFall: () => (spFall(true), document.querySelectorAll('#spsky .spfall').length), // Space's falling star, now (2026-11-18): the harness's, which cannot wait the minute
@@ -633,6 +635,8 @@ window.peix = {
   seaWhen: (at, lat, lon) => seaWhen(at, lat == null ? undefined : { lat, lon }), // the scene then, there or here
   tip: () => ({ on: !!tip.el?.matches(':popover-open'), text: tip.text, side: tip.side, ...tipParts(tip.text) }), // a control's name under the pointer (2026-12-12)
   tipParts, // a title in its parts, for the harness
+  loopPage: url => (lpOpenPage(url), lp.page), // a page opened from Loops as a thing's Open it on GitHub opens it (2026-12-16)
+  goat: () => loadGoat().then(() => goat.data), // the goat asked now, as its five minutes would (2026-12-16)
   // `rendering`: a draw still to come — the list's (renderBoardSoon) and the frames queued after one (2026-10-14: the
   // counts' roll, the fades, the list's ends and timeline, the rings' phase), which ctx.settle() missed
   state: () => ({

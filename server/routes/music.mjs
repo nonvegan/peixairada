@@ -1,6 +1,15 @@
 // Routes: music (2026-12-06) — what plays, the remote, the devices, the covers, what there is to play, signing in and out.
 import { json, jsonBody, NEXT } from '../http.mjs';
-import { musicAct, musicArt, musicDevices, musicLogout, musicSummary, musicTab, spotifyLogin } from '../music.mjs';
+import {
+  musicAct,
+  musicArt,
+  musicDevices,
+  musicLogout,
+  musicSummary,
+  musicTab,
+  ofOne,
+  spotifyLogin,
+} from '../music.mjs';
 import { musicAlbumsPick, musicCover, musicLibrary, musicOpened, musicQueue, musicSearch } from '../music-library.mjs';
 
 /** A failure as the page reads it: the source's own words and why (`signin`, `premium`, `device`, `rate`…). */
@@ -39,7 +48,7 @@ export async function musicRoutes(req, res, url, path) {
   if (!path.startsWith('/api/music')) return NEXT;
   if (req.method === 'GET' && path === '/api/music') return json(res, 200, musicSummary());
 
-  // {do: play | pause | toggle | next | prev | seek {ms} | volume {pct} | device {id} | start {set, uri?} or {uris, name?} |
+  // {do: play | pause | toggle | next | prev | seek {ms, track?, device?} | volume {pct, device?} | device {id} | start {set, uri?} or {uris, name?} |
   // queue {uri} | skip {uri, nth} | like {uri, on}} → the summary as expected after it
   if (req.method === 'POST' && path === '/api/music') {
     const body = await jsonBody(req);
@@ -53,7 +62,7 @@ export async function musicRoutes(req, res, url, path) {
 
   if (req.method === 'GET' && path === '/api/music/devices') {
     try {
-      return json(res, 200, { devices: await musicDevices() });
+      return json(res, 200, { devices: await ofOne(musicDevices) });
     } catch (error) {
       return refuse(res, error);
     }
@@ -61,7 +70,7 @@ export async function musicRoutes(req, res, url, path) {
 
   if (req.method === 'GET' && Object.hasOwn(READS, path)) {
     try {
-      return json(res, 200, await READS[path](url));
+      return json(res, 200, await ofOne(() => READS[path](url)));
     } catch (error) {
       return refuse(res, error);
     }

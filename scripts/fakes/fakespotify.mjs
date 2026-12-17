@@ -13,7 +13,8 @@
 // `premium` (false: a player command is PREMIUM_REQUIRED), `expire()` (the next call's access token is refused, 401),
 // `player.actions = {disallows: {toggling_shuffle: true, …}}` (what cannot be turned for what plays: a 403),
 // `limit(s)` (the next call is a 429 with Retry-After), `revoke()` (every refresh token refused), `bare` (nothing is
-// queued), `image(id, res)` (true: it answered for that cover itself — another type, a redirect, too much of it). `calls`
+// queued), `hold('GET /v1/me/player')` (the next such call waits: `{reached, go()}`; `go(what)` with an answer of
+// yours, `{status, body, headers}`, in its place), `image(id, res)` (true: it answered for that cover itself — another type, a redirect, too much of it). `calls`
 // counts `METHOD path`; `bodies` holds each JSON body by the same key. The queue is what was added, then the tracks after
 // the one playing, round.
 import { createHash, randomBytes } from 'node:crypto';
@@ -36,8 +37,20 @@ export async function startFakeSpotify({ premium = true, deny = false, playing =
     { id: 'dev-kitchen', name: 'Kitchen speaker', type: 'Speaker', volume_percent: 40, is_active: false },
   ];
 
+  const held = new Map(); // `METHOD path` -> {reach, gone}: calls held back
+
   const fake = {
     clientId,
+    /** @type {(key: string) => {reached: Promise<void>, go: (what?: {status: number, body?: any, headers?: any}) => void}} */
+    hold(key) {
+      let reach;
+      let go;
+      const reached = /** @type {Promise<void>} */ (new Promise(resolve => (reach = resolve)));
+      const gone = new Promise(resolve => (go = resolve));
+
+      held.set(key, { reach, gone });
+      return { reached, go };
+    },
     calls,
     bodies,
     catalog,
@@ -126,7 +139,17 @@ export async function startFakeSpotify({ premium = true, deny = false, playing =
       raw += chunk;
     });
 
-    req.on('end', () => {
+    req.on('end', async () => {
+      const wait = held.get(key);
+
+      if (wait) {
+        held.delete(key);
+        wait.reach();
+        const own = await wait.gone;
+
+        if (own) return send(own.status, own.body, own.headers);
+      }
+
       if (raw && req.headers['content-type']?.includes('json')) bodies[key] = JSON.parse(raw);
 
       if (key === 'GET /authorize') {
@@ -262,7 +285,7 @@ export async function startFakeSpotify({ premium = true, deny = false, playing =
 
       const onto = devices.find(device => device.id === where.searchParams.get('device_id'));
 
-      if (onto) {
+      if (onto && key === 'PUT /v1/me/player/play') {
         for (const device of devices) device.is_active = device === onto;
         fake.player ||= { is_playing: false, progress_ms: 0, shuffle_state: false, repeat_state: 'off' };
       }
@@ -299,13 +322,20 @@ export async function startFakeSpotify({ premium = true, deny = false, playing =
         else fake.player.repeat_state = where.searchParams.get('state');
       }
 
+      // a pause or a place meant for a device that is not the one: nothing of that one's
+      if (onto && !onto.is_active && /\/(pause|seek)$/.test(key)) {
+        return send(404, { error: { status: 404, message: 'Device not found' } });
+      }
+
       if (key === 'PUT /v1/me/player/pause') fake.player.is_playing = false;
       if (key === 'POST /v1/me/player/next') step(1);
       if (key === 'POST /v1/me/player/previous') step(-1);
       if (key === 'PUT /v1/me/player/seek') fake.player.progress_ms = Number(where.searchParams.get('position_ms'));
 
       if (key === 'PUT /v1/me/player/volume') {
-        devices.find(device => device.is_active).volume_percent = Number(where.searchParams.get('volume_percent'));
+        (onto || devices.find(device => device.is_active)).volume_percent = Number(
+          where.searchParams.get('volume_percent'),
+        );
       }
 
       return send(204);

@@ -42,19 +42,17 @@ setup file, and how the pictures are made.
 - 🎣 **Gone fishing** — a quiet you choose, from the status bar's right-click or the launcher: questions still ring,
   the rest waits 25 minutes and arrives as one. Red on the status bar only ever means a chat is asking you (a failed
   update or a chat-room error is amber, with a !); while you fish, a chip beside it says till when, as it does for
-  notifications off and Focus, and a click on it ends the quiet it names. Settings › Appearance has a trial for the
+  notifications off, and a click on it ends the quiet it names. Settings › Appearance has a trial for the
   fish's lane: your day as its seabed.
-- 📌 **Pinned** — the pin under the pointer on a card, beside its moon and ✓, puts the chat in a section above every
-  lane, in your order, and nothing moves it but you: a reply, a word or a PR coming round leaves each card in its place,
-  its edge still saying what it does, the section's head counting who asks and who is clauding. With nothing pinned
-  there is no section; hold a card and it comes up empty, to drop the card on. Pin one from its card's right-click (*Pin
-  this chat*), ⌥⌘I, ··· in its header, the properties' Pin or the launcher too; drag one between two others to reorder,
-  or press ⌥⌘⇧↑ ⌥⌘⇧↓, or pick the right-click's *Move up*, *Move down*, *To the top*, *To the bottom*. A chat ticked
-  there stays, dimmed, till the head's *Clear done*. With a project in view, the section shows that project's. **⌥⌘U**,
-  or + Filter's *Pinned only*, leaves the section alone, the list bar's chip, a bell struck through, saying the others
-  are quiet; the chip's × or ⌥⌘U again is the way back. Meanwhile the rest is quiet as when fishing, its questions
-  still ring, and what came in is one line on the way out. There is no switch for the section: with nothing pinned it is
-  not there, and Display's *The pin* hides the card's pin under the pointer.
+- 📌 **Pinned** — the pin under the pointer on a card, beside its moon and ✓, pins the chat; from then on the pin
+  stays on its card. On the list a pinned chat is in its lane as any other — asking, clauding, ready by its last word.
+  The list bar's pin and count (📌 7, beside *Chats*), **⌥⌘U** or + Filter's *Pinned only* show the pinned alone, in
+  your order, under a head counting who asks and who is clauding; the pin again, or ⌥⌘U, is every chat. There, drag
+  one between two others to reorder, or drop a card on the empty place when none is pinned; ⌥⌘⇧↑ ⌥⌘⇧↓ and the
+  right-click's *Move up*, *Move down*, *To the top*, *To the bottom* work anywhere. A chat ticked there stays, dimmed,
+  till the head's *Clear done*. Pin one from its card's right-click (*Pin this chat*), ⌥⌘I, ··· in its header, the
+  properties' Pin or the launcher too. With a project in view, the pinned are that project's. It only filters: the
+  other chats' alerts come as ever. Display's *The pin* hides the card's pin.
 - 🌙 **Snooze** — a card's right-click, ⌥⌘S, ··· or the launcher puts a chat away: in an hour or three, tomorrow morning
   (Settings › Chat list says when mornings start), next week, a time you pick — or until its PR comes round to you, its
   checks finish, Claude replies or its monitor ends; 1 to 9 pick. It waits in *Snoozed*, folded after Done, saying when,
@@ -130,13 +128,14 @@ setup file, and how the pictures are made.
   floats belly-up while the board has lost its server. In the app the trackpad bumps as a divider snaps; sounds, if you switch them
   on. All of it stills under the system's *reduce motion*.
 - 📊 **A status bar** — along the window's foot. On the left what waits on you: what asks you, the quiet you are in —
-  notifications off, gone fishing or Focus, one chip whose click ends it —, the chat (if you have one); then the
+  notifications off or gone fishing, one chip whose click ends it —, the chat (if you have one); then the
   people on the PRs of the chats in view (GitHub's mark unfolds their faces; a face narrows the list to that person's
   chats, and again lets go) and the fish's lane. On the right the machine: a repo being cloned, the board's own
-  update, loops held back, CPU and memory, your
-  plan's limits, a meter per window, each named — 5h, the week, a model's own week (Fable's, on Max), a cap in money
-  —, keeping the Mac awake — one cup whose word says which of three holds and whose click picks one: sleeps as usual,
-  awake while the board runs, or awake with the lid closed too (by Touch ID where sudo takes it) —, and the time.
+  update, loops held back, Ronaldo's goat — the goals still to go for 1,000, read from Wikipedia, its click the
+  statistics there, off from the bar's right-click —, CPU and memory, your plan's limits, a meter per window, each
+  named — 5h, the week, a model's own week (Fable's, on Max), a cap in money —, keeping the Mac awake — one cup whose
+  word says which of three holds and whose click picks one: sleeps as usual, awake while the board runs, or awake with
+  the lid closed too (by Touch ID where sudo takes it) —, and the time.
   Narrow, the bar gives way in order — the fish's lane, then words to their glyphs (the faces to GitHub's mark), then
   the meters' figures, then their names, then the faces — and the asking count and the clock never go. A click on the
   usage opens its panel (a page on a tab steps aside for it; the keys go into it, and Esc puts it away; the launcher's
@@ -217,7 +216,7 @@ chat that runs `claude plugin install`, so you see it. **＋** makes one: descri
 skill-creator; from a chat, which a new chat reads to draft one (a card's menu and the chat's ··· have *Make a skill
 from it*); or blank, its folder and SKILL.md in the project or in yours, opened to write. A copy or a move home is a
 chat you watch. A skill used shows as a line in the transcript, its page a click away; the chat's properties list the
-ones it used. ⌥⌘K finds a skill as it finds a chat, `/` the skills alone. Esc or ⌥⌘A again gives the chat back.
+ones it used. ⌥⌘K finds one after a `/`, as it is typed in a chat (its box's Skills, or ⇥, types it). Esc or ⌥⌘A again gives the chat back.
 
 **Edit** — or a double-click on its text — turns the SKILL.md tab into its source, coloured: Tab indents, a list goes
 on at ⏎, ⌘S saves and stays, Save saves and goes back to reading. Over it, its header as a form (name, who calls it,
@@ -238,8 +237,8 @@ and its facts (tools, model, effort, colour, the skills it preloads, where it li
 tokens and time, and the runs at work now — a click opens that agent's tab beside its chat. **Edit** works as for a
 skill. **New agent** is described (a chat writes it), learnt from a chat (*Make an agent from it…* on a card's menu),
 or blank; a copy into a project the board makes itself, a copy home is a chat you watch. **Cost** is what the agents'
-listing costs each folder; **Gallery**, the marketplaces' plugins. ⌥⌘K and the launcher find an agent as they find a
-skill. The book on the rail opens the tab you used last.
+listing costs each folder; **Gallery**, the marketplaces' plugins. The launcher, and ⌥⌘K after a `/`, find an agent
+as they find a skill. The book on the rail opens the tab you used last.
 
 ## Loops
 
@@ -254,7 +253,7 @@ off; **Edit by hand** shows its fields. When something is missing, such as which
 
 | Template | What it keeps doing | What it asks |
 |---|---|---|
-| One PR until it's ready | reviews it, then again when its author pushes or answers | before it posts, and when it's ready to approve |
+| One PR until it's ready | reviews it, then again when its author pushes or answers | before it posts, and when it's ready to approve (or as you set it, below) |
 | Every PR in a repo | the same for each open PR but yours; a draft once it is up | the same |
 | PRs sent on Slack | the same for each PR the people or channels you name send, from now on | the same |
 | Env branches on master | rebases the repo's environment branches at your time, and watches their builds | when it settled a conflict by judgement, or a branch looks abandoned. A clean rebase it pushes itself |
@@ -266,16 +265,21 @@ off; **Edit by hand** shows its fields. When something is missing, such as which
 A loop works in rounds, one chat a PR, branch or thread through all of them, and those chats stay off the list. When
 it has a question, one row stands over the chat list, however many questions it has; Home, the rail's dot and the
 Dock's count say it too. Answer where you read it: the exact text is there, each point to edit or drop, then a button,
-or your own words instead. Nothing is posted, sent or pushed before that, but for the two in the table: a clean
-environment rebase, and a nudge you approved. No loop ever merges. Those limits hold outside the prompt: a round has a
-`gh` that only reads and a `git` with nowhere to push, and the board does what you press. What you drop and say, it notes under **What it remembers**, which you can edit; every round reads it first. A
-thing's name opens its rounds and its chat.
+or your own words instead. Nothing is posted, sent or pushed before that, but for the two in the table — a clean
+environment rebase, and a nudge you approved — and a review you let go on alone. A review's **Asks you** is yours to set,
+in its **Edit** or in the sentence: before it posts (the default); only before it approves, its reviews and replies
+posted as written the moment a round ends; or only when it needs you, approving too. A post GitHub refuses is a
+question again. No loop ever merges. Those limits hold outside the prompt: a round has a
+`gh` that only reads and a `git` with nowhere to push, and the board does what you press, or let it do. What you drop and say, it notes under **What it remembers**, which you can edit; every round reads it first. A
+thing's name opens its rounds and its chat; in the app, **Open it on GitHub** puts the PR on a tab beside the loop's
+page, as a chat's PR opens — esc or the first tab is the loop again, ⌘W closes it.
 
 A chat can become a loop: **Keep going until it's ready** in its header's menu (⌥⌘L has it too), and a chat begun with
 "review" and a PR's link offers it under its header. The loop goes on in that same chat, as soon as its turn ends.
 
 **On a clock.** A loop in a chat — a `/loop`, a cron, a monitor — runs while that claude runs and goes with it; the
-board's run while no chat does, and hand you a result only when there is one. Three come with it and cost no tokens:
+board's run while no chat does, and hand you a result only when there is one. Three come with it, off until you switch
+one on, and cost no tokens:
 **Morning catch** (weekdays 08:45: what merged overnight, the PRs at your move, the chats asking you, how much of the
 week's plan is left), **Stale sweep** (Fridays 17:00: worktrees whose work landed, merged branches untouched for two
 weeks, shells idle for days — a button each, nothing goes on its own) and **Asking while you're out** (a chat that has
@@ -292,12 +296,13 @@ lands where its loop says: on Home (a block, put away by its ×), as a question 
 history. One the Mac slept through runs once when it wakes, and says it ran late.
 
 Claude's loops hold in the quiet hours and once the week's plan is mostly used (Settings › Loops); a time you set
-inside the quiet hours still runs. Loops live in the setup file (`loops`); what they did, in the board's state folder.
+inside the quiet hours still runs. Each loop also runs at most so many times a day — Settings' number, or its own in
+its **Edit** — and the next waits for tomorrow; what you answer still goes. Loops live in the setup file (`loops`); what they did, in the board's state folder.
 
 ## The rail, the list's bar and the properties
 
-- 🧭 **The rail** — a slim column at the window's left: the fish on top (About; amber and belly-up while the board has
-  lost its server), Home (⌥⌘0, a dot when something wants you), Chats (every chat of every project; from Home, back to the chat you left), PRs while a chat holds an open one of
+- 🧭 **The rail** — a slim column at the window's left: the fish on top is Home (⌥⌘0; amber and
+  belly-up while the board has lost its server), Chats (every chat of every project; from Home, back to the chat you left), PRs while a chat holds an open one of
   yours (⌥⌘Y: every PR of yours where the chats are listed, by what each needs), Skills (⌥⌘A), Loops (⌥⌘Z, a dot when a run
   waits on you) and Find (⌥⌘K); your saved views, each a button of its initials (right-click to remove one); the switches for Space
   (⌥⌘X, experimental: a flask marks it) and the chat list (⌥⌘B); at its foot the launcher (⌥⌘L) and the settings (⌘,).
@@ -456,6 +461,8 @@ Its battery on the status bar, its state on a card, and the controls you let it 
   took of the battery, its Wh/km — and every charge. A drive the board did not see on the road is told by what it left: *by 13:24*
   is when it was parked again, and short ones close together can be one. The Wh/km come once the board has seen a charge of 4 kWh
   or more. *Commands* is every command this board sent, and why one was not done. What your phone did is not there.
+- **No answer is not a no.** When the answer to a command is lost on its way, the board says it may have been done, does not
+  send it again, and reads the car a moment later. Till the car has said so itself, a lock or a window reads *Asked to lock*.
 - **Its units are the car's own**, as its screen has them: km or miles, °C or °F, the history with them. On the status bar
   the range has its unit, a temperature its ° alone.
 - **It can tell you** when it is charged, when charging stopped early, when the battery is low (below a % of
@@ -604,7 +611,7 @@ by you alone, and goes to Nectar only; the board renews it now and then, as Nect
   once unless your company approves them first. Should Nectar's own check doubt one, the card says why and sends it only
   at *Send anyway*. When no answer comes, the board looks for it on Nectar and never sends it a second time by itself:
   one that may have gone, or that you sent a moment ago, goes again only at *Send it again*. *Undo* deletes it, points
-  back, for a day. *Received*: the shoutouts to you, *Thank back*, and what
+  back, for a day; one whose answer never came is undone on Nectar. *Received*: the shoutouts to you, *Thank back*, and what
   you have to redeem.
 - **A face** in the status bar's people, right-clicked, offers a shoutout to them; ⌥⌘L has *Nectar — give a shoutout*.
 - **Settings › Nectar**: on the bar or not, a shoutout's usual points and value, Claude's drafts, the two notifications
@@ -618,12 +625,12 @@ password. Nectar can change its web page at any time; a board that stops reading
 
 | Key | Does |
 |---|---|
-| ⌥⌘K | find any chat, or a skill or agent; typed, done chats too, and a PR's link or a ticket's key finds every chat that names it; `/` the skills and agents alone |
+| ⌥⌘K | find any chat; typed, done chats too, and a PR's link or a ticket's key finds every chat that names it; `/`, the box's Skills or ⇥ a skill or agent instead |
 | ⌥⌘N · ⌥⌘O | new chat · new chat in your ⌥⌘O project |
 | ⌥⌘P | pick a project, twice for every project and back; *pin* on a row pins it |
 | ⌥⌘↑ ⌥⌘↓ | previous · next chat |
 | ⌥⌘I · ⌥⌘⇧↑ ⌥⌘⇧↓ | pin this chat or unpin it · its card a place up or down among the pinned |
-| ⌥⌘U · ⌥⌘S | the pinned only (+ Filter's *Pinned only*), and back · snooze this chat |
+| ⌥⌘U · ⌥⌘S | the pinned only, in your order (the list bar's pin, + Filter's *Pinned only*), and back · snooze this chat |
 | ⌥⌘C | this chat's Claude, in its drawer |
 | ⌥⌘T · ⌥⌘E · ⌥⌘G | a shell · the in-app editor (VS Code Web or vim) · the PR |
 | ⌥⌘V | the chat's folder in the external editor (VS Code or Zed), its own window |
@@ -717,7 +724,7 @@ and `~/Library/Application Support/peixAIrada` to forget your setup and the boar
 
 ## Settings and setup
 
-**Something wrong?** About (the fish atop the rail) has *Copy details*: the version, macOS and the shape of the window, for a report, and shown as it is copied.
+**Something wrong?** Settings › About has *Copy details*: the version, macOS and the shape of the window, for a report, and shown as it is copied.
 No chat, path or address goes with it.
 
 **Settings** — ⌘, or the cog at the rail's foot — is a sidebar of sections with a search box on top (type *dark*, *zoom*
@@ -727,7 +734,7 @@ or *key* to find a setting wherever it is):
 - **Appearance** — Auto, Dark or Light (Auto follows macOS), your accent and ground, a dark frame round the light chat, the text size, and what else the status
   bar shows (a right-click on the bar picks that too).
 - **Chat list** — a card you click to choose its parts (the list bar's Display has them too); the card size (*One line* keeps every card one height, with a line for the question, a PR that needs you, what it is doing or the last word; or larger only where a chat needs you); *Its words on one line*, for the last word at Medium, and the prompt and reply at Large.
-- **Terminal** — the drawers' font, ⌥ as Meta, and a screen reader in the drawer (on by itself while VoiceOver runs). A font you installed yourself, a Nerd Font say, is read from your Fonts folders (`~/Library/Fonts`, `/Library/Fonts`), so it is spaced as its maker drew it. **Draw on the GPU** (on at first) is lighter on the Mac while Claude writes and joins the lines of its boxes, for some 40 MB more a terminal; at most eight terminals are drawn that way, and one the GPU lets go of is drawn as before, then on the GPU again when it next comes up half a minute on (twice at most). Turn it off for a font whose file is in neither Fonts folder (the GPU draws a stand-in, and its icons blank), to save that memory, or if a drawer tears. **Auto-tiling** gives every new zsh or vim a pane of its own, and **Split by dropping a tab on an edge** (on at first) lets a tab held at a pane's edge split it there.
+- **Terminal** — the drawers' font and its glyphs, ⌥ as Meta, and a screen reader in the drawer (on by itself while VoiceOver runs). A font you installed yourself, a Nerd Font say, is read from your Fonts folders (`~/Library/Fonts`, `/Library/Fonts`), so it is spaced as its maker drew it. **Built-in glyphs** (on at first) draws the lines of boxes, the blocks and Powerline's shapes to the cell's edges whatever the font, on the GPU only. **Built-in icons** (on at first) draws a prompt's icons — the branch, the folder, every other a Nerd Font is patched for — with no such font installed; a picked font's own come first. **Draw on the GPU** (on at first) is lighter on the Mac while Claude writes and joins the lines of its boxes, for some 40 MB more a terminal; at most eight terminals are drawn that way, and one the GPU lets go of is drawn as before, then on the GPU again when it next comes up half a minute on (twice at most). Turn it off for a font whose file is in neither Fonts folder (the GPU draws a stand-in), to save that memory, or if a drawer tears. **Auto-tiling** gives every new zsh or vim a pane of its own, and **Split by dropping a tab on an edge** (on at first) lets a tab held at a pane's edge split it there.
 - **Usage** — what the board keeps of your usage, each off until you turn it on: your plan's limits over time (the
   panel's graph — the board then asks for them on its own, a page open or not, every 2 minutes or as often as you pick
   there), each reply's tokens from the transcripts (the cards' tokens in all, in + out, this week's in

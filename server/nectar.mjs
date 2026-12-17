@@ -339,10 +339,10 @@ const wordsOf = said =>
 /** One call to Nectar's web backend with your token: `query` its parameters, `body` its JSON; an expired token is
  *  traded once and the call made `again`. It stops where the session is not the one it began under, before it is asked
  *  and after (`asked`: Nectar may have done it). `unanswered`: whether Nectar did it is not known. `once`: not made
- *  again by itself, a new token there or not (`renewed`: there is one).
+ *  again by itself, a new token there or not (`renewed`: there is one). `heard.at`: when it answered, by its own clock.
  *  @param {string} method @param {string} path
- *  @param {{ query?: Record<string, unknown>, body?: unknown, again?: boolean, once?: boolean }} [ask] */
-async function nectarAsk(method, path, { query, body, again = false, once = false } = {}) {
+ *  @param {{ query?: Record<string, unknown>, body?: unknown, again?: boolean, once?: boolean, heard?: { at?: number } }} [ask] */
+async function nectarAsk(method, path, { query, body, again = false, once = false, heard = {} } = {}) {
   const token = readToken();
   const mine = session.getStore() ?? nectar.gen;
 
@@ -384,6 +384,7 @@ async function nectarAsk(method, path, { query, body, again = false, once = fals
     const clock = Date.parse(response.headers.get('date') || '');
 
     if (clock) nectar.skew = clock - Date.now();
+    heard.at = clock || undefined; // this answer's, not the one's before it
     text = await response.text();
   } catch (error) {
     // no answer, or not all of one: whether Nectar did it is not known (`send` looks)
@@ -409,7 +410,7 @@ async function nectarAsk(method, path, { query, body, again = false, once = fals
     // an expired one is traded once, as the web app does; any other answer is a sign-in Nectar no longer takes
     if (!again && /expired/i.test(said) && (nectar.token !== token || (await renewToken(true)))) {
       if (once) throw Object.assign(new Error('Nectar wanted a new token: nothing sent, try again'), { renewed: true });
-      return nectarAsk(method, path, { query, body, again: true });
+      return nectarAsk(method, path, { query, body, again: true, heard });
     }
 
     readToken();
@@ -565,11 +566,7 @@ export function nectarLook() {
         nectar.valuesAt = Date.now();
       }
 
-      const feed = await nectarAsk('GET', '/recognition-activity/filter', {
-        query: { page: 1, filters: { value: [], type: [], property: {}, users: [nectar.me.id] } },
-      });
-
-      if (!Array.isArray(feed)) throw new Error('Nectar: not a list of shoutouts');
+      const { feed } = await feedPage(1);
 
       nectar.received = feed
         .filter(
@@ -640,10 +637,35 @@ const isSend = sent =>
   KEY_RE.test(sent.key) &&
   [sent.at, sent.from ?? sent.at].every(at => Number.isSafeInteger(at) && at >= FIRST_SEND) &&
   SEND_STATES.includes(sent.state) &&
-  [sent.to, sent.values, sent.had ?? [], sent.ids ?? []].every(Array.isArray) &&
+  [sent.to, sent.values, sent.had ?? [], sent.ids ?? [], sent.keys ?? []].every(Array.isArray) &&
+  (sent.till == null || Number.isSafeInteger(sent.till)) &&
   [sent.id, sent.uuid].every(part => part == null || typeof part === 'string');
 
 // ---- what was sent: written down before Nectar is asked, so a lost answer or a restart never sends it twice ---------
+
+/** From when till when a send may have been made, by Nectar's clock. Taken, by the second of that answer; its answer lost,
+ *  nobody knows. */
+const spanOf = sent => ({ from: sent.from ?? sent.at, till: sent.till ?? Infinity });
+
+/** The same words, from the same one to the same people. */
+const alikeTo = (other, sent) =>
+  other.who === sent.who &&
+  other.command === sent.command &&
+  (!other.ids || !sent.ids || samePeople(other.ids, sent.ids));
+
+/** Whether the one on the feed for `sent` may be `other`'s: like it, of then too, and not found either — or its answer lost,
+ *  when what it was taken for is a guess. */
+function mayBe(other, sent) {
+  const [one, two] = [spanOf(other), spanOf(sent)];
+
+  return (
+    other !== sent &&
+    !(other.id && (other.named || known(other))) &&
+    alikeTo(other, sent) &&
+    one.from <= two.till &&
+    one.till >= two.from
+  );
+}
 
 function sends() {
   if (!nectar.sends) {
@@ -660,7 +682,16 @@ function sends() {
     nectar.sends = kept;
   }
 
-  nectar.sends = nectar.sends.filter(sent => Date.now() - sent.at < UNDO_MS);
+  const old = nectar.sends.filter(sent => Date.now() - sent.at >= UNDO_MS);
+
+  if (old.length) {
+    const all = nectar.sends;
+
+    // what one of them may have made is on the feed still: the one it may be taken for is not told from it, from now on too
+    for (const sent of all) sent.unsure ||= old.some(other => mayBe(other, sent));
+    nectar.sends = all.filter(sent => !old.includes(sent));
+  }
+
   return nectar.sends;
 }
 
@@ -685,6 +716,9 @@ function lastSent() {
 
 // ---- what the page gets -----------------------------------------------------------------------------------------
 
+/** Whether Nectar said that it took this one, and by when: what may be undone. */
+const known = sent => !sent.lost && !!sent.till;
+
 const sentOf = sent =>
   sent && {
     key: sent.key, // Undo says it back: this one, whatever went since
@@ -693,7 +727,7 @@ const sentOf = sent =>
     points: sent.points,
     values: sent.values,
     pending: sent.pending,
-    undo: Date.now() - sent.at < UNDO_MS && (!!sent.id || !sent.pending), // found on the feed, or looked for when pressed
+    undo: known(sent) && Date.now() - sent.at < UNDO_MS && (!!sent.id || !sent.pending), // found on the feed, or looked for when pressed
   };
 
 export const nectarSummary = () => ({ ...summaryOf(), rev: ++nectar.rev });
@@ -878,6 +912,14 @@ async function matchPeople(logins) {
 const samePeople = (some, others) =>
   JSON.stringify([...(some || [])].sort()) === JSON.stringify([...(others || [])].sort());
 
+/** When a shoutout on the feed is of, by Nectar's clock (`clock`: as it listed it); null when it does not say, or says a time
+ *  still to come. */
+function createdAt(item, clock) {
+  const at = Number.isSafeInteger(item?.created) ? item.created * 1000 : 0;
+
+  return at >= FIRST_SEND && at <= clock ? at : null;
+}
+
 /** Whether a shoutout on the feed is to these people (ids); null when it does not say. */
 function isTo(item, ids) {
   const said = (Array.isArray(item.mentioned) ? item.mentioned : []).map(user => user?.id);
@@ -885,58 +927,134 @@ function isTo(item, ids) {
   return said.length && said.every(id => id != null) ? samePeople([...new Set(said.map(String))], ids) : null;
 }
 
+const uuidsOf = item => [item?.uuid, item?.activityUuid].filter(Boolean);
+
+/** A page of your feed, not the company's, and Nectar's clock as it gave it. Where it says which of yours one is (`uuid`),
+ *  that is known for good, whatever else is not, and written down at once: it may be gone at the next look. */
+async function feedPage(page) {
+  const heard = /** @type {{ at?: number }} */ ({});
+
+  const feed = await nectarAsk('GET', '/recognition-activity/filter', {
+    heard,
+    query: { page, filters: { value: [], type: [], property: {}, users: [nectar.me.id] } },
+  });
+
+  if (!Array.isArray(feed)) throw new Error('Nectar: not a list of shoutouts');
+  let news = false;
+
+  for (const item of feed) {
+    if (!item?.id || String(item.sender?.id) !== nectar.me.id) continue;
+    const uuids = uuidsOf(item);
+    const sent = sends().find(one => one.who === nectar.me.id && !one.named && uuids.includes(one.uuid));
+
+    if (sent) news = !!Object.assign(sent, { id: String(item.id), named: true });
+  }
+
+  if (news) saveSends();
+  return { feed, clock: heard.at ?? Date.now() + nectar.skew };
+}
+
 /** Yours on the feed with those very words, the newest first: page by page, till they are older than `since`, by Nectar's
  *  clock. The one Nectar named as it took it (`uuid`) alone, where its feed says which that is; and else those it says are
  *  to the very people of `to` (ids): a username in the words may have been another's since. `sure` when there is no
- *  other it may be: none that does not say whom it is to, and none on a page not looked at. Those in `taken` are known for others.
+ *  other it may be: none that does not say whom it is to, or when, and none on a page not looked at. Those in `taken` (ids, and
+ *  uuids) are known for others. `seen` is every shoutout it looked at, in order, by
+ *  page; `alike` those with the words, whenever they say they are of; `named`: found by its `uuid`; `when`: the time of the
+ *  last of `ids`. It looks as far
+ *  as `back`, for those the feed says are another's (`feedPage`).
  *  @param {string} command @param {number} since
- *  @param {{ uuid?: string | null, to?: string[] | null, taken?: Set<unknown> }} [whose] */
-async function saidIt(command, since, { uuid = null, to = null, taken = new Set() } = {}) {
+ *  @param {{ uuid?: string | null, to?: string[] | null, taken?: Set<unknown>,
+ *    till?: number, back?: number }} [whose] */
+async function saidIt(
+  command,
+  since,
+  { uuid = null, to = null, taken = new Set(), till = Infinity, back = since } = {},
+) {
   const ids = [];
+  const alike = [];
+  const seen = [];
+  let when = null;
   let unsaid = false;
   let whole = false;
 
   for (let page = 1; page <= FEED_PAGES; page++) {
-    const feed = await nectarAsk('GET', '/recognition-activity/filter', {
-      query: { page, filters: { value: [], type: [], property: {}, users: [nectar.me.id] } }, // yours, not the company's
-    });
+    const { feed, clock } = await feedPage(page);
 
-    if (!Array.isArray(feed)) throw new Error('Nectar: not a list of shoutouts');
+    seen.push(feed.map(item => String(item?.id)));
 
     for (const item of feed) {
+      const at = createdAt(item, clock);
+      const like = String(item?.sender?.id) === nectar.me.id && String(item.command || '').trim() === command;
+
+      if (like && item.id) alike.push(String(item.id));
+
       const mine =
-        String(item?.sender?.id) === nectar.me.id &&
-        String(item.command || '').trim() === command &&
-        (Number(item.created) || 0) * 1000 >= since &&
-        !taken.has(String(item.id)) &&
-        (!to || isTo(item, to) !== false);
+        like && (at === null || at >= since) && !taken.has(String(item.id)) && (!to || isTo(item, to) !== false);
 
-      const uuids = [item?.uuid, item?.activityUuid].filter(Boolean);
+      const uuids = uuidsOf(item);
 
-      if (!mine || !item.id) continue;
-      if (uuid && uuids.includes(uuid)) return { ids: [String(item.id)], sure: true };
+      if (!mine || !item.id || uuids.some(one => taken.has(one))) continue;
+
+      if (uuid && uuids.includes(uuid)) {
+        return { ids: [String(item.id)], when: at, sure: true, named: true, alike, seen };
+      }
+
       if (uuid && uuids.length) continue; // it says which it is: another
-      if (to && !isTo(item, to)) unsaid = true;
-      else if (!ids.includes(String(item.id))) ids.push(String(item.id));
+      if (at > till) continue; // sent after that one was over
+
+      if (at === null || (to && !isTo(item, to))) unsaid = true;
+      else if (!ids.includes(String(item.id))) {
+        ids.push(String(item.id));
+        when = at;
+      }
     }
 
-    const old = feed.some(item => (Number(item?.created) || 0) * 1000 < since);
+    const past = time => !feed.length || feed.some(item => (createdAt(item, clock) ?? time) < time);
 
-    whole = !feed.length || old;
-    if (whole) break;
+    whole ||= past(since);
+    if (whole && past(back)) break;
   }
 
-  return { ids, sure: whole && !unsaid };
+  return { ids, when, sure: whole && !unsaid, named: false, alike, seen };
 }
 
 /** The one sent, on the feed: with its words, none older than the send, not there before it went, and no other send's. Two
- *  of them: not known. */
+ *  of them: not known; nor when the feed moved between two pages, for one may have slipped from the next to the last. */
 async function findSent(sent) {
-  const taken = new Set([...(sent.had || []), ...sends().map(other => other !== sent && other.id)]);
+  const others = sends().filter(other => other !== sent);
+  // theirs: by the name Nectar gave it as it took it, or by its time
+  const ours = others.flatMap(other => [other.uuid, (other.named || known(other)) && other.id]);
+  const taken = new Set([...(sent.had || []), ...ours.filter(Boolean)]);
 
-  const { ids, sure } = await saidIt(sent.command, sent.from ?? sent.at, { uuid: sent.uuid, to: sent.ids, taken });
+  const { from, till } = spanOf(sent);
 
-  return sure && ids.length === 1 ? ids[0] : null;
+  // and as far as those the feed may say are another's
+  const back = Math.min(
+    from,
+    ...others.filter(other => other.uuid && !other.named && alikeTo(other, sent)).map(other => spanOf(other).from),
+  );
+
+  const look = () => saidIt(sent.command, from, { uuid: sent.uuid, to: sent.ids, taken, till, back });
+  const { ids, when, sure, named, seen } = await look();
+
+  if (named) return ids[0];
+  if (sent.named) return sent.id; // another look found it as this one was under way, and it is gone since
+
+  // one that was over before it was made, or went only after, is not the one that made it
+  const madeIn = ({ from: start, till: end }) => start <= when && when <= end;
+  const rival = sent.unsure || sends().some(other => mayBe(other, sent) && madeIn(spanOf(other)));
+
+  if (!sure || rival || ids.length !== 1) return null;
+
+  if (seen.length > 1) {
+    const again = await look();
+
+    if (sent.named) return sent.id;
+    if (JSON.stringify(again.seen) !== JSON.stringify(seen)) return null;
+    if (!again.sure || again.ids[0] !== ids[0]) return null;
+  }
+
+  return ids[0];
 }
 
 const keptPerson = id =>
@@ -991,12 +1109,20 @@ const timeOf = at => new Date(at).toLocaleTimeString('en-GB', { hour: '2-digit',
 
 /** One pressed already (`same`), or one just like it: never a second by itself. Its end not known, the feed may know by
  *  now. Nothing but your word, under another key, sends it again (`again`). */
-async function sentAlready(res, sent, same = true) {
+async function sentAlready(res, sent, key, same = true) {
   if (['going', 'unsure'].includes(sent.state)) {
     const id = await findSent(sent);
 
     if (id) {
-      Object.assign(sent, { state: 'sent', id });
+      // found for this press: it is that one's from now on, and as fresh as one just sent
+      Object.assign(sent, {
+        state: 'sent',
+        id,
+        lost: true,
+        foundAt: Date.now(),
+        keys: [...(sent.keys || []), key].slice(-9),
+      });
+
       saveSends();
       await lookAfter();
       return json(res, 200, { ...nectarSummary(), already: true });
@@ -1013,6 +1139,15 @@ async function sentAlready(res, sent, same = true) {
     again: sent.key,
   });
 }
+
+const NOT_WRITTEN = 'not sent: the board could not write it down first';
+
+/** The moment a send goes: this clock's, and Nectar's, in whole seconds. */
+const goesNow = () => {
+  const at = Date.now();
+
+  return { at, from: Math.floor((at + nectar.skew) / 1000) * 1000 - TICK_MS };
+};
 
 /** A shoutout, real and public. `who`: whose card it was pressed on. `key`: the press's own name — the same again is
  *  that one, not a second. `again`: the key of one like it that went or may have, sent all the same at your word — under
@@ -1034,9 +1169,11 @@ async function send(res, body) {
     });
   }
 
-  const pressed = sends().find(sent => sent.who === nectar.me.id && sent.key === body.key);
+  const pressed = sends().find(
+    sent => sent.who === nectar.me.id && (sent.key === body.key || sent.keys?.includes(body.key)),
+  );
 
-  if (pressed) return await sentAlready(res, pressed);
+  if (pressed) return await sentAlready(res, pressed, body.key);
   const wants = (Array.isArray(body.to) ? body.to : []).map(one => (typeof one === 'object' && one) || { id: one });
   const ids = [...new Set(wants.map(one => String(one.id)))];
 
@@ -1133,10 +1270,11 @@ async function send(res, body) {
     sent =>
       sent.who === nectar.me.id &&
       alike(sent) &&
-      (['going', 'unsure'].includes(sent.state) || (sent.state === 'sent' && Date.now() - sent.at < SAME_MS)),
+      (['going', 'unsure'].includes(sent.state) ||
+        (sent.state === 'sent' && Date.now() - (sent.foundAt || sent.at) < SAME_MS)),
   );
 
-  if (like && body.again !== like.key) return await sentAlready(res, like, false);
+  if (like && body.again !== like.key) return await sentAlready(res, like, body.key, false);
 
   if (points * to.length > nectar.me.giveable) {
     return json(res, 409, { error: `${points * to.length} points — you have ${nectar.me.giveable} to give` });
@@ -1144,17 +1282,15 @@ async function send(res, body) {
 
   const warned = body.warned === true && nectar.doubt?.who === nectar.me.id && nectar.doubt.command === command;
 
-  const { ids: had } = await saidIt(command, Date.now() - UNDO_MS); // and what Nectar's clock says, for `from`
+  const { alike: had } = await saidIt(command, Date.now() - UNDO_MS); // and what Nectar's clock says, for `from`
 
   if (!(await same())) return moved(); // the feed took its time
-  const at = Date.now();
 
   const sent = {
     key: body.key,
     who: nectar.me.id,
     command,
-    at,
-    from: Math.floor((at + nectar.skew) / 1000) * 1000 - TICK_MS,
+    ...goesNow(),
     state: 'going',
     had,
     to: to.map(person => person.name || person.username),
@@ -1163,6 +1299,8 @@ async function send(res, body) {
     values,
     id: null,
     pending: false,
+    lost: false,
+    till: null,
   };
 
   if (off()) return json(res, 409, { error: 'Nectar is off — Settings › Nectar' });
@@ -1175,15 +1313,17 @@ async function send(res, body) {
 
   if (!saveSends()) {
     drop();
-    return json(res, 500, { error: 'not sent: the board could not write it down first' });
+    return json(res, 500, { error: NOT_WRITTEN });
   }
 
+  const heard = /** @type {{ at?: number }} */ ({});
   let out;
 
   for (let goes = 1; ; goes++) {
     try {
       out = await nectarAsk('POST', '/recognition-activity', {
         once: true,
+        heard,
         body: {
           command: { command, hidden_from_leaderboard: false, private: false, image: '' },
           award: false,
@@ -1208,7 +1348,13 @@ async function send(res, body) {
         throw Object.assign(lookError, { unanswered: false, asked: false });
       }
 
-      if (still) continue;
+      if (still) {
+        Object.assign(sent, goesNow()); // the one before was refused: it is of now
+        if (saveSends()) continue;
+        drop();
+        return json(res, 500, { error: NOT_WRITTEN });
+      }
+
       drop(); // refused, or never asked
       if (error.renewed && goes === 1) return moved();
       throw error;
@@ -1233,10 +1379,16 @@ async function send(res, body) {
   }
 
   if (tookIt(out)) {
-    Object.assign(sent, { state: 'sent', pending: out.pendingApproval === true, uuid: out.activityUuid || null });
+    Object.assign(sent, {
+      state: 'sent',
+      pending: out.pendingApproval === true,
+      uuid: out.activityUuid || null,
+      till: heard.at || null, // over by then: a later one is another
+    });
+
     nectar.me.giveable = Math.max(0, nectar.me.giveable - points * to.length); // till it is read again
     nectar.doubt = null;
-  }
+  } else sent.lost = true; // found on the feed, it went; which one it is, nobody said: not the board's to delete
 
   saveSends();
 
@@ -1273,6 +1425,7 @@ async function undo(res, body) {
   const sent = sends().find(one => one.key === body.key && one.who === nectar.me.id && one.state === 'sent');
 
   if (!sent) return json(res, 409, { error: 'nothing of yours to undo' });
+  if (!known(sent)) return json(res, 409, { error: 'Nectar never said which one that is: undo it there' });
   sent.id ||= await findSent(sent); // the feed had not listed it when it was sent
   if (!sent.id) return json(res, 409, { error: 'not on Nectar’s feed yet — undo it there, or in a moment' });
 

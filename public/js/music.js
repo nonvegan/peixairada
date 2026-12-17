@@ -26,12 +26,16 @@ const mplay = {
   pressed: {}, // shuffle and repeat as pressed, each till its press is answered: {shuffle: {to}, repeat: {to}}
   devices: null,
   devOpen: false,
+  devAsks: 0,
   err: null, // the last press's failure, in the source's words
+  dragOf: null, // what the range was taken on (`rangeOf`)
+  dragIn: null, // the range itself: the box it is in is not drawn anew till it is let go
   drag: null, // the range being moved by hand: its value is left alone — or `size`, the card's top edge
   opener: null,
   strip: false, // the player under the list is in sight
 };
 
+const MQUEUE_MS = 20_000;
 const MUSIC_NAMES = { spotify: 'Spotify', youtube: 'YouTube Music' };
 
 // the parts, in the order Settings lists them (on the bar the bars come first, and the controls last, a segment of their
@@ -435,8 +439,10 @@ function musicPanelHtml() {
   return `${head}<div class="mnow${image ? '' : ' bare'}">${image}<div class="mmeta"><b class="mtt" title="${esc(track.title)}">${esc(track.title)}</b><span class="mar">${by}</span><span class="mal">${link(track.albumUri, track.album)}</span></div>${heart}</div>${seek}${controls}${devices}${ducked}${err}`;
 }
 
-/** A box drawn when its markup changed (true), the keys kept on the control they were on. */
+/** A box drawn when its markup changed (true), the keys kept on the control they were on; one a range is held in, once
+ *  that is let go (`musicLetGo`): drawn, the range would be another, and the hand on none. */
 function musicPut(box, html) {
+  if (mplay.drag && mplay.dragIn && box.contains(mplay.dragIn)) return false;
   const had = box.contains(document.activeElement) ? document.activeElement : null;
 
   const which = had?.dataset.m
@@ -485,6 +491,13 @@ function musicTickUi(all = false) {
     }
   }
 }
+
+// the queue moves in Spotify's own app with no word of it: read again now and then while it is in sight
+setInterval(() => {
+  if (!mplay.open || mplay.drag || document.hidden || mplay.queueOf !== state.music?.track?.id) return;
+  mplay.queueFor = null;
+  musicQueueLoad();
+}, MQUEUE_MS);
 
 setInterval(() => {
   if (state.music?.state !== 'playing') return;
@@ -540,7 +553,7 @@ function musicClose(back = false) {
   if (!mplay.open) return;
   mplay.open = false;
   mplay.devOpen = false;
-  mplay.drag = null;
+  musicLetGo();
   const panel = $('#musicp');
   const had = panel.contains(document.activeElement);
 
@@ -561,19 +574,45 @@ function musicKey() {
   else musicOpen();
 }
 
-/** The server's word on what plays — a mode just pressed over it: the answer to the press before knows nothing of it. */
-function musicTake(said) {
+/** The server's word on what plays — a mode just pressed over it: the answer to the press before knows nothing of it.
+ *  One said before the word there is (an answer the stream overtook) is no news; a `fresh` stream's first always is. */
+function musicTake(said, fresh = false) {
+  const was = state.music;
+
+  if (!fresh && said && was && said.said < was.said) return;
+  const other = !!was && said?.turn !== was.turn;
+
+  if (other) musicNew();
   const held = Object.entries(mplay.pressed).map(([mode, { to }]) => [mode, to]);
 
   state.music = said && { ...said, ...Object.fromEntries(held) };
+  if (other) musicAway();
+  mlibHeard(state.music?.track);
 }
+
+/** …nor any of it to be pressed: a song's menu goes, and the launcher's rows are found anew. */
+function musicAway() {
+  if ($('#ctxm').open && $('#ctxm')._rows.some(row => row.music)) $('#ctxm').close();
+  if ($('#pick').open && pick.mode === 'launch') pickRender();
+}
+
+/** Another's music from now on (a sign-in, an app, a source, off): nothing read or pressed of the one before is kept. */
+function musicNew() {
+  Object.assign(mplay, { queue: null, queueFor: null, queueOf: null, from: null, pressed: {}, devices: null });
+  Object.assign(mplay, { devOpen: false, err: null, drag: mplay.drag === 'size' ? 'size' : null, dragIn: null });
+  mlibNew();
+}
+
+const musicTurn = () => state.music?.turn; // whose and which music it is, as the server counts them
 
 /** A press on the remote: the summary after it, said at once; a failure (false) in the card, in the source's words. */
 async function musicDo(what, extra = {}) {
   let done = false;
+  const turn = musicTurn();
 
   try {
-    musicTake(await api('POST', '/api/music', { do: what, ...extra }));
+    if (!bar.conn) throw new Error('the board is not connected: nothing was sent');
+    musicTake(await api('POST', '/api/music', { do: what, turn, ...extra }));
     mplay.err = null;
     done = true;
   } catch (error) {
@@ -599,7 +638,7 @@ async function musicMode(what, mode = null) {
   if (mplay.pressed[what] === press) {
     delete mplay.pressed[what];
 
-    if (!done) {
+    if (!done && musicTurn() === was.turn) {
       state.music = { ...state.music, [what]: was[what] };
       musicChanged();
     }
@@ -611,8 +650,9 @@ async function musicMode(what, mode = null) {
 /** A press on one of the remote's buttons, wherever it is. */
 const musicRemote = what => (what === 'shuffle' || what === 'repeat' ? musicMode(what) : musicDo(what));
 
-/** What is next moves with the song, and with shuffle and repeat. */
-const queueKey = music => (music?.track ? `${music.track.id} ${music.shuffle} ${music.repeat}` : null);
+/** What is next moves with the song, with what it plays from, and with shuffle and repeat. */
+const queueKey = music =>
+  music?.track ? `${music.turn} ${music.place} ${music.track.id} ${music.shuffle} ${music.repeat}` : null;
 
 /** What is next, once a track: for the card, and for the list's foot when it says it. */
 async function musicQueueLoad() {
@@ -623,13 +663,12 @@ async function musicQueueLoad() {
   if (!(mplay.open || foot) || !id || mplay.queueFor === asked || !musicCan('queue')) return;
   mplay.queueFor = asked;
   const nth = ++mplay.queueAsks;
-  let queue = [];
-  let from = null;
+  let { queue, from } = mplay.queueOf === id ? mplay : { queue: null, from: null };
 
   try {
     ({ queue, from } = await api('GET', '/api/music/queue'));
   } catch {
-    // none said: the card says nothing is queued
+    queue ||= []; // none said: what it was, else the card says nothing is queued
   }
 
   if (mplay.queueFor !== asked || mplay.queueAsks !== nth) return; // of a card closed since too: the newest ask's answer
@@ -645,13 +684,20 @@ async function musicDevicesLoad() {
   mplay.devices = null;
   musicDraw();
   if (!mplay.devOpen) return;
+  const nth = ++mplay.devAsks;
+  const turn = musicTurn();
+  let devices = null;
+  let err = null;
 
   try {
-    mplay.devices = (await api('GET', '/api/music/devices')).devices;
+    ({ devices } = await api('GET', '/api/music/devices'));
   } catch (error) {
-    mplay.devOpen = false;
-    mplay.err = error.message;
+    err = error.message;
   }
+
+  if (nth !== mplay.devAsks || turn !== musicTurn()) return; // opened again since, or another's music
+  if (err) Object.assign(mplay, { devOpen: false, err });
+  else mplay.devices = devices;
 
   musicDraw();
 }
@@ -850,6 +896,17 @@ $('#musicp').addEventListener('click', event => {
   if (button && !button.disabled) musicPress(button);
 });
 
+/** What a range is of, as the server compares it: the device whose volume it is, or its song too. */
+const rangeOf = what => ({
+  ...(what === 'seek' && { track: state.music?.track?.id }),
+  device: state.music?.device?.id ?? state.music?.device?.name,
+});
+
+/** The range held is let go: what moved meanwhile is drawn. */
+function musicLetGo() {
+  Object.assign(mplay, { drag: null, dragIn: null });
+}
+
 // the ranges, the card's and the list's foot's: held by hand, the tick leaves them alone; let go, the press is asked
 for (const box of [$('#musicp'), $('#mstrip')]) {
   for (const kind of ['pointerdown', 'input']) {
@@ -857,7 +914,8 @@ for (const box of [$('#musicp'), $('#mstrip')]) {
       const range = event.target.closest('input[type="range"]');
 
       if (!range || range.disabled) return;
-      mplay.drag = range.dataset.m;
+      if (kind === 'pointerdown' || mplay.dragIn !== range) mplay.dragOf = rangeOf(range.dataset.m);
+      Object.assign(mplay, { drag: range.dataset.m, dragIn: range });
       range.style.setProperty('--p', String(range.value / (Number(range.max) || 1)));
       const pos = range.dataset.m === 'seek' && box.querySelector('.mpos');
 
@@ -869,15 +927,40 @@ for (const box of [$('#musicp'), $('#mstrip')]) {
     const range = event.target.closest('input[type="range"]');
 
     if (!range) return;
-    mplay.drag = null;
-    if (range.dataset.m === 'seek') musicDo('seek', { ms: Math.round(Number(range.value)) });
-    if (range.dataset.m === 'volume') musicDo('volume', { pct: Math.round(Number(range.value)) });
+    const what = range.dataset.m;
+    const of = mplay.dragIn === range ? mplay.dragOf : rangeOf(what);
+    const value = Math.round(Number(range.value));
+
+    musicLetGo();
+
+    // another song, or another device, since it was taken: a place in the one before is none in it. The server asks the
+    // same of what plays by the time it has it
+    if (JSON.stringify(of) !== JSON.stringify(rangeOf(what))) {
+      musicStrip();
+      return musicDraw();
+    }
+
+    if (what === 'seek') musicDo('seek', { ms: value, ...of });
+    if (what === 'volume') musicDo('volume', { pct: value, ...of });
   });
 }
 
 // let go where it was taken, a range says no `change`: the tick has it back all the same (after the change, if one comes)
 for (const kind of ['pointerup', 'pointercancel']) {
-  addEventListener(kind, () => mplay.drag && setTimeout(() => (mplay.drag = null)), true);
+  addEventListener(
+    kind,
+    () =>
+      mplay.drag &&
+      setTimeout(() => {
+        const held = mplay.dragIn;
+
+        musicLetGo();
+        if (!held) return; // the change had it, or it was the card's edge
+        musicStrip();
+        musicDraw();
+      }),
+    true,
+  );
 }
 
 $('#sbar').addEventListener('click', event => {
@@ -1065,9 +1148,9 @@ function musicSetSync() {
   );
 }
 
-/** The setup's `music`, with what is given changed — a PUT replaces the key whole. */
-const putMusic = (part, anchor) =>
-  putConfig({ music: part === null ? null : { ...(state.config?.music || {}), ...part } }, anchor);
+/** What is given of the setup's `music` changed, the rest as the server has it by then: this page's copy may be a change
+ *  behind. Null: no music. */
+const putMusic = (part, anchor) => putConfig(part === null ? { music: null } : { musicSet: part }, anchor);
 
 $('#musicSrc').addEventListener('change', event => {
   const source = event.target.value;
@@ -1079,7 +1162,7 @@ $('#musicId').addEventListener('change', event => {
   const clientId = event.target.value.trim();
 
   if (clientId === (state.config?.music?.clientId || '')) return;
-  putMusic({ clientId: clientId || undefined }, event.target);
+  putMusic({ clientId }, event.target);
 });
 
 $('#musicId').addEventListener('keydown', event => {
@@ -1091,7 +1174,7 @@ $('#musicSign').addEventListener('click', async event => {
 
   try {
     if (state.config?.music?.clientId && !state.music?.needs) {
-      state.music = await api('POST', '/api/music/logout', {});
+      musicTake(await api('POST', '/api/music/logout', {}));
     } else {
       musicOut((await api('POST', '/api/music/login', {})).url);
     }
@@ -1118,10 +1201,9 @@ $('#musicPlace').addEventListener('change', event => {
 
 // the switch: off keeps the source, the app and the sign-in for when it is on again; on with no source is no setup
 $('#musicOn').addEventListener('change', event => {
-  const { off, ...rest } = state.config?.music || {};
+  const on = event.target.checked;
 
-  if (event.target.checked) putConfig({ music: rest.source ? rest : null }, event.target);
-  else putConfig({ music: { ...rest, off: true } }, event.target);
+  putMusic(on && !state.config?.music?.source ? null : { off: !on }, event.target);
 });
 
 $('#musicParts').addEventListener('change', () => {

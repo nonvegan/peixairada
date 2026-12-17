@@ -174,7 +174,10 @@ export function makeCatalog(host) {
     id,
     uri: `spotify:playlist:${id}`,
     name: lists[id].name,
-    owner: { id: lists[id].owner, display_name: lists[id].owner === 'spotify' ? 'Spotify' : 'An angler' },
+    owner: {
+      id: lists[id].owner,
+      display_name: lists[id].by ?? (lists[id].owner === 'spotify' ? 'Spotify' : 'An angler'),
+    },
     images: images(id),
     items: { total: lists[id].songs.length },
   });

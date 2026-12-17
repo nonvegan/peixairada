@@ -17,8 +17,8 @@ the repo.
 - (2026-12-14) Unchecked in the app: tab menus over a web page, a drop's words on a page's strip. A server restart in
   a closed zsh's 10 s brings it back.
 - (2026-12-14) The README's and guide's clips and stills predate PR steps; their words still say *your move*.
-- (2026-12-14) Loops' recipes not built: Ticket to chat, Flake hunter, Notes drift, Weekly digest. Loops with a goal
-  have run on fakes alone: no round yet on the real claude, GitHub or Slack.
+- (2026-12-14) Loops' recipes not built: Ticket to chat, Flake hunter, Notes drift, Weekly digest. Slack's goal loops
+  and a review posted unasked ran on fakes alone.
 - (2026-12-12) Graphite, the base look since 2026-12-14: saved views kept by the browser and unnamed; an add-ons
   folder and commands for the launcher not built.
 - (2026-12-12) The checklist is read from `TodoWrite` lists alone (`noteTodos`), unproven on real data;
@@ -31,7 +31,7 @@ the repo.
 - (2026-12-12) Skills: whether a running chat takes a `skillOverrides` change without a restart is untested; a plugin
   installed through Claude's Bash may want `-y`. The skill editor's typing in WebKit (an input method, dictation) is
   untested; only the two layers' fit was checked there.
-- (2026-12-12) Graphite, the board's tooltip box, About and Skills were not looked at in the app, nor by `npm run
+- (2026-12-12) Graphite, the board's tooltip box and Skills were not looked at in the app, nor by `npm run
   perf`. A disabled button keeps the system's tooltip (it gets no pointer events).
 
 - (2026-12-05) Opening a long chat for the first time reads its whole transcript; reading the tail first is still to do.
@@ -93,6 +93,7 @@ the repo.
 
 ## Decided against
 
+- (2026-12-15) Drawing a Nerd Font's icons by hand: a font of them alone is vendored.
 - (2026-12-14) A fish per chat in the status bar's lane (a trial): it repeated the list, Home's boats and Space.
 - (2026-12-14) Dependency tide (a loop opening a draft PR of safe bumps every Monday): Dependabot and Renovate do it,
   and it is the one recipe that pushes on its own. Cloud routines (`/schedule`) on the board: later, read-only, if
@@ -203,7 +204,6 @@ the repo.
   lightness is clamped instead.
 - (2026-10-09) Sticky lane heads: they fought the list's top pill and the timeline.
 - (2026-10-09) Naming the failing CI check: the PR's page is a click away.
-- (2026-10-08) Bundled fonts: the system font reads as well.
 - (2026-10-08) A sub-agent list under a card: a tooltip is enough.
 - (2026-10-08) A per-chat diff count on the poll: it would run git per folder on every poll.
 - (2026-10-07) A reply box under an ended chat: it read as if the chat could still answer.
@@ -249,6 +249,11 @@ the repo.
 
 ## Standing decisions
 
+- (2026-12-16) Pinned is a filter, never a section of the list: one order for the list, its lanes'. A pinned chat is in
+  its lane as any, its pin on its card at rest; the list bar's pin and count, ⌥⌘U and + Filter's *Pinned only* show the
+  pinned alone, in your order, and only filter (nothing held). Picked over the section under the live lanes, whose
+  cards moved twice a turn. Its head reads as a lane's, its rows show no number.
+- (2026-12-16) The rail's fish is Home, not About, and has no dot.
 - (2026-12-15) Home's sea is the hour's at the time zone's city: dawn, day, dusk or night (the real moon, boats and
   buoys lit). It changes only as home comes back, never in view. No switch.
 - (2026-12-14) The app's icon is the rail's fish, filled, on terracotta; unseen on macOS 13 to 26. Coral on graphite
@@ -266,10 +271,11 @@ the repo.
   Filter's rows. They are the list's, as its bar is: a face narrows the list alone, and they are away while Space,
   Skills or Loops has its place.
 - (2026-12-14) Loops on a clock: a run is a card only when it needs you; one the Mac slept through runs once, late;
-  only you write a loop; two failures in a row tell you once and hold it. The three that cost no tokens are on.
-- (2026-12-14) Loops with a goal: never merge; ask before anything is posted, sent or pushed, but for a clean
-  environment rebase and a nudge you approved; one chat a PR through every round; drafts and your own PRs passed by; no
-  card, a row a loop.
+  only you write a loop; two failures in a row tell you once and hold it. The three that cost no tokens start off.
+  Runs a day are each loop's, Settings' or its own (2026-12-16).
+- (2026-12-14) Loops with a goal: never merge; nothing posted, sent or pushed unasked but a clean environment rebase,
+  a nudge you approved and a review you let post (2026-12-16); one chat a PR through every round; drafts and your own
+  PRs passed by; no card, a row a loop.
 - (2026-12-14) A PR lives on one chat, its home: the one that opened it, is on its branch or acted on it (a push, a
   review, a checkout); one you named in a prompt works there only while no other chat owns it. Its move un-ticks,
   raises and alerts the home alone, and a chat that only names it wears a hollow square. A PR nobody owns stays with
@@ -299,8 +305,7 @@ the repo.
   tab beside it. It lists what the chats hold, not what GitHub has: a PR no chat names is not on it.
 - (2026-12-14) Haiku's second opinion is off until Settings › PRs switches it on. It is asked only where the rules
   cannot tell: a PR you named in a chat that did nothing to it, while another chat owns it. Once per chat and PR, it
-  reads the message that named the PR and the reply after it, both chats' titles and the PR's title, author and
-  branches, and says *works* or *reference*. *Works* makes the PR one of the chat's own; it moves no home, so no
+  reads what named the PR (`prs/opinion.mjs` says what) and says *works* or *reference*. *Works* makes the PR one of the chat's own; it moves no home, so no
   alert changes hands on a model's say. The square's card says whose reading it is, and Undo keeps the rules' own.
 - (2026-12-14) Who wrote last in a review thread is asked in a look of its own, only for a PR of yours with threads
   open that GitHub updated since: ten points for twenty PRs, where the rest of a look costs one.
@@ -308,17 +313,10 @@ the repo.
   title (yours, Claude's).
 - (2026-12-14) A reply of Claude's naming three PRs the chat never touched is a listing: heard, on no card. A list you
   paste is yours.
-- (2026-12-14) The Pinned section's head reads as a lane's (count by the name, then a tally that gives way, Clear done
-  never cut), and its rows show no number: the place is in hidden words, so titles line up.
 - (2026-12-14) A chat's pin and its project's sit together, worded alike: *Pin this chat* and its moves, then *Pin
   project <name>*, in the card's menu, the properties and the launcher.
-- (2026-12-14) Focus (the pinned alone, the rest quiet but for questions) is ⌥⌘U and + Filter's *Pinned only*, with no
-  place on the rail: the list has its Pinned section already. Its chip says *Pinned* beside a bell struck through,
-  never a name cut short.
 - (2026-12-14) The properties say whether a chat is pinned, and where, in a row of its own whose menu is the card's pin
   rows; the Status menu has no pin.
-- (2026-12-14) Pinned has no switch: shown only when something is pinned, Display's *The pin* hiding only the card's
-  hover control; a ticked pinned chat stays in its slot until Clear done.
 - (2026-12-13) A drawer whose GPU context is lost for good is drawn as text and tried on the GPU again by its next attach
   from 30 s on, twice a terminal at most; never at once, since a context WebKit's limit took would take another's and
   three GPU crashes in 30 s end the web process. Every loss is a line in the server's log, given back or not. A crash of
@@ -344,7 +342,6 @@ the repo.
   hidden chat.
 - (2026-12-12) A tick that can be taken back holds its side effects on the server until the hold ends.
 - (2026-12-12) Every `title` is said in the board's own box, not the system's tooltip.
-- (2026-12-12) The rail's fish is About and the link.
 - (2026-12-10) A chat folded into another, or merged into a new one, is done for good, its PRs forgotten: its work goes
   on in the other, and a move on one of them brought the old chat back. A merged chat at work stays as it is.
 - (2026-12-10) ⌘D / ⇧⌘D split as iTerm's whatever Auto-tiling says, and the chat's ⌥⌘ arrows walk its panes from then

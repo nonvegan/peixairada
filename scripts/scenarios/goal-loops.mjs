@@ -180,12 +180,60 @@ export default async function (ctx) {
     what: 'the sentence follows its fields',
   });
 
+  // what it asks you is a field of a review's (2026-12-16): the sentence stays as it is, what it understood follows
+  const asks = value =>
+    ctx.evaluate(
+      `(() => { const pick = ${sel('#lppage [data-h="asks"]')}; pick.value = ${JSON.stringify(value)}; pick.dispatchEvent(new Event('change', { bubbles: true })); })()`,
+    );
+
+  out.asks = await ctx.evaluate(
+    `[...${sel('#lppage [data-h="asks"]')}.options].map(one => one.value + ': ' + one.text)`,
+  );
+
+  assert.deepEqual(out.asks, [
+    'post: Before it posts, and when it’s ready',
+    'approve: Only before it approves, or when it needs you',
+    'need: Only when it needs you',
+  ]);
+
+  const said = await ctx.evaluate(`document.getElementById('lgSay').value`);
+
+  await asks('need');
+  await ctx.waitFor(`/Only when it needs you/.test(${sel('#lppage .lgunder')}?.textContent)`, { what: 'it asks less' });
+  assert.equal(await ctx.evaluate(`document.getElementById('lgSay').value`), said, 'the sentence as it was');
+  assert.match(await textOf('#lppage .lgunder'), /Alone.*posts its reviews and replies, and approves/);
+  await ctx.settle();
+  await ctx.shot('box-asks');
+  await asks('post');
+  await ctx.waitFor(`/Before it posts/.test(${sel('#lppage .lgunder')}?.textContent)`, { what: 'as it was' });
+
+  // its runs a day (2026-12-16): Settings' till it has its own; typed, and Save pressed at once, it is kept
+  const cap = value =>
+    ctx.evaluate(
+      `(() => { const box = ${sel('#lppage [data-h="perDay"]')}; box.value = ${JSON.stringify(value)}; box.dispatchEvent(new Event('change', { bubbles: true })); })()`,
+    );
+
+  assert.equal(await ctx.evaluate(`${sel('#lppage [data-h="perDay"]')}.placeholder`), '20, as every loop');
+  await cap('40');
   await click('#lppage [data-box="start"]');
 
   // its page: the sentence, what it never does, the question with its points to the letter
   await ctx.waitFor(`!!${sel('#lppage .lgq')}`, { what: 'its question', timeout: 15000 });
   out.page = await textOf('#lppage .lgtop');
   assert.match(out.page, /widgets#12.*Review widgets#12 at max effort.*NeverMerges, pushes/);
+  assert.match(out.page, /Runs a dayAt most 40, its own/);
+
+  // its own let go in its Edit: Settings' again
+  await click('#lppage [data-page-act="edit"]');
+  await ctx.waitFor(`${sel('#lppage [data-h="perDay"]')}?.value === '40'`, { what: 'its own, in its fields' });
+  await cap('');
+  await click('#lppage [data-box="start"]');
+
+  await ctx.waitFor(`/Runs a dayAt most 20, as every loop/.test(${sel('#lppage .lgtop')}?.textContent)`, {
+    what: 'Settings’ again',
+  });
+
+  await ctx.waitFor(`!!${sel('#lppage .lgq')}`, { what: 'its question, still' });
   out.ask = await textOf('#lppage .lgq');
 
   assert.match(

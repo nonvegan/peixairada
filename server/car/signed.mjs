@@ -15,6 +15,7 @@ import {
   createPrivateKey,
   timingSafeEqual,
 } from 'node:crypto';
+import { reasonOf } from './said.mjs';
 
 export const DOMAIN = { locks: 2, infotainment: 3 }; // VEHICLE_SECURITY, INFOTAINMENT: each its own key, clock and counter
 export const COMMAND_LIVES_S = 10; // how long the car takes a command for, after it was signed
@@ -190,9 +191,13 @@ export function readReply(bytes) {
 
   return {
     domain: numberAt(inner(fields, 7), 1),
+    to: bytesAt(inner(fields, 6), 2), // the address the request was sent from
+    asked: bytesAt(fields, 50), // the request's uuid
     payload: bytesAt(fields, 10),
     fault: numberAt(status, 2),
     busy: numberAt(status, 1) === 1,
+    failed: numberAt(status, 1) === 2, // with a fault, or nobody says what became of it
+    said: fields.has(10),
     session: fields.has(15) ? bytesAt(fields, 15) : null,
     sessionTag: bytesAt(inner(signature, 6), 1),
     sealed: signature.has(9) ? inner(signature, 9) : null,
@@ -200,10 +205,18 @@ export function readReply(bytes) {
   };
 }
 
+/** Whether a reply is to this very request: by the address each one is sent from, which has to be said (Tesla's own client
+ *  lets one without go by), and by its uuid, which the locks may leave out. */
+export const answersTo = (reply, { from, uuid, domain }) =>
+  (!reply.domain || reply.domain === domain) &&
+  reply.to.equals(from) &&
+  (domain === DOMAIN.locks || !reply.asked.length || reply.asked.equals(uuid));
+
 /** The session a reply carries, its tag checked: the car's public key, its clock and counter. `asked` is the uuid of the
  *  message it answers. Null for one not the car's; `{unknown: true}` when the car does not know the app's key. `was` is
- *  the session held: its counter never goes back within an epoch, nor its clock. */
-export function readSession({ reply, own, vin, asked, now, was = null }) {
+ *  the session held: its counter never goes back within an epoch, nor its clock, nor the moment the epoch began, which a
+ *  slow answer says late — but for one that comes with *your clock is off* (`anew`). */
+export function readSession({ reply, own, vin, asked, now, was = null, anew = false }) {
   if (!reply.session) return null;
   const said = unpack(reply.session);
 
@@ -242,7 +255,8 @@ export function readSession({ reply, own, vin, asked, now, was = null }) {
     secret,
     epoch,
     clock,
-    zeroAt: now - clock * 1000, // when the car's epoch began, on this clock
+    // when the car's epoch began, on this clock
+    zeroAt: sameEpoch && !anew ? Math.min(was.zeroAt, now - clock * 1000) : now - clock * 1000,
     counter: sameEpoch ? Math.max(counter, was.counter) : counter,
     detached: !!(numberAt(said, 7) & 1),
   };
@@ -381,7 +395,7 @@ export function commandRefused(domain, payload) {
     const status = inner(fields, 1);
 
     if (numberAt(status, 1) !== 1) return null;
-    return bytesAt(inner(status, 2), 1).toString('utf8').slice(0, 200) || 'the car did not do it';
+    return reasonOf(bytesAt(inner(status, 2), 1).toString('utf8')) || 'the car did not do it';
   }
 
   if (fields.has(46)) return LOCKS_SAID[numberAt(inner(fields, 46), 1)] || 'the car did not do it';
@@ -391,10 +405,14 @@ export function commandRefused(domain, payload) {
   return numberAt(status, 1) === 2 && !status.has(2) ? 'the car did not do it' : null;
 }
 
-// MessageFault_E: what the board can do about each
+// MessageFault_E: what the board can do about each. None of `busy` and `stale` did the command, by Tesla's own client
+// (`retriableErrors`, pkg/protocol/error.go), which sends it again as the board does; and each of the board's sets how
+// something stands, so a second is the first over again
 export const FAULT = {
-  busy: new Set([1, 2, 11]), // busy, timed out, still booting: again in a moment
-  stale: new Set([5, 6, 15, 17, 26]), // the session here is behind the car's: the one in the answer, and again
+  busy: new Set([1, 2, 11]), // busy, nothing answered inside the car, still booting: again in a moment
+  stale: new Set([5, 6, 15, 17, 20, 26]), // the session here is behind the car's: the one in the answer, and again
+  clock: new Set([17, 20]), // of those, the ones that say this clock's reckoning is off
+  unsure: new Set([25]), // done, and its answer too long to send
   unknownKey: new Set([3, 4]),
 };
 

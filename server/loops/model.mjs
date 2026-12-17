@@ -31,7 +31,7 @@ const RESERVED = new Set(['rules', 'try', 'runs', 'keep', 'offers', 'understand'
 const LOOPS_MAX = 50;
 
 // The recipes the composer starts from, and the loops a setup that never named any has (DEFAULT_LOOPS): the three
-// that cost no tokens. The rest the proposal of 2026-12-12 offered wait (docs/DECISIONS.md).
+// that cost no tokens, off till you turn one on. The rest the proposal of 2026-12-12 offered wait (docs/DECISIONS.md).
 export const RECIPES = [
   {
     id: 'morning-catch',
@@ -62,7 +62,7 @@ export const RECIPES = [
 export const DEFAULT_LOOPS = RECIPES.map(recipe => ({
   id: recipe.id,
   name: recipe.name,
-  on: true,
+  on: false,
   when: recipe.when,
   do: recipe.do,
   land: recipe.land,
@@ -264,7 +264,8 @@ export function cleanLoops(raw, strict = false) {
 }
 
 /** The limits every loop obeys, as given: `paused`, `usageLine` (a percent of the week's plan, null for none),
- *  `quiet` ({from, to}, HH:MM, null for none), `perDay` (runs a day across every loop, null for no cap). */
+ *  `quiet` ({from, to}, HH:MM, null for none), `perDay` (runs a day for each loop that sets none of its own,
+ *  null for no cap). */
 export function cleanRules(raw, strict = false) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
     return strict ? { error: 'loopRules: expected {paused, usageLine, quiet, perDay}' } : { rules: {} };

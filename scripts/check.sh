@@ -41,6 +41,9 @@ for p in @xterm/xterm/lib/xterm.js:xterm.js @xterm/xterm/css/xterm.css:xterm.css
   [ -f "$NM/${p%%:*}" ] || { echo "$NM/${p%%:*} is missing — npm install" >&2; exit 1; }
   cmp -s "$NM/${p%%:*}" "public/vendor/${p##*:}" || { echo "public/vendor/${p##*:} differs from $NM/${p%%:*}" >&2; exit 1; }
 done
+# The one font no package carries (2026-12-15): held by its hash, its source and recipe in the .txt beside it.
+grep -q "^  $(shasum -a 256 < public/vendor/symbols-nerd-font.woff2 | cut -d' ' -f1)  symbols-nerd-font.woff2$" public/vendor/symbols-nerd-font.txt ||
+  { echo "public/vendor/symbols-nerd-font.woff2 is not the one symbols-nerd-font.txt names" >&2; exit 1; }
 # The app's icon is compiled by hand (mac/icon/compile.sh), since actool needs the whole Xcode: a source changed without it
 # would ship the old icon.
 echo "› the app's icon is compiled from its source"

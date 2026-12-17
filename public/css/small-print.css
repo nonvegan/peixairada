@@ -86,6 +86,7 @@ dialog p.help,
 #prsl,
 #sbar .askp,
 #mlist,
+#musicp .mdevs,
 #edenLog .ednow {
   overscroll-behavior: contain;
 }

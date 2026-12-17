@@ -64,6 +64,7 @@
 <!--#include file="css/loops.css" -->
 <!--#include file="css/goals.css" -->
 <!--#include file="css/dialogs.css" -->
+<!--#include file="css/about.css" -->
 <!--#include file="css/tour.css" -->
 <!--#include file="css/pickers.css" -->
 <!--#include file="css/room.css" -->
@@ -114,7 +115,7 @@
     <div id="lphold"></div>
     <div class="lplist" id="lplist" role="listbox" tabindex="-1" aria-label="Loops: the board’s, then the chats’ own"></div>
   </section>
-  <section id="lppage" hidden aria-label="The loop"></section>
+  <div id="lpcol" hidden><div class="ptabs" id="lptabs" role="tablist" aria-label="The loop’s pages" hidden></div><section id="lppage" aria-label="The loop"></section><div id="lpweb" hidden></div></div>
   <section id="chat">
     <div class="shead" id="shead"><h2>Home</h2><button class="hmore" id="noChatMore" title="Settings · ⌘," aria-label="Settings"></button></div>
     <div id="prlist" hidden></div>
@@ -185,6 +186,7 @@
       <button role="tab" data-tab="usage" aria-selected="false" aria-controls="spUsage" id="stUsage" tabindex="-1" style="--sic: var(--spend)"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 13.5h12V15H2Zm1-4h2.4V12H3Zm3.8-3h2.4V12H6.8Zm3.8-4H13V12h-2.4Z"/></svg><span>Usage</span><b class="sn"></b></button>
       <button role="tab" data-tab="loops" aria-selected="false" aria-controls="spLoops" id="stLoops" tabindex="-1" style="--sic: var(--accent)"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" d="M13 8a5 5 0 1 1-1.5-3.6M13 2.5v2.8h-2.8"/></svg><span>Loops</span><b class="sn"></b></button>
       <button role="tab" data-tab="system" aria-selected="false" aria-controls="spSystem" id="stSystem" tabindex="-1" style="--sic: var(--idle)"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path fill-rule="evenodd" d="M8 .8 14 3v4.6c0 3.5-2.5 6.1-6 7.6-3.5-1.5-6-4.1-6-7.6V3Zm2.7 4.6L7.2 9 5.4 7.2 4.3 8.3l2.9 2.9 4.6-4.7Z"/></svg><span>Updates &amp; access</span><b class="sn"></b></button>
+      <button role="tab" data-tab="about" aria-selected="false" aria-controls="spAbout" id="stAbout" tabindex="-1" style="--sic: var(--accent)"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" d="M1.5 8c2-3 4.4-4.5 6.9-4.5 2 0 3.6.9 4.6 2.4L14.5 4v8L13 10.1c-1 1.5-2.6 2.4-4.6 2.4-2.5 0-4.9-1.5-6.9-4.5Z"/><circle cx="5.6" cy="7.3" r=".8"/></svg><span>About</span><b class="sn"></b></button>
     </nav>
     <div class="sfootnav"><button type="button" id="keysBtn">Keyboard shortcuts <kbd>?</kbd></button><button type="button" id="tourBtn">Take the tour</button></div>
   </aside>
@@ -224,7 +226,7 @@
         </div></section>
         <section class="sgrp"><h6 class="sgh" id="sgBar">Status bar</h6><div class="slist" role="group" aria-labelledby="sgBar">
           <div class="srow set" data-kw="status bar lane seabed day floor activity"><label class="sl" for="laneBed"><b>The seabed</b><small>The lane's floor is your day: how many chats were at work, with red where one waited on you</small></label><input type="checkbox" class="sw" role="switch" id="laneBed"></div>
-          <div class="srow set" data-kw="status bar meters cpu memory ram claude" id="sbarStats"><span class="sl"><b>Show in the status bar</b><small>Also from a right-click on the status bar</small></span><span class="schecks"><label><input type="checkbox" data-stat="cpu"> CPU</label><label><input type="checkbox" data-stat="mem"> Memory</label><label><input type="checkbox" data-stat="claude"> Claude’s memory</label></span></div>
+          <div class="srow set" data-kw="status bar meters cpu memory ram claude goat ronaldo goals football" id="sbarStats"><span class="sl"><b>Show in the status bar</b><small>Also from a right-click on the status bar</small></span><span class="schecks"><label><input type="checkbox" data-stat="cpu"> CPU</label><label><input type="checkbox" data-stat="mem"> Memory</label><label><input type="checkbox" data-stat="claude"> Claude’s memory</label><label><input type="checkbox" data-stat="goat"> Ronaldo’s goat</label></span></div>
         </div></section>
       </div>
       <div class="spane" data-tab="list" hidden role="tabpanel" id="spList" aria-labelledby="stList">
@@ -275,6 +277,8 @@
         <section class="sgrp"><div class="slist" role="group" aria-label="Terminal">
           <div class="srow set" id="termFontRow" data-kw="font typeface family terminal drawer zsh nerd powerline glyphs monospace prompt"><label class="sl" for="termFont"><b>Font</b><small id="termFontSay"></small></label><span class="ssel"><select id="termFont"><option value="">Default</option></select></span><div class="tfprev" id="termFontPrev" aria-hidden="true"></div></div>
           <div class="srow set sub off" id="termFontOtherRow" data-kw="font other name family typeface"><label class="sl" for="termFontOther"><b>…by its name</b><small data-d="As this computer calls it — ⏎ wears it" data-off="Pick Other… in the list above"></small></label><input type="text" id="termFontOther" disabled spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="CaskaydiaCove Nerd Font Mono"></div>
+          <div class="srow set" data-kw="builtin built-in glyphs powerline symbols shapes arrows box drawing block lines prompt terminal drawer"><label class="sl" for="termGlyphs"><b>Built-in glyphs</b><small>Boxes, blocks and Powerline shapes drawn to the cell’s edges instead of from the font; only while drawn on the GPU</small></label><input type="checkbox" class="sw" role="switch" id="termGlyphs" checked></div>
+          <div class="srow set" data-kw="builtin built-in icons glyphs nerd font patched symbols bundled branch folder git prompt terminal drawer"><label class="sl" for="termIcons"><b>Built-in icons</b><small>A prompt’s icons, the branch and the folder say, with no Nerd Font installed; a picked font’s own come first</small></label><input type="checkbox" class="sw" role="switch" id="termIcons" checked></div>
           <div class="srow set" data-kw="gpu webgl graphics card renderer performance speed fast smooth cpu terminal drawer memory font icons tear flicker"><label class="sl" for="termGpu"><b>Draw on the GPU</b><small id="termGpuSay"></small></label><input type="checkbox" class="sw" role="switch" id="termGpu"></div>
           <div class="srow set" data-kw="option alt meta esc keyboard terminal drawer word"><label class="sl" for="optMeta"><b>Option as Meta</b><small id="optMetaSay"></small></label><input type="checkbox" class="sw" role="switch" id="optMeta" checked></div>
           <div class="srow set" data-kw="screen reader voiceover accessibility drawer"><label class="sl" for="termReader"><b>Screen reader mode</b><small id="termReaderSay">The drawer’s lines read out as they come</small></label><input type="checkbox" class="sw" role="switch" id="termReader"></div>
@@ -364,7 +368,7 @@
           <section class="sgrp cph" data-phase="link" data-kw="tesla car register sign in setup step"><h6 class="cphh"><button type="button" aria-expanded="false" aria-controls="cph-link"><i class="cmark" role="img">4</i><span class="cpht"><b>Register it, and sign in</b><small></small></span><svg class="ic st cchev" viewBox="0 0 16 16" aria-hidden="true"><path d="m6 4 4 4-4 4"/></svg></button></h6><div class="cphb" id="cph-link">
             <p class="cphp">Registering tells Tesla where the app’s key is. Signing in lets it see your car: on Tesla’s own page, so the board never has your password.</p><div class="slist" role="group" aria-label="Register it, and sign in">
               <div class="srow set" id="carRegRow" data-kw="tesla car register partner"><span class="sl"><b>Register the app</b><small>…</small></span><button type="button" class="btn" id="carReg">Register</button></div>
-              <div class="srow set" id="carSignRow" data-kw="tesla car sign in account login out scopes permissions"><span class="sl"><b><span id="carSignWord">Sign in to Tesla</span></b><small>…</small><small id="carListen" data-state="off"><i aria-hidden="true"></i><span>Callback server: off — it opens when you sign in</span></small></span><button type="button" class="btn" id="carSign">Sign in…</button></div>
+              <div class="srow set" id="carSignRow" data-kw="tesla car sign in account login out scopes permissions"><span class="sl"><b><span id="carSignWord">Sign in to Tesla</span></b><small>…</small><small id="carListen" data-state="off"><i aria-hidden="true"></i><span>Callback server: off — it opens when you sign in</span></small></span><span class="cbtns"><button type="button" class="btn" id="carSignOut" hidden>Sign out</button><button type="button" class="btn" id="carSign">Sign in…</button></span></div>
             </div>
           </div></section>
           <section class="sgrp cph" data-phase="pair" data-kw="tesla car key controls commands pair phone setup step"><h6 class="cphh"><button type="button" aria-expanded="false" aria-controls="cph-pair"><i class="cmark" role="img">5</i><span class="cpht"><b>Its controls, if you want them here</b><small></small></span><svg class="ic st cchev" viewBox="0 0 16 16" aria-hidden="true"><path d="m6 4 4 4-4 4"/></svg></button></h6><div class="cphb" id="cph-pair">
@@ -442,7 +446,7 @@
           <div class="srow set" data-kw="loops pause every all stop hold"><label class="sl" for="lrPause"><b>Pause every loop</b><small>Nothing starts; a run already going finishes. ⌥⌘Z has the loops</small></label><input type="checkbox" class="sw" role="switch" id="lrPause"></div>
           <div class="srow set" data-kw="loops usage line guard plan week limit tokens hold claude"><label class="sl" for="lrLine"><b>Usage line</b><small>Loops that run a claude hold past it, till the week’s plan resets</small></label><span class="ssel"><select id="lrLine"><option value="">None</option><option value="70">70 %</option><option value="80">80 %</option><option value="85">85 %</option><option value="90">90 %</option><option value="95">95 %</option></select></span></div>
           <div class="srow set" data-kw="loops quiet hours night sleep notify hold"><label class="sl" for="lrQuiet"><b>Quiet hours</b><small id="lrQuietSay">No run starts and nothing notifies; what was due runs once they end</small></label><span class="ssel lrhours"><input type="time" id="lrFrom" aria-label="From"><input type="time" id="lrTo" aria-label="To"></span><input type="checkbox" class="sw" role="switch" id="lrQuiet"></div>
-          <div class="srow set" data-kw="loops runs day cap limit most"><label class="sl" for="lrCap"><b>Runs a day</b><small>Across every loop; the next waits for tomorrow</small></label><span class="ssel"><select id="lrCap"><option value="">No cap</option><option value="5">5</option><option value="10">10</option><option value="20">20</option><option value="50">50</option><option value="100">100</option></select></span></div>
+          <div class="srow set" data-kw="loops runs day cap limit most"><label class="sl" for="lrCap"><b>Runs a day</b><small>Each loop’s, unless its Edit sets its own; the next waits for tomorrow</small></label><span class="ssel"><select id="lrCap"><option value="">No cap</option><option value="5">5</option><option value="10">10</option><option value="20">20</option><option value="50">50</option><option value="100">100</option></select></span></div>
         </div></section>
       </div>
       <div class="spane" data-tab="system" hidden role="tabpanel" id="spSystem" aria-labelledby="stSystem">
@@ -461,6 +465,14 @@
           <div class="srow set" data-kw="setup config json file path dotfiles"><span class="sl"><b id="sfilePath">—</b><small>Yours to edit by hand too; the app and every browser on this Mac share it</small></span><button type="button" class="btn" id="sfileCopy">Copy path</button></div>
         </div></section>
       </div>
+      <div class="spane" data-tab="about" hidden role="tabpanel" id="spAbout" aria-labelledby="stAbout">
+        <h5 class="sph">About</h5>
+        <div id="about"></div>
+        <section class="sgrp"><div class="slist" role="group" aria-label="This board">
+          <div class="srow set" data-kw="release notes changelog news version new what changed"><span class="sl"><b>Release notes</b><small>What each release brought, newest first</small></span><button type="button" class="btn" id="aboutNotes">Release notes</button></div>
+          <div class="srow set" data-kw="report bug wrong broken issue copy details version macos window"><span class="sl"><b>Something wrong?</b><small>The version, macOS and the shape of the window, for a report — no chat, path or address</small></span><button type="button" class="btn" id="aboutCopy">Copy details</button><pre id="aboutDetails" hidden></pre></div>
+        </div></section>
+      </div>
     </div>
   </div>
 </dialog>
@@ -475,7 +487,6 @@
   <p class="lkhint" id="lkHint" role="status" hidden></p>
   <div class="lkfoot"><button type="button" class="btn" id="lkNone" aria-pressed="false">No icon</button><button type="button" class="lktone" id="lkTone"></button><span class="spacer"></span><button type="button" class="btn" id="lkMore" title="The Mac’s own emoji, and every symbol">More…</button></div>
 </dialog>
-<dialog id="about" aria-label="About peixAIrada" tabindex="-1"></dialog>
 <dialog id="room" aria-label="Chat">
   <div class="rmhd"><span class="rmtitle" id="rmTitle">Chat</span><button type="button" class="rmbtn" id="rmPeople" title="People — invite and remove" aria-label="People" aria-pressed="false" hidden></button><button type="button" class="rmbtn" id="rmMore" title="More" aria-label="More"></button><button type="button" class="rmbtn" id="rmClose" title="Close · esc" aria-label="Close"></button></div>
   <div class="rmlog" id="rmlog" role="log" aria-label="Messages"></div>
@@ -539,6 +550,7 @@
 </dialog>
 <dialog id="pick">
   <input type="text" id="pickq" placeholder="Project — type to filter · ↑↓ · ⏎ opens · esc" autocomplete="off" spellcheck="false">
+  <div id="pickscope" hidden><span class="pkmode" role="radiogroup" aria-label="What Find looks for"><button type="button" role="radio" tabindex="-1" data-sk="0" aria-checked="true" title="Chats · ⇥ or ⌫ on the /">Chats</button><button type="button" role="radio" tabindex="-1" data-sk="1" aria-checked="false" title="Skills and agents · / or ⇥">Skills</button></span></div>
   <div id="picklist"></div>
   <div id="pickfoot" hidden></div>
 </dialog>
@@ -579,6 +591,7 @@
 <!--#include file="js/core.js" -->
 <!--#include file="js/key.js" -->
 <!--#include file="js/settings/settings.js" -->
+<!--#include file="js/settings/about.js" -->
 <!--#include file="js/settings/updates.js" -->
 <!--#include file="js/settings/tracking.js" -->
 <!--#include file="js/settings/key.js" -->
@@ -589,6 +602,7 @@
 <!--#include file="js/small-motions.js" -->
 <!--#include file="js/status-bar.js" -->
 <!--#include file="js/usage.js" -->
+<!--#include file="js/goat.js" -->
 <!--#include file="js/list/projects.js" -->
 <!--#include file="js/list/pinned.js" -->
 <!--#include file="js/list/render.js" -->

@@ -127,7 +127,7 @@ test('an answer that is neither a yes nor a no: looked for, and said to be unsur
       const res = await board.press({ to: [ada.id], why: `number ${++nth}` });
       const how = `${status} ${text}`;
 
-      if (after) assert.deepEqual([res.status, res.body.sent.undo], [200, true], how);
+      if (after) assert.deepEqual([res.status, res.body.sent.undo], [200, false], how);
       else assert.deepEqual([res.status, res.body.maybe], [502, true], how);
       assert.ok(!JSON.stringify(res.body).includes('<html'), how);
     }
@@ -460,6 +460,48 @@ test('one that does not say whom it is to leaves the one after it nobody’s to 
     nectar.pageSize = 2;
     assert.equal((await board.press(one)).status, 409);
 
+    // nor when one deleted between two pages has it slip from the second to the first
+    const [cake] = nectar.feed.splice(1, 12);
+
+    nectar.feed.splice(0, nectar.feed.length, second, cake, first);
+    nectar.sendAs('@adalopes +1 for the old cake #Craft', 60);
+    const turned = nectar.hold(FEED);
+    const pressed = board.press(one);
+
+    await turned.reached;
+    const next = nectar.hold(FEED);
+
+    turned.go();
+    await next.reached;
+    nectar.feed.splice(1, 1);
+    next.go();
+    assert.equal((await pressed).status, 409);
+
+    // nor when one says not when it is of, or in no way that is a time
+    nectar.feed.splice(0, nectar.feed.length, second, cake, first);
+    nectar.sendAs('@adalopes +1 for the old cake #Craft', 60);
+
+    for (const created of [undefined, null, true, '1', 12, 1.5, Date.now(), {}]) {
+      cake.created = /** @type {any} */ (created);
+      assert.equal((await board.press(one)).status, 409, String(created));
+    }
+
+    // the first one’s in milliseconds, whom it is to said: as good as no time
+    const { mentioned, created: was } = first;
+
+    Object.assign(first, { mentioned: second.mentioned, created: Date.now() });
+    nectar.feed.splice(0, nectar.feed.length, second, first);
+    nectar.sendAs('@adalopes +1 for the old cake #Craft', 60);
+    assert.equal((await board.press(one)).status, 409);
+    Object.assign(first, { mentioned, created: was });
+
+    // nor when the first is deleted, and the second is of ten minutes later
+    second.created += 600;
+    cake.created = second.created;
+    nectar.feed.splice(0, nectar.feed.length, second, cake);
+    nectar.sendAs('@adalopes +1 for the old cake #Craft', 60);
+    assert.equal((await board.press(one)).status, 409);
+
     // named as it was taken: found for that, whatever is before it
     Object.assign(nectar, { uuids: true, hideSent: true, pageSize: 2 });
     const named = { to: [joel.id], why: 'for the docs', key: randomUUID() };
@@ -476,6 +518,480 @@ test('one that does not say whom it is to leaves the one after it nobody’s to 
 
     assert.equal(undo.status, 200);
     assert.ok(!nectar.feed.includes(mine));
+  });
+});
+
+test('Undo is for the one Nectar said it took: not for one found after its answer was lost, nor for one sent later', async () => {
+  await withNectar({}, async (board, nectar, srv) => {
+    const joel = await board.who('Joel');
+    const me = (await board.said()).me.id;
+
+    // no answer, and found on the feed
+    nectar.silent = true;
+    const lost = { to: [joel.id], why: 'for the review', key: randomUUID() };
+    const { body } = await board.press(lost);
+
+    nectar.silent = false;
+    assert.deepEqual([nectar.sent.length, body.sent.undo], [1, false]);
+    assert.equal((await board.act({ act: 'undo', who: me, key: lost.key })).status, 409);
+    assert.equal(nectar.feed.length, 1);
+
+    // taken, not listed, then deleted on Nectar and said again there
+    nectar.hideSent = true;
+    const one = { to: [joel.id], why: 'for the docs', key: randomUUID() };
+
+    assert.equal((await board.press(one)).status, 200);
+    const [taken] = nectar.feed.splice(0, 1);
+
+    nectar.hideSent = false;
+    await sleep(2100); // its times are in whole seconds
+    nectar.sendAs(taken.command);
+    assert.equal((await board.act({ act: 'undo', who: me, key: one.key })).status, 409);
+    assert.equal(nectar.feed.length, 2);
+
+    // one written down by a board that did not say when Nectar took it
+    assert.equal((await board.press({ to: [joel.id], why: 'for the talk', key: randomUUID() })).status, 200);
+
+    const file = join(srv.dir, 'nectar-sends.json');
+
+    await srv.restart(() => {
+      const kept = JSON.parse(readFileSync(file, 'utf8')).map(({ till: _till, lost: _lost, ...sent }) => sent);
+
+      writeFileSync(file, JSON.stringify(kept));
+    });
+
+    const said = await waitFor(async () => (await board.said()).sent, { what: 'the last one' });
+
+    assert.equal(said.undo, false);
+    assert.equal((await board.act({ act: 'undo', who: me, key: said.key })).status, 409);
+    assert.equal(nectar.feed.length, 3);
+  });
+});
+
+test('what a lost one was taken for is no proof of whose it is: Undo leaves the one whose answer was lost', async () => {
+  await withNectar({}, async (board, nectar) => {
+    const joel = await board.who('Joel');
+    const me = (await board.said()).me.id;
+    const one = { to: [joel.id], why: 'for the review', key: randomUUID() };
+
+    nectar.hideSent = true;
+    assert.equal((await board.press(one)).status, 200);
+    const [first] = nectar.feed;
+
+    Object.assign(nectar, { silent: true, hideSent: true });
+    const again = await board.press({ ...one, key: randomUUID(), again: one.key });
+
+    assert.equal(again.status, 502);
+    const [second] = nectar.feed.splice(0, 1);
+
+    second.created = first.created; // in that very second
+    Object.assign(nectar, { silent: false, hideSent: false });
+    await board.press({ ...one, key: randomUUID() }); // the lost one looked for: the first is there alone
+    nectar.feed.unshift(second);
+    assert.equal((await board.act({ act: 'undo', who: me, key: one.key })).status, 409);
+    assert.equal(nectar.feed.length, 2);
+  });
+});
+
+test('a lost one not found yet may be the one on the feed: not taken for the one after it', async () => {
+  await withNectar({}, async (board, nectar) => {
+    const joel = await board.who('Joel');
+    const me = (await board.said()).me.id;
+    const lost = { to: [joel.id], why: 'for the review', key: randomUUID() };
+    const one = { ...lost, key: randomUUID(), again: lost.key };
+
+    Object.assign(nectar, { silent: true, hideSent: true });
+    assert.equal((await board.press(lost)).status, 502);
+    const [first] = nectar.feed;
+
+    nectar.silent = false;
+    assert.equal((await board.press(one)).status, 200);
+    const [second] = nectar.feed;
+
+    first.created = second.created; // in that very second
+    nectar.feed.splice(0, nectar.feed.length, first);
+    nectar.hideSent = false;
+    await sleep(1100); // its clock’s very second over
+    assert.equal((await board.act({ act: 'undo', who: me, key: one.key })).status, 409);
+    assert.equal(nectar.feed.length, 1);
+  });
+});
+
+test('a lost one is not over after a while, nor for having been taken for another: it may be the one on the feed', async () => {
+  await withNectar({}, async (board, nectar, srv) => {
+    const joel = await board.who('Joel');
+    const me = (await board.said()).me.id;
+    const file = join(srv.dir, 'nectar-sends.json');
+
+    for (const [why, of] of /** @type {[string, object][]} */ ([
+      ['for the review', { at: Date.now() - 5 * 60_000, from: Date.now() - 5 * 60_000 }],
+      ['for the docs', { state: 'sent', id: '1' }],
+    ])) {
+      const lost = { to: [joel.id], why, key: randomUUID() };
+      const one = { ...lost, key: randomUUID(), again: lost.key };
+
+      Object.assign(nectar, { silent: true, hideSent: true });
+      assert.equal((await board.press(lost)).status, 502);
+      const [first] = nectar.feed.splice(0);
+
+      await srv.restart(() => {
+        const kept = JSON.parse(readFileSync(file, 'utf8'));
+
+        Object.assign(
+          kept.find(sent => sent.key === lost.key),
+          of,
+        );
+
+        writeFileSync(file, JSON.stringify(kept));
+      });
+
+      await waitFor(async () => (await board.said()).me, { what: 'signed in' });
+      await board.who('Joel');
+      nectar.silent = false;
+      assert.equal((await board.press(one)).status, 200);
+      first.created = nectar.feed[0].created; // made only now
+      nectar.feed.splice(0, nectar.feed.length, first);
+      nectar.hideSent = false;
+      await sleep(1100);
+      assert.equal((await board.act({ act: 'undo', who: me, key: one.key })).status, 409, why);
+      assert.equal(nectar.feed.length, 1);
+    }
+  });
+});
+
+test('a lost one a day old, forgotten, still leaves the one after it unsure; one made late is found for itself', async () => {
+  await withNectar({}, async (board, nectar, srv) => {
+    const joel = await board.who('Joel');
+    const me = (await board.said()).me.id;
+    const file = join(srv.dir, 'nectar-sends.json');
+    const lost = { to: [joel.id], why: 'for the review', key: randomUUID() };
+    const one = { ...lost, key: randomUUID(), again: lost.key };
+
+    Object.assign(nectar, { silent: true, hideSent: true });
+    assert.equal((await board.press(lost)).status, 502);
+    const [first] = nectar.feed.splice(0);
+
+    nectar.silent = false;
+    assert.equal((await board.press(one)).status, 200);
+    first.created = nectar.feed[0].created;
+    nectar.feed.splice(0, nectar.feed.length, first);
+    nectar.hideSent = false;
+
+    await srv.restart(() => {
+      const kept = JSON.parse(readFileSync(file, 'utf8'));
+
+      kept.find(sent => sent.key === lost.key).at -= 24 * 3_600_000;
+      writeFileSync(file, JSON.stringify(kept));
+    });
+
+    await waitFor(async () => (await board.said()).me, { what: 'signed in' });
+
+    for (let nth = 0; nth < 2; nth++) {
+      assert.equal((await board.act({ act: 'undo', who: me, key: one.key })).status, 409);
+      assert.equal(nectar.feed.length, 1);
+      await board.who('Joel');
+      await board.press({ ...one, why: 'for the docs', key: randomUUID(), again: undefined }); // written down: the old one is gone
+      nectar.feed.splice(0, nectar.feed.length, first);
+      await srv.restart();
+      await waitFor(async () => (await board.said()).me, { what: 'signed in' });
+    }
+  });
+
+  await withNectar({}, async (board, nectar, srv) => {
+    const joel = await board.who('Joel');
+    const file = join(srv.dir, 'nectar-sends.json');
+    const lost = { to: [joel.id], why: 'for the review', key: randomUUID() };
+
+    Object.assign(nectar, { silent: true, hideSent: true });
+    assert.equal((await board.press(lost)).status, 502);
+
+    await srv.restart(() => {
+      const [sent] = JSON.parse(readFileSync(file, 'utf8'));
+      const ago = 15 * 60_000; // made only minutes after
+
+      writeFileSync(file, JSON.stringify([{ ...sent, at: sent.at - ago, from: sent.from - ago }]));
+    });
+
+    await waitFor(async () => (await board.said()).me, { what: 'signed in' });
+    Object.assign(nectar, { silent: false, hideSent: false });
+    await sleep(1100);
+    await board.who('Joel');
+    const key = randomUUID(); // a page opened anew
+    const again = await board.press({ ...lost, key });
+
+    assert.deepEqual([again.status, again.body.already, again.body.sent.undo], [200, true, false]);
+
+    // that answer lost: pressed again, and on another page
+    assert.equal((await board.press({ ...lost, key })).status, 200);
+    assert.equal((await board.press({ ...lost, key: randomUUID() })).status, 409);
+    assert.equal(nectar.sent.length, 1);
+  });
+});
+
+test('a lost one made after the one before it was over is its own, not that one’s', async () => {
+  await withNectar({}, async (board, nectar) => {
+    const joel = await board.who('Joel');
+    const one = { to: [joel.id], why: 'for the review', key: randomUUID() };
+    const lost = { ...one, key: randomUUID(), again: one.key };
+
+    nectar.hideSent = true;
+    assert.equal((await board.press(one)).status, 200);
+    nectar.silent = true;
+    assert.equal((await board.press(lost)).status, 502);
+    const [made] = nectar.feed;
+
+    nectar.feed.splice(1);
+    await sleep(3100);
+    made.created = Math.floor(Date.now() / 1000) - 1; // at last
+    Object.assign(nectar, { silent: false, hideSent: false });
+    const again = await board.press(lost);
+
+    assert.deepEqual([again.status, again.body.already, again.body.sent.undo], [200, true, false]);
+    assert.equal(nectar.sent.length, 2);
+  });
+});
+
+test('a lost one made before the next went is its own; so is one beside another that says which it is', async () => {
+  await withNectar({}, async (board, nectar) => {
+    const joel = await board.who('Joel');
+    const lost = { to: [joel.id], why: 'for the review', key: randomUUID() };
+    const next = { ...lost, key: randomUUID(), again: lost.key };
+
+    Object.assign(nectar, { silent: true, hideSent: true });
+    assert.equal((await board.press(lost)).status, 502);
+    await sleep(3100);
+    assert.equal((await board.press(next)).status, 502);
+    nectar.feed.splice(0, 1); // that one not listed yet
+    Object.assign(nectar, { silent: false, hideSent: false });
+    const found = await board.press(lost);
+
+    assert.deepEqual([found.status, found.body.already, nectar.sent.length], [200, true, 2]);
+  });
+
+  // after that one was over, in its very second, and with no word of when Nectar took that one
+  for (const how of ['after', 'same', 'undated']) {
+    await withNectar({}, async (board, nectar, srv) => {
+      const joel = await board.who('Joel');
+      const one = { to: [joel.id], why: 'for the review', key: randomUUID() };
+      const lost = { ...one, key: randomUUID(), again: one.key };
+      const file = join(srv.dir, 'nectar-sends.json');
+
+      Object.assign(nectar, { hideSent: true, uuids: true });
+      assert.equal((await board.press(one)).status, 200);
+      Object.assign(nectar, { silent: true, uuids: false });
+      assert.equal((await board.press(lost)).status, 502);
+      const [made, first] = nectar.feed;
+
+      if (how === 'undated') {
+        await srv.restart(() => {
+          const kept = JSON.parse(readFileSync(file, 'utf8'));
+
+          delete kept.find(sent => sent.key === one.key).till;
+          writeFileSync(file, JSON.stringify(kept));
+        });
+
+        await waitFor(async () => (await board.said()).me, { what: 'signed in' });
+      }
+
+      await sleep(how === 'after' ? 3100 : 1100);
+      made.created = how === 'after' ? Math.floor(Date.now() / 1000) - 1 : first.created;
+      Object.assign(nectar, { silent: false, hideSent: false });
+      const found = await board.press(lost);
+
+      assert.deepEqual([found.status, found.body.already, nectar.sent.length], [200, true, 2], how);
+    });
+  }
+});
+
+test('taken with no word of when, after a refusal that had one: not the board’s to undo', async () => {
+  await withNectar({}, async (board, nectar) => {
+    const joel = await board.who('Joel');
+    const me = (await board.said()).me.id;
+    const one = { to: [joel.id], why: 'for the review', key: randomUUID() };
+    const sending = nectar.hold(SEND);
+    const pressed = board.press(one);
+
+    await sending.reached;
+    nectar.expire(nectar.token);
+    nectar.broken.set(SEND, { status: 401, text: JSON.stringify({ message: 'jwt expired' }) });
+    const renewed = nectar.hold('GET /authentication/refresh-token');
+
+    sending.go();
+    await renewed.reached;
+    nectar.broken.clear();
+    nectar.undated = true;
+    renewed.go();
+    const { status, body } = await pressed;
+
+    assert.deepEqual([status, nectar.sent.length, body.sent.undo], [200, 1, false]);
+    assert.equal((await board.act({ act: 'undo', who: me, key: one.key })).status, 409);
+    assert.equal(nectar.feed.length, 1);
+  });
+});
+
+test('one the feed names on a later page is told from the lost one too, and one named before it went', async () => {
+  for (const seenBefore of [true, false]) {
+    await withNectar({}, async (board, nectar) => {
+      const joel = await board.who('Joel');
+      const one = { to: [joel.id], why: 'for the review', key: randomUUID() };
+      const lost = { ...one, key: randomUUID(), again: one.key };
+
+      Object.assign(nectar, { hideSent: true, uuids: true, undated: true, pageSize: 2 });
+      assert.equal((await board.press(one)).status, 200);
+      const [first] = nectar.feed;
+
+      await sleep(3100); // over, though nobody said when
+      nectar.hideSent = !seenBefore;
+      const sending = nectar.hold(SEND);
+      const pressed = board.press(lost);
+
+      await sending.reached;
+      Object.assign(nectar, { silent: true, uuids: false, hideSent: true });
+      sending.go();
+      assert.equal((await pressed).status, 502);
+      const [made] = nectar.feed;
+      const between = nectar.sendAs('@adalopes +2 for something else #Craft');
+
+      between.created = first.created + 1;
+
+      nectar.feed.splice(0, nectar.feed.length, made, between, ...(seenBefore ? [] : [first]));
+      Object.assign(nectar, { silent: false, hideSent: false });
+      await sleep(1100);
+      const found = await board.press(lost);
+
+      assert.deepEqual([found.status, found.body.already, nectar.sent.length], [200, true, 2], `${seenBefore}`);
+    });
+  }
+});
+
+test('whose one is, once the feed has said it, is known after a restart, a next page that does not come, a look, another’s Undo', async () => {
+  for (const how of ['restart', 'page', 'look', 'undo']) {
+    await withNectar({}, async (board, nectar, srv) => {
+      const joel = await board.who('Joel');
+      const me = (await board.said()).me.id;
+      const other = { to: [joel.id], why: 'for the docs', key: randomUUID() };
+      const one = { to: [joel.id], why: 'for the review', key: randomUUID() };
+      const lost = { ...one, key: randomUUID(), again: one.key };
+
+      Object.assign(nectar, { hideSent: true, uuids: true, undated: true });
+      assert.equal((await board.press(one)).status, 200);
+
+      if (how === 'undo') {
+        nectar.undated = false;
+        assert.equal((await board.press(other)).status, 200);
+      }
+
+      Object.assign(nectar, { silent: true, uuids: false });
+      assert.equal((await board.press(lost)).status, 502);
+      const made = nectar.feed.shift();
+
+      Object.assign(nectar, { silent: false, hideSent: false });
+      await sleep(1100);
+
+      if (how === 'page') {
+        const page = nectar.hold(FEED);
+        const pressed = board.press(lost);
+
+        await page.reached;
+        const next = nectar.hold(FEED);
+
+        page.go();
+        await next.reached;
+        nectar.broken.set(FEED, { status: 503, text: '{}' });
+        next.go();
+        assert.ok((await pressed).status >= 400);
+        nectar.broken.clear();
+      } else if (how === 'look') {
+        assert.equal((await board.act({ act: 'look' })).status, 200);
+      } else if (how === 'undo') {
+        assert.equal((await board.act({ act: 'undo', who: me, key: other.key })).status, 200);
+      } else {
+        assert.equal((await board.press(lost)).status, 409);
+        await srv.restart(() => nectar.feed.splice(0, nectar.feed.length, made));
+        await waitFor(async () => (await board.said()).me, { what: 'signed in' });
+      }
+
+      nectar.feed.splice(0, nectar.feed.length, made);
+      const found = await board.press(lost);
+
+      assert.deepEqual([found.status, found.body.already], [200, true], how);
+    });
+  }
+});
+
+test('found by another look while its own was under way, and gone since: whose it was stays known', async () => {
+  for (const pressed of ['send', 'undo']) {
+    await withNectar({}, async (board, nectar, srv) => {
+      const joel = await board.who('Joel');
+      const me = (await board.said()).me.id;
+      const one = { to: [joel.id], why: 'for the review', key: randomUUID() };
+      const lost = { ...one, key: randomUUID(), again: one.key };
+      const undone = pressed === 'undo';
+
+      Object.assign(nectar, { uuids: true, undated: !undone, hideSent: undone });
+      const sending = nectar.hold(SEND);
+      const sent = board.press(one);
+
+      await sending.reached;
+      const first = undone ? null : nectar.hold(FEED);
+
+      sending.go();
+      if (undone) await sent;
+      nectar.hideSent = false;
+      const look = first || nectar.hold(FEED);
+      const done = undone ? board.act({ act: 'undo', who: me, key: one.key }) : sent;
+
+      await look.reached;
+      const kept = () => JSON.parse(readFileSync(join(srv.dir, 'nectar-sends.json'), 'utf8'))[0];
+
+      await board.act({ act: 'look' });
+      const { id } = kept();
+
+      assert.ok(id, 'the look found it');
+      nectar.feed.length = 0;
+      look.go();
+      await done;
+      assert.equal(kept().id, id, pressed);
+      if (undone) return;
+
+      Object.assign(nectar, { silent: true, uuids: false, hideSent: true });
+      assert.equal((await board.press(lost)).status, 502);
+      Object.assign(nectar, { silent: false, hideSent: false });
+      await sleep(1100);
+      const found = await board.press(lost);
+
+      assert.deepEqual([found.status, found.body.already], [200, true]);
+    });
+  }
+});
+
+test('one there before the send is not it, whenever it says it is of', async () => {
+  await withNectar({}, async (board, nectar) => {
+    const joel = await board.who('Joel');
+    const me = (await board.said()).me.id;
+    const one = { to: [joel.id], why: 'for the review', key: randomUUID() };
+
+    nectar.sendAs(`@${joel.username} +2 for the review #Craft`);
+    const [before] = nectar.feed;
+
+    before.created = Math.floor(Date.now() / 1000) + 60; // a minute ahead of Nectar's own clock
+
+    const sending = nectar.hold(SEND);
+    const pressed = board.press(one);
+
+    await sending.reached;
+    nectar.hideSent = true;
+    sending.go();
+    assert.equal((await pressed).status, 200);
+    assert.equal(nectar.sent.at(-1).command.command, before.command);
+    const made = nectar.feed.find(item => item !== before);
+
+    Object.assign(before, { created: made.created, mentioned: made.mentioned });
+    nectar.feed.splice(0, nectar.feed.length, before);
+    nectar.hideSent = false;
+    await sleep(1100); // its clock’s very second over
+    assert.equal((await board.act({ act: 'undo', who: me, key: one.key })).status, 409);
+    assert.equal(nectar.feed.length, 1);
   });
 });
 

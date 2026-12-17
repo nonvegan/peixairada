@@ -28,8 +28,8 @@ its rule. Don't repeat what a file's head comment or a test already says.
   an event or error.
 * **Parallel work goes in a worktree** (`scripts/worktree.sh`). `new <name>` makes `.claude/worktrees/<name>` on a new
   branch from the local main, with no node_modules (Node finds the checkout's). Land it on main by fast-forward, else
-  cherry-pick, then `done <name>`: it removes only a finished one (every commit on main, by patch, nothing
-  uncommitted, no process inside). `prune` removes all those older than an hour. → `worktree-script.test.mjs`
+  cherry-pick, then `done <name>`: it removes only a finished one, as the script's head says, and so does `prune`.
+  → `worktree-script.test.mjs`
 
 ## Run, build, check
 
@@ -55,8 +55,8 @@ node scripts/team-probe.mjs [min]  # a teammate's kind wrong in Space, read-only
   rebuilding the app touches no chat. A page change is live on reload (the agent serves the working tree's
   `public/`). A change to `server/` or `lib/` needs `restart`. The app's bundled server is only a fallback.
 * **Node ≥ 22.13** (global WebSocket, `node:sqlite`); `npm install` first. Every dependency version is exact.
-  `public/vendor/` is a byte-for-byte copy of files in `node_modules` (`check.sh` compares). Rebuild the app after
-  `npm install` or a Node switch, since it bundles both.
+  `public/vendor/` is `node_modules`' files byte for byte (`check.sh`), the icons' font aside. Rebuild the app
+  after `npm install` or a Node switch.
 * **CI runs the full suites after a push** (`ci.yml`), so a run here stays targeted.
 * **A session running in a drawer** finishes its work, notes and recap first, and runs `restart --after 20` last.
   `scripts/board.sh /api/terminals` lists the drawers. `launchd.sh` and `build.sh` detach themselves when run
@@ -142,8 +142,8 @@ node scripts/team-probe.mjs [min]  # a teammate's kind wrong in Space, read-only
   Another `gen` or a gap means a refetch.
 * **The holder socket is `setEncoding('utf8')` on both ends.**
 * **Every CLI goes through `findBin()`**, `git` included: the app's server has a bare PATH. `<NAME>_BIN` overrides.
-  Network access includes gh, Git origins, plan usage, Jira, GitHub, Instagram, claude -p, VS Code updates and
-  Homebrew. See [integration notes](docs/INTEGRATIONS.md) for Spotify, Tesla, Eden, Nectar, BambooHR.
+  The network: gh, Git origins, plan usage, Jira, GitHub, Instagram, claude -p, Wikipedia, VS Code updates and
+  Homebrew. [Integration notes](docs/INTEGRATIONS.md): Spotify, Tesla, Eden, Nectar, BambooHR.
 * **The lid switch** runs `pmset -a disablesleep` as root (`lidRuns`). Its setting is the system's: read from
   `pmset -g` (`readPower`), never stored. → `awake.test.mjs`
 * **VS Code Web needs the board's token** (`vsweb-token`). No request carries it unless the listener, checked just
@@ -175,13 +175,14 @@ node scripts/team-probe.mjs [min]  # a teammate's kind wrong in Space, read-only
 * **Lunch's picture reader (`claude -p`) is not a chat and only reads** (`ownReader`, `readerArgs`: `dontAsk`, writes
   and every allowed MCP server denied). Each picture is read once (`reads.json`). A PR's second opinion (`prs/opinion.mjs`;
   `prs.opinion`, off at first) is one. → `lunch.test.mjs`, `pr-opinion.test.mjs`
-* **Loops are the board's** (`server/loops/`): the setup's `loops` and `loopRules`, run by `loopsTick`, kept in
-  `<state dir>/loops.json`. A run's claude keeps its chat (`--session-id`; `loopArgs`: `dontAsk`, no MCP, never a
+* **Loops are the board's** (`server/loops/`): the setup's `loops` and `loopRules`, run by `loopsTick`, kept in the
+  state dir's `loops.json`. A run's claude keeps its chat (`--session-id`; `loopArgs`: `dontAsk`, no MCP, never a
   push), off the list and quiet till it lands as one (`runOfChat`, `hiddenRun`, `ownRun`). → `loops.test.mjs`
-* **A loop with a goal** (`do: 'goal'`, `server/loops/goals/`, its kinds in `kinds.mjs`) works on items, each with one
-  hidden chat resumed every round; a PR is one loop's (`reviewerOf`). **A round never posts, sends or pushes**: it ends
-  in a question (`ask`), the board does what you press. Only a clean environment rebase is pushed unasked, by lease.
-  `lib/loopgate/` holds its limits, not the prompt (`may`). → `goals.test.mjs`, `loopgate.test.mjs`
+* **A loop with a goal** (`do: 'goal'`, `server/loops/goals/`, its kinds in `kinds.mjs`) works on items, one hidden
+  chat each, resumed every round; a PR is one loop's (`reviewerOf`). **A round never posts, sends or pushes**: it ends
+  in a question (`ask`), the board does what you press or a review's `asks` lets it (`postsAlone`). Only a clean
+  environment rebase is pushed unasked, by lease. `lib/loopgate/` holds its limits, not the prompt (`may`).
+  → `goals.test.mjs`, `loopgate.test.mjs`
 
 ## The page
 
@@ -266,7 +267,7 @@ node scripts/team-probe.mjs [min]  # a teammate's kind wrong in Space, read-only
 
 * **A chat is ready, clauding or done** (`bucket()`); every count goes through `bucket()`.
 * **The list's order** (`RANK`, `rankOf`) sorts within each lane by last word (`wordAt`). `wordAt` and `movedAt` exist
-  on both server and page; change both. New replies is a filter (`FILTERS`), never a lane. → `lanes.mjs`,
+  on both server and page; change both. New replies and Pinned are filters (`FILTERS`), never lanes. → `lanes.mjs`,
   `seen.test.mjs`
 * **A new chat has a card before its first word** (`visible()`, `startedAt`). Empty means no word, not no file:
   `/clear` writes lines. Test `!s.lastActivity`. → `new-chat-card.mjs`
@@ -315,11 +316,10 @@ node scripts/team-probe.mjs [min]  # a teammate's kind wrong in Space, read-only
   highlight.js copy, every metric shared (`.skedstack`), put back after each draw (`skEdAttach`). A save carries the
   hash it opened (a 409 has the text as it is now); an unsaved edit is a draft (`peixairada-skill-drafts`).
   → `skill-edit.mjs`, `skill-files.test.mjs`
-* **⌥⌘Z is Loops** (`lp`, `main.loops`, `loopsOn()`), laid out as Skills. It opens on all the goal loops work on
-  (`goals.js`: `lgKids` keeps a node whose markup is the same; what you type is `lp.drafts`'s). A new one is said in
-  the box (`goal-box.js`) or made by hand (`lcDraw`). A loop that asks is one row over the list (`#lpasks`), on Home
-  and in `wanting()`, however many questions; a clock's run lands on Home or asks. → `loops.mjs`,
-  `goal-loops.mjs`
+* **⌥⌘Z is Loops** (`lp`, `main.loops`, `loopsOn()`), laid out as Skills. It opens on what goal loops work on
+  (`goals.js`; `lgKids` keeps a node of unchanged markup, typing in `lp.drafts`). A new one is said in the box
+  (`goal-box.js`) or made by hand (`lcDraw`). A loop that asks is one row over the list (`#lpasks`), on Home and in
+  `wanting()`; a clock's run lands on Home or asks. → `loops.mjs`, `goal-loops.mjs`
 * **A `title` is said in the board's box** (`#tip`, `tipParts`), off the element only under the pointer (`data-tip`;
   a test reads `dataset.tip ?? title`). → `tips.mjs`
 * **The chat header's row: news, controls (`head-ctl.js`), ···, the properties' switch.** A control is a button,
@@ -352,7 +352,7 @@ node scripts/team-probe.mjs [min]  # a teammate's kind wrong in Space, read-only
   worktree is remade (`restoreTree`). → `folders.test.mjs`, `worktrees.test.mjs`
 * **In the app the pane is a native view over the chat column**; `installHotkeyForwarder()` forwards its keys. **An
   open dialog lowers the pane** (and `propsOver`): `repostPane()` goes beside every `showModal()` (`npm run check`).
-  `postPane` posts only what differs.
+  `postPane` posts only what differs; in Loops, its tabs' pages (`lpPanes`). → `loops-page.mjs`
 * **The Dock badge and the page title count the chats asking plus new replies** (`wanting()`, `postState`).
 * **The page owns the tabs.** Keys: `chat`, `shell:<id>`, `gh:<url>` (`gh2:`…), `ide:<url>`, `new:<n>`. The shell
   loads a key's URL past its first colon. In a browser no web page is a tab (`inApp`). → `pane-tabs.mjs`
@@ -406,8 +406,8 @@ node scripts/team-probe.mjs [min]  # a teammate's kind wrong in Space, read-only
   ends itself (`sweepDrawers`, `DRAWER_IDLE_MS`), never while asking. → `idle-drawer.test.mjs`
 * **A page that attaches gets the serialized screen, then only what followed** (`ws.hold`, drop `seq ≤ upto`).
 * **A picked font is a web font on the page** (`loadTermFont`, `/api/font`): xterm measures its cell on a canvas, and
-  WebKit's resolves the system's fonts alone. A drawer's socket waits for it (`termFontSoon`), so the PTY is told one
-  size. → `fonts.test.mjs`, `term-font-file.mjs`
+  WebKit's knows the system's fonts alone. A drawer's socket waits for it (`termFontSoon`), so the PTY is told one
+  size, and for the icons' (`ICON_FONT`). → `fonts.test.mjs`, `term-font-file.mjs`, `term-glyphs.mjs`
 * **The GPU draws the column's terminals when `prefs.termGpu` says so** (`wearGpu`, `gpuOn`; `TERM_GPU`), never the
   tiles': WebKit keeps 16 WebGL contexts a page and takes the oldest for good, so `GPU_MAX` is 8. A context lost for
   good leaves that drawer as text till a later attach (`gpuAgain`); each loss is logged (`/api/gpu-lost`). Whoever

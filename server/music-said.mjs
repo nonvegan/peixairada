@@ -3,7 +3,16 @@
 // field is what it is said to be by the time the rest has it — a name a line of text, a length a number, an address one of
 // Spotify's own form or none — and a cover is fetched from the sources' own hosts alone. The page escapes what it draws
 // all the same.
-const SPOTIFY_API = process.env.SPOTIFY_API ? new URL(process.env.SPOTIFY_API).origin : null; // a stand-in's: the tests'
+/** A stand-in for Spotify, the tests': this machine's alone, as your sign-in goes to it. */
+export const standIn = name => {
+  const said = process.env[name] || '';
+
+  if (!said || /^http:\/\/(127\.0\.0\.1|localhost|\[::1\])(:\d+)?(\/|$)/.test(said)) return said;
+  console.error(`[peixairada] Spotify: ${name} is not a loopback address: not used`);
+  return '';
+};
+
+const SPOTIFY_API = standIn('SPOTIFY_API') && new URL(standIn('SPOTIFY_API')).origin;
 
 /** Where Spotify and YouTube Music keep their pictures: no other host is asked for one. */
 const COVER_HOSTS = /(?:^|\.)(?:scdn\.co|spotifycdn\.com|ytimg\.com|ggpht\.com|googleusercontent\.com)$/;

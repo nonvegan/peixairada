@@ -1,5 +1,5 @@
 // Loops on a clock (⌥⌘Z, the rail's circling arrow — 2026-12-14; those with a goal: goal-loops.mjs): the place in the
-// list's column, the board's recipes listed with their triggers in words and a switch each; New loop by hand, a sentence
+// list's column, the board's recipes listed with their triggers in words and a switch each, off till turned on; New loop by hand, a sentence
 // of menus — a command in a folder, its read-out, Run it once — saved; Run now, its run picked and what it found; landed on Home as a block put away by its ×; a claude that reads
 // and asks you: a row among what wants you, its chat a card, the count in the title; every loop paused from Settings ›
 // Loops, the status bar's chip saying so and opening Loops, resumed from its head. Stills of each.
@@ -45,7 +45,18 @@ export default async function (ctx) {
   })`);
 
   assert.ok(out.place.main.includes('loops') && out.place.rail, 'the place, lit on the rail');
-  assert.match(out.place.rows[0], /^weekdays 08:45 · next in /);
+  assert.match(out.place.rows[0], /^weekdays 08:45 · off$/, 'the recipes start off (2026-12-16)');
+
+  // its switch: on, and when it runs next
+  await click('#lplist .lprow[data-id="morning-catch"] input.sw');
+
+  await ctx.waitFor(
+    `/^weekdays 08:45 · next in /.test(${sel('#lplist .lprow[data-id="morning-catch"] .lpm')}?.textContent)`,
+    {
+      what: 'it runs next',
+    },
+  );
+
   assert.match(out.place.page, /^When weekdays 08:45, the board writes a brief, and leaves it on Home\.$/);
   await ctx.settle();
   await ctx.shot('list');
@@ -59,6 +70,24 @@ export default async function (ctx) {
     const pick = (id, value) => { const el = document.getElementById(id); el.value = value; el.dispatchEvent(new Event('change', { bubbles: true })); };
     pick('lcDo', 'shell');
   })()`);
+
+  // a clock due more than once a day has a runs a day of its own to set, else Settings' (2026-12-16)
+  const capOf = () =>
+    ctx.evaluate(`(box => box && [...box.options].map(one => one.text))(document.getElementById('lcCap'))`);
+
+  const when = form =>
+    ctx.evaluate(
+      `(() => { const box = document.getElementById('lcWhen'); box.value = '${form}'; box.dispatchEvent(new Event('change', { bubbles: true })); })()`,
+    );
+
+  assert.equal(await capOf(), null, 'a weekday’s clock: none to set');
+  await when('hours');
+  await ctx.waitFor(`!!document.getElementById('lcCap')`, { what: 'its runs a day' });
+  assert.deepEqual((await capOf()).slice(0, 2), ['at most 20 runs a day, as every loop', 'at most 5 runs a day']);
+  await ctx.settle();
+  await ctx.shot('composer-cap');
+  await when('weekdays');
+  await ctx.waitFor(`!document.getElementById('lcCap')`, { what: 'a weekday’s again' });
 
   await ctx.evaluate(`(() => {
     const pick = (id, value) => { const el = document.getElementById(id); el.value = value; el.dispatchEvent(new Event('change', { bubbles: true })); };

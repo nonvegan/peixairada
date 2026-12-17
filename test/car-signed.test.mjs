@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { createCipheriv, createHash, createHmac } from 'node:crypto';
 import { test } from 'node:test';
 import {
+  answersTo,
   COMMANDS,
   commandRefused,
   DOMAIN,
@@ -125,12 +126,43 @@ test('a later answer never takes the counter or the clock back in one epoch', ()
   });
 
   assert.equal(again.counter, 40);
+  assert.equal(again.zeroAt, session.zeroAt, 'said five seconds late: the car’s clock did not stand still');
+
+  const told = readSession({
+    reply: readReply(helloReply()),
+    own,
+    vin: VIN,
+    asked: UUID,
+    now: NOW + 5000,
+    was: session,
+    anew: true,
+  });
+
+  assert.equal(told.zeroAt, session.zeroAt + 5000, 'the car said this clock was off');
   session.clock = 9999;
 
   assert.equal(
     readSession({ reply: readReply(helloReply()), own, vin: VIN, asked: UUID, now: NOW + 5000, was: session }),
     session,
   );
+});
+
+test('a reply is to this request, or to none', () => {
+  const from = hex('11'.repeat(16));
+  const [uuid, other] = [UUID, hex('22'.repeat(16))];
+
+  const to = (address, asked, domain = 3) =>
+    readReply(pack([6, pack([2, address])], [7, pack([1, domain])], [10, Buffer.alloc(0)], [50, asked]));
+
+  const is = (reply, domain = DOMAIN.infotainment) => answersTo(reply, { from, uuid, domain });
+
+  assert.ok(is(to(from, uuid)));
+  assert.ok(!is(to(other, uuid)));
+  assert.ok(!is(to(from, other)));
+  assert.ok(!is(to(from, uuid, 2)), 'from another subsystem');
+  assert.ok(is(to(from, other, 2), DOMAIN.locks), 'the locks’ uuid is not heeded');
+  assert.ok(to(from, uuid).said, 'nothing in it, and said all the same');
+  assert.ok(!readReply(pack([50, uuid])).said);
 });
 
 test('a key the car does not know is said so', () => {
@@ -237,6 +269,16 @@ test('a command sealed apart from its name: the prefix plain, the parameters not
   assert.equal(request.length, 17);
 });
 
+test('a reply is to a request only when it says the address it was sent from', () => {
+  const from = hex('22'.repeat(16));
+  const asked = { from, uuid: UUID, domain: DOMAIN.locks };
+  const reply = (...to) => readReply(pack(...to, [7, pack([1, DOMAIN.locks])]));
+
+  assert.equal(answersTo(reply([6, pack([2, from])]), asked), true);
+  assert.equal(answersTo(reply([6, pack([2, hex('33'.repeat(16))])]), asked), false);
+  assert.equal(answersTo(reply(), asked), false);
+});
+
 test('the car’s sealed answer opens against its own request alone', () => {
   const session = sessionNow();
   const request = Buffer.concat([Buffer.from([8]), Buffer.alloc(32, 7)]);
@@ -264,7 +306,7 @@ test('the car’s sealed answer opens against its own request alone', () => {
 
   const opened = openReply({ reply, session, vin: VIN, request });
 
-  assert.equal(commandRefused(DOMAIN.infotainment, opened), 'not_charging');
+  assert.equal(commandRefused(DOMAIN.infotainment, opened), 'it is not charging');
   assert.throws(() => openReply({ reply, session, vin: VIN, request: Buffer.alloc(33) }));
 });
 

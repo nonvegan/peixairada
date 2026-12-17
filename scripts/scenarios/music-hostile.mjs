@@ -9,6 +9,7 @@ import { startFakeSpotify } from '../fakes/fakespotify.mjs';
 const spotify = await startFakeSpotify();
 const { catalog } = spotify;
 const TAG = '<img src=x class=evil onerror="window.evil=1"><script class=evil>window.evil=1</script>';
+const OWNER = `Cod owner ${TAG}`;
 const QUOTE = `" class="evil" autofocus onfocus="window.evil=1" data-m='close' x='`;
 
 for (const id of Object.keys(catalog.named.artists)) catalog.named.artists[id] = `Cod ${id} ${QUOTE}`;
@@ -28,7 +29,7 @@ catalog.songs[1].duration_ms = { evil: TAG };
 catalog.songs[1].artists.push({ name: `Cod two ${TAG}`, uri: 'spotify:artist:brisa' }); // …two of them: a menu names each
 Object.assign(catalog.lists.friday, { name: `Cod list ${TAG}` });
 Object.assign(catalog.lists.deep, { name: `Cod deep ${QUOTE}` });
-Object.assign(catalog.lists.lisbon, { name: `Cod theirs ${TAG}`, owner: `${QUOTE}${TAG}` });
+Object.assign(catalog.lists.lisbon, { name: `Cod theirs ${TAG}`, owner: `${QUOTE}${TAG}`, by: OWNER });
 
 const file = {
   type: 'track',
@@ -147,6 +148,10 @@ export default async function (ctx) {
     await ctx.waitFor(`document.querySelectorAll('#mlist .mthing').length === 6`, { what: 'the library' });
     await clean('the library', '#mlist');
 
+    const line = () => ctx.evaluate(`[...document.querySelectorAll('#mlist .qa')].map(el => el.textContent)`);
+
+    ctx.assert.ok((await line()).includes(`Playlist · ${OWNER}`), JSON.stringify(await line()));
+
     for (const name of ['Cod deep', 'Cod theirs']) {
       await ctx.evaluate(
         `[...document.querySelectorAll('#mlist .mrow')].find(el => el.textContent.includes(${JSON.stringify(name)})).querySelector('.minto').click()`,
@@ -154,6 +159,7 @@ export default async function (ctx) {
 
       await ctx.waitFor(`!!${find('#mlist .mphd .mgo')}`, { what: name });
       await clean(`${name}, opened`, '#mlist');
+      if (name === 'Cod theirs') ctx.assert.ok((await line()).includes(`Playlist by ${OWNER}`), 'whose it is');
       await click('#mlist .mback');
     }
 

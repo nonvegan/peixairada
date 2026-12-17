@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { connect, createServer } from 'node:net';
 import { join } from 'node:path';
-import { carNow, setUpApp, signIn, withCar } from '../lib/testcar.mjs';
+import { carNow, press, setUpApp, signIn, withCar } from '../lib/testcar.mjs';
 import { sleep, startTestServer, waitFor } from '../lib/testserver.mjs';
 import { startFakeTesla, VIN } from '../scripts/fakes/faketesla.mjs';
 
@@ -315,7 +315,7 @@ test('what the copy of a real car does not say is what it was, and a drive has t
   );
 
   // vented: only the car can say they were shut since, and it is let be for half an hour
-  await srv.post('/api/car/act', { do: 'windowsVent' });
+  await press(srv, 'windowsVent');
   await until(srv, one => copied(one) && one.car.body.windows, 'open, by the copy too');
   const open = lives();
   const since = Date.now();
@@ -398,8 +398,8 @@ test('the sign-in’s scopes hold: no place, no controls, and each says so', asy
   assert.deepEqual(car.can, { climate: 'scope', charging: 'scope', windows: 'off', doors: 'scope', unlock: 'off' });
   assert.equal(car.car.where.at, null);
   assert.equal((await srv.post('/api/car/home')).body.why, 'scope');
-  assert.equal((await srv.post('/api/car/act', { do: 'lock' })).body.why, 'scope');
-  assert.equal((await srv.post('/api/car/wake')).body.why, 'scope');
+  assert.equal((await press(srv, 'lock')).body.why, 'scope');
+  assert.equal((await press(srv, null)).body.why, 'scope');
   assert.equal(tesla.calls['POST signed_command'], undefined);
   assert.equal(tesla.calls['POST wake_up'], undefined);
 });
@@ -408,7 +408,7 @@ test('the controls, signed and checked by the car: sealed or not, and what it sa
   const { tesla, srv } = await board();
 
   await withCar(srv, tesla, { controls: { windows: 'use', unlock: true } });
-  const act = body => srv.post('/api/car/act', body);
+  const act = ({ do: what, ...more }) => press(srv, what, more);
 
   tesla.set({ vehicle_state: { locked: false }, charge_state: { charging_state: 'Stopped' } });
 
@@ -521,7 +521,7 @@ test('what cannot be asked: no unlock till you turn it on, no value past the car
   const { tesla, srv } = await board();
 
   await withCar(srv, tesla, { controls: { doors: 'show', unlock: true } });
-  const act = body => srv.post('/api/car/act', body);
+  const act = ({ do: what, ...more }) => press(srv, what, more);
 
   for (const name of ['trunk', 'constructor', '__proto__', undefined, 'honk']) {
     assert.equal((await act({ do: name })).status, 400, String(name));
@@ -543,16 +543,16 @@ test('an older car’s plain commands, and a car whose way was not known', async
   const car = await withCar(srv, tesla, { controls: { windows: 'use' } });
 
   assert.equal(car.app.fleet.signed, false);
-  assert.equal((await srv.post('/api/car/act', { do: 'climateOn' })).status, 200);
-  assert.equal((await srv.post('/api/car/act', { do: 'windowsVent' })).status, 200);
-  assert.equal((await srv.post('/api/car/act', { do: 'windowsClose' })).status, 200);
+  assert.equal((await press(srv, 'climateOn')).status, 200);
+  assert.equal((await press(srv, 'windowsVent')).status, 200);
+  assert.equal((await press(srv, 'windowsClose')).status, 200);
   assert.deepEqual(tesla.did.splice(1), ['windowsVent', 'windowsClose']);
   assert.deepEqual(tesla.did, ['climateOn']);
   assert.equal(tesla.calls['POST signed_command'], undefined);
 
   // its software updated: it wants them signed from now on
   tesla.signed = true;
-  assert.equal((await srv.post('/api/car/act', { do: 'climateOff' })).status, 200);
+  assert.equal((await press(srv, 'climateOff')).status, 200);
   assert.deepEqual(tesla.did, ['climateOn', 'climateOff']);
   assert.equal((await carNow(srv)).app.fleet.signed, true);
 });
@@ -562,12 +562,12 @@ test('a sleeping car: woken only by a press that says so, once', async () => {
 
   await withCar(srv, tesla);
   tesla.asleep = true;
-  const first = await srv.post('/api/car/act', { do: 'climateOn' });
+  const first = await press(srv, 'climateOn');
 
   assert.equal(first.body.why, 'wake', 'asleep since it was read');
   assert.equal(tesla.calls['POST wake_up'], undefined);
   tesla.naps = 2;
-  const { status, body } = await srv.post('/api/car/act', { do: 'climateOn', wake: true });
+  const { status, body } = await press(srv, 'climateOn', { wake: true });
 
   assert.equal(status, 200);
   assert.equal(tesla.calls['POST wake_up'], 1);
@@ -596,7 +596,7 @@ test('woken by a press for just that, its key not on the car: up, read, in the l
   tesla.naps = 2;
   tesla.set({ charge_state: { battery_level: 58 } });
   const heard = await listen(srv);
-  const { status, body } = await srv.post('/api/car/wake');
+  const { status, body } = await press(srv, null);
 
   assert.equal(status, 200);
   assert.equal(tesla.calls['POST wake_up'], 1, 'asked once');
@@ -620,7 +620,7 @@ test('woken by a press for just that, its key not on the car: up, read, in the l
   // one that does not come up is said so, and is in the log as refused
   tesla.asleep = true;
   tesla.naps = 10_000;
-  const late = await srv.post('/api/car/wake');
+  const late = await press(srv, null);
 
   assert.equal(late.status, 504);
   assert.match(late.body.error, /did not wake/);
@@ -633,7 +633,7 @@ test('no answer: said as one that may have been done, never sent again', async (
 
   await withCar(srv, tesla);
   tesla.down = true;
-  const { status, body } = await srv.post('/api/car/act', { do: 'lock' });
+  const { status, body } = await press(srv, 'lock');
 
   assert.equal(status, 502);
   assert.equal(body.why, 'network');
@@ -766,7 +766,7 @@ test('signed out: the sign-in, the car, its days and your home go; off, nothing 
 
   await withCar(srv, tesla, { poll: { open: 1 } });
   await srv.post('/api/car/home');
-  await srv.post('/api/car/act', { do: 'lock' });
+  await press(srv, 'lock');
   assert.equal((await srv.api('/api/car/log')).body.acts.length, 1);
 
   const put = car =>
@@ -785,7 +785,7 @@ test('signed out: the sign-in, the car, its days and your home go; off, nothing 
   await sleep(5 * MIN);
   assert.equal(total(tesla), before);
   assert.equal((await carNow(srv)).state, 'off');
-  assert.equal((await srv.post('/api/car/act', { do: 'lock' })).body.why, 'off', 'a page left open sends nothing');
+  assert.equal((await press(srv, 'lock')).body.why, 'off', 'a page left open sends nothing');
   assert.equal(total(tesla), before);
   await put(setup);
   assert.equal((await carNow(srv)).state, 'ok', 'on again, as it was');

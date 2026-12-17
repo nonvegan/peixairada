@@ -1,5 +1,5 @@
 /* ---- the rail (Graphite's, 2026-12-12; rail.js): places down the window's left edge, on the frame — the
-     fish for Home, Chats, Skills and the saved views; the side columns' switches apart from them, Settings at its foot ---- */
+     fish (Home), Chats, Skills and the saved views; the side columns' switches apart from them, Settings at its foot ---- */
 #rail {
   display: flex;
   flex: none;
@@ -24,7 +24,6 @@
   place-items: center;
   width: 30px;
   height: 30px;
-
   color: var(--accent);
 }
 #rail .rlogo svg {
@@ -32,7 +31,7 @@
   height: 20px;
   transition: scale 0.3s var(--g-quint);
 }
-/* the fish is Home, and the link to the server (railLink) */
+/* the fish is Home, and the link to the server (railLink): the board's colour, lit or not */
 #rail .rlogo:is(:hover, .on) {
   color: var(--accent);
 }
@@ -44,10 +43,6 @@
 } /* belly-up, as the bar's */
 #rail .rlogo[data-link='lost'] {
   color: var(--needs);
-}
-#rail .rlogo .rdot {
-  top: 2px;
-  right: 2px;
 }
 #rail .rgrow {
   flex: 1;
@@ -99,7 +94,8 @@ main.space > #rail {
   position: absolute;
   inset: 0 auto 0 0;
 }
-/* the rail's Home says when something wants you — red for a question —, and a saved view is its initials */
+/* Loops' dot says a run or a loop waits on you (Home has none: something nearly always wants you), and a saved view
+     is its initials */
 #rail .rdot {
   position: absolute;
   top: 5px;
@@ -109,9 +105,6 @@ main.space > #rail {
   border-radius: 50%;
   background: var(--accent);
   box-shadow: 0 0 0 2px var(--frame);
-}
-#rail .rdot.ask {
-  background: var(--needs);
 }
 /* Space's switch says it is experimental: a flask in its corner, in the ink of work under way */
 #rail .rexp {
