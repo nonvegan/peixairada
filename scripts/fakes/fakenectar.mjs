@@ -10,7 +10,7 @@
 // only with `user_warned`. `calls` holds each request as `METHOD path status`; `sent` each shoutout's body Nectar took.
 // Set on the returned fake: `silent` takes a shoutout and answers nothing, the connection dropped (a send that may
 // have gone); `hideSent` leaves your own out of the feed (one waiting there, or not listed yet); `slow` has every answer
-// wait that many ms; `uuids` has the feed say the uuid a send was answered with; `pageSize` is the feed's; `doubts` are what a suspicious one comes back with. `broken` is a Map of
+// wait that many ms; `uuids` has the feed say the uuid a send was answered with; `undated` takes one without a Date; `pageSize` is the feed's; `doubts` are what a suspicious one comes back with. `broken` is a Map of
 // `METHOD path` → {status, text, after}: answered so instead, `after` doing it first. `hold('METHOD path')` keeps the next
 // such request waiting: `await gate.reached`, then `gate.go()`. `join({id, username, full_name, …}, {values, company})` is
 // another account, in this company or its own, and returns its token.
@@ -71,6 +71,7 @@ export async function startFakeNectar({
     hideSent: false,
     slow: 0,
     uuids: false,
+    undated: false,
     pageSize: 10,
     doubts: /** @type {unknown} */ ([{ reason: 'This looks like a trade of points' }]),
   };
@@ -119,6 +120,7 @@ export async function startFakeNectar({
       const bad = broken.get(what);
 
       calls.push(`${what} ${bad?.status ?? status}`);
+      if (fake.undated && req.method === 'POST' && status === 200) res.sendDate = false;
       res.writeHead(bad?.status ?? status, { 'content-type': bad ? 'text/html' : 'application/json' });
       res.end(bad ? (bad.text ?? '') : JSON.stringify(body));
     };

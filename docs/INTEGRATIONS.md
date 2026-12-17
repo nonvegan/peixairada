@@ -23,7 +23,7 @@
   at your word (`again`). **To a person, not a username**: who each is
   is asked of Nectar by id right before it goes, and before the second go a new token gets (`lookUp`, `same`).
   Anything but Nectar's clear yes or no (`tookIt`) is looked for on the feed (`findSent`), then
-  said to be unsure. **One account's is never another's**: a call runs under the session it began in (`within`), every
+  said to be unsure; such a one is never the board's to undo (`lost`). **One account's is never another's**: a call runs under the session it began in (`within`), every
   press says whose card it is (`who`), what is kept is that account's (`keptFor`). Off, nothing is asked. Claude's draft
   and Improve (`improve`, in `setup.nectar.style`) only fill the box. → `nectar*.test.mjs`, `nectar.mjs`,
   `nectar-edges.mjs`
