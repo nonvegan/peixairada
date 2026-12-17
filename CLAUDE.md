@@ -48,7 +48,7 @@ npm run scenarios  # all; `-- drawer` narrows
 * **The server is a launchd agent run from the repo; the app adopts whatever answers on 7331.** A page change is live
   on reload; a change to `server/` or `lib/` needs `restart`.
 * **Node ≥ 22.13**. Every dependency version is exact. `public/vendor/` is a
-  byte-for-byte copy of files in `node_modules` (`check.sh` compares), the editor's (`cm-*`) named by the
+  byte-for-byte copy of files in `node_modules` (`check.sh` compares), the icons' font aside, the editor's (`cm-*`) named by the
   page's import map (`check-modules.mjs`). Rebuild the app after `npm install` or a Node
   switch: it bundles both.
 * **CI runs the full suites after a push**: a run here stays targeted.
@@ -340,6 +340,7 @@ real one (by device and inode), and `inClaudeDir` refuses a chat folder inside i
 * **A drawer shows while the chat runs here** and goes when the process exits; an idle one ends itself
   (`DRAWER_IDLE_MS`), never while asking. → `idle-drawer.test.mjs`
 * **A page that attaches gets the save, then only what followed** (`seq ≤ upto` dropped). → `holdscreen.test.mjs`
+* **A drawer's socket waits for its picked font and the icons'** (`termFontSoon`, `ICON_FONT`). → `term-glyphs.mjs`
 * **The GPU draws the column's terminals when `prefs.termGpu` says so, never the tiles'**: WebKit keeps 16 WebGL
   contexts a page and takes the oldest for good (`GPU_MAX` is 8). A resize draws at once (`drawNow`). → `term-gpu.mjs`
 * **Nothing reaches a screen while it refits**: the holder holds PTY output until `refit`'s `done`, and the page draws

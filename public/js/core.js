@@ -290,6 +290,8 @@ const prefs = {
   cardsByLane: false,
   optMeta: true,
   termFont: null, // the drawers' font (2026-11-28): a family by its name, the board's stack behind it; none, the board's
+  termGlyphs: true, // boxes, blocks and Powerline's shapes drawn by xterm, not the font (2026-12-15, term-font.js)…
+  termIcons: true, // …and a Nerd Font's icons from the board's own font of them
   termSize: null, // the last drawer's {cols, rows}: what a drawer started before any xterm exists asks for (termSize())
   termGpu: true, // the drawers drawn on the GPU (2026-12-12, term-gpu.js), on at first (2026-12-13)
   gpuOn: 0, // …and turned on once on a board saved before that, which held it off whether turned or not

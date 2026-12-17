@@ -84,6 +84,7 @@ The dated log this file replaced (2026-09-19 to 2026-12-07) is in git: `git show
 
 ## Decided against
 
+- (2026-12-15) Drawing a Nerd Font's icons by hand: a font of them alone is vendored.
 - (2026-12-14) A fish per chat in the status bar's lane (a trial): it repeated the list, Home's boats and Space.
 - (2026-12-14) Dependency tide (a loop opening a draft PR of safe bumps every Monday): Dependabot and Renovate do it,
   and it alone would push on its own. Cloud routines (`/schedule`) on the board: later, read-only, if
@@ -192,7 +193,6 @@ The dated log this file replaced (2026-09-19 to 2026-12-07) is in git: `git show
 - (2026-10-09) A brightness threshold for lifting dark project colours: it switches looks at an arbitrary line. OKLCH
   lightness is clamped instead.
 - (2026-10-09) Sticky lane heads: they fought the list's top pill and the timeline.
-- (2026-10-08) Bundled fonts: the system font reads as well.
 - (2026-10-08) A per-chat diff count on the poll: it would run git per folder on every poll.
 - (2026-10-07) A reply box under an ended chat: it read as if it could still answer.
 - (2026-10-03) A re-sync of the page's terminal with the holder's after a resize: not needed once the line drift was

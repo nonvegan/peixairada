@@ -44,8 +44,8 @@ export default async function (ctx) {
     );
   };
 
-  // the faces the board added by script: the page's own in its CSS (Graphite's Inter) aside
-  const added = `[...document.fonts].filter(face => face.family.replace(/"/g, '') !== 'Inter Variable')`;
+  // the faces the board added by script: the page's own in its CSS (Graphite's Inter, the icons) aside
+  const added = `[...document.fonts].filter(face => !['Inter Variable', 'Peix Icons'].includes(face.family.replace(/"/g, '')))`;
   const faces = () => ctx.evaluate(`${added}.map(face => face.family.replace(/"/g, '')).join()`);
 
   await ctx.openChat(chat.id);

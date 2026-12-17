@@ -7,6 +7,7 @@ function ensureXterm(tm) {
   tm.xt = new Terminal({
     fontFamily: termFontFamily(),
     fontSize: termFontSize(),
+    customGlyphs: prefs.termGlyphs,
     lineHeight: 1.1,
     cursorBlink: true,
     scrollback: 5000,
