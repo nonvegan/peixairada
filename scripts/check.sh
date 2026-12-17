@@ -62,6 +62,9 @@ for f in lib/vendor/ghostty-vt-LICENSE.txt lib/vendor/uucode-LICENSE.txt lib/ven
     lib/vendor/uucode-LICENSE-hoehrmann.txt public/vendor/octicons-LICENSE.txt; do
   grep -q 'Permission is hereby granted' "$f" || { echo "$f, the licence of what is copied here, is missing" >&2; exit 1; }
 done
+# The one font no package carries (2026-12-15): held by its hash, its source and recipe in the .txt beside it.
+grep -q "^  $(shasum -a 256 < public/vendor/symbols-nerd-font.woff2 | cut -d' ' -f1)  symbols-nerd-font.woff2$" public/vendor/symbols-nerd-font.txt ||
+  { echo "public/vendor/symbols-nerd-font.woff2 is not the one symbols-nerd-font.txt names" >&2; exit 1; }
 # The app's icons are compiled by hand (mac/icon/compile.sh), since actool needs the whole Xcode: a source changed without it
 # would ship the old icon.
 echo "› the app's icons are compiled from their sources"

@@ -99,6 +99,7 @@ The dated log before it (to 2026-12-07): `git show fb9590c7:docs/DECISIONS.md`.
 ## Decided against
 
 - (2026-12-28) The fish's box: a chat answered there in your own words, or the red count opening it.
+- (2026-12-15) Drawing a Nerd Font's icons by hand: a font of them alone is vendored.
 - (2026-12-14) A fish per chat in the status bar's lane (a trial): it repeated the list, Home's boats and Space.
 - (2026-12-14) Dependency tide (a loop opening a draft PR of safe bumps every Monday): Dependabot and Renovate do it,
   and it alone would push on its own. Cloud routines (`/schedule`) on the board: later, read-only, if

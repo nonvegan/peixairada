@@ -110,12 +110,13 @@ function termGpuSay() {
       ? 'The GPU let one go again and again — that drawer is drawn as text until the board is opened again'
       : lost.length
         ? `The GPU let one go — that drawer is drawn as text, and on the GPU again when it next comes up, ${GPU_AGAIN_MS / 1000} s on`
-        : 'Lighter on the Mac while Claude writes. Turn it off if a drawer tears, or if your font’s icons are blank';
+        : 'Lighter on the Mac while Claude writes. Turn it off if a drawer tears, or if your font has no file in the Fonts folders';
 }
 
 $('#termGpu').addEventListener('change', event => {
   prefs.termGpu = event.target.checked;
   savePrefs();
+  termFontSay(); // its prompt's arrows
 
   for (const tm of terms) {
     tm.gpuLost = false;

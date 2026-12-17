@@ -43,7 +43,7 @@ npm run scenarios  # all; `-- drawer` narrows
 * **The server is a launchd agent run from the repo; the app adopts what answers on 7331.** A page change is live on
   reload; `server/` or `lib/` needs `restart`.
 * **Node 22.16 or ≥ 24**, every dependency version exact. `public/vendor/` copies `node_modules`' files byte for
-  byte (`check.sh`), the editor's (`cm-*`) by the page's import map. Rebuild the app after
+  byte (`check.sh`), but the icons' font, the editor's (`cm-*`) by the page's import map. Rebuild the app after
   `npm install` or a Node switch.
 * **CI runs the full suites on a push**: run what you touched.
 * **A session in a drawer** runs `restart --after 20` last, its recap written.
@@ -353,6 +353,7 @@ real one, `inClaudeDir` a chat folder inside it. **Never opened:** `sessions/*.k
 * **A drawer shows while the chat runs here**; an idle one ends itself (`DRAWER_IDLE_MS`), never while asking or set to
   wake. A resume brings a cron back (`hasWake`); one nothing runs the
   board types (`tendWakes`). → `{idle-drawer,wakes-kept}.test.mjs`
+* **A drawer's socket waits for its fonts** (`termFontSoon`, `ICON_FONT`). → `term-glyphs.mjs`
 * **The GPU draws the column's terminals (`prefs.termGpu`), never the tiles'**: WebKit keeps 16 WebGL contexts
   (`GPU_MAX`: 8). A resize draws at once. → `term-gpu.mjs`
 * **Nothing reaches a screen while it refits**: the holder waits for `refit`'s `done`; the page draws no frame from a

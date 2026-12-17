@@ -1,13 +1,19 @@
 // ---- the drawers' font (2026-11-28): Settings › Terminal › Font ----------------------------------------------------
-// The drawer's stack is the Mac's — SF Mono, Menlo — and anywhere else the browser's monospace (Consolas on Windows), none
-// of which has the Powerline glyphs a prompt draws its segments with (U+E0A0–E0D7, the private-use area): boxes. A
+// The drawer's stack is the Mac's — SF Mono, Menlo — and anywhere else the browser's monospace (Consolas on Windows). A
 // font picked here goes first and the stack stays behind it, for what it lacks. The list is what this computer has of
 // the monospace fonts people use — a page cannot list them, so each is looked for (fontsHere) — and, where the browser
 // lets a page ask (Chrome's queryLocalFonts, a prompt the first time), every family it has; else a name typed. Under the
-// row a few lines of a terminal — a prompt, a diff, the cursor — in the font and the theme's terminal colours show it as
-// a drawer would (2026-11-29: a Powerline prompt before); its line names no glyphs (2026-11-29). Every drawer and tile
-// takes a change at once, refitted.
+// row a few lines of a terminal — a Powerline prompt with its icons (2026-12-15, the switches below it shown in it), a
+// diff, the cursor — in the font and the theme's terminal colours show it as a drawer would; its line names no glyphs
+// (2026-11-29). Every drawer and tile takes a change at once, refitted.
 const TERM_STACK = 'ui-monospace, SFMono-Regular, Menlo, monospace';
+
+// None of those has what a prompt draws its segments and icons with (the private-use area): boxes, till a patched font was
+// installed. Two switches draw them without one (2026-12-15, both on at first). Built-in glyphs: xterm draws the lines,
+// blocks and Powerline's shapes (U+E0B0–E0BF) itself, to the cell's edges and whatever the font — `customGlyphs`, as
+// Windows Terminal's builtin glyphs, and on the GPU alone. Built-in icons, which Windows Terminal leaves to the font: the
+// board's own font of them (tokens.css), the last of the stack, so a patched font's win.
+const ICON_FONT = 'Peix Icons';
 
 // The usual suspects: the Nerd Fonts' and the Powerline-patched first (they carry the glyphs), then the plain ones.
 const TERM_FONTS = [
@@ -93,7 +99,7 @@ const fontName = name =>
 function termFontFamily() {
   const name = fontName(prefs.termFont);
 
-  return name ? `"${name}", ${TERM_STACK}` : TERM_STACK;
+  return `${name ? `"${name}", ` : ''}${TERM_STACK}${prefs.termIcons ? `, "${ICON_FONT}"` : ''}`;
 }
 
 /** Which of these families this computer has: text in one lays out unlike the same text in each generic family it
@@ -225,7 +231,25 @@ function termFontSay() {
   // the half's sixteen (Graphite's dark one has them), else xterm's
   const theme = { ...XT_OWN, ...xtTheme() };
   const ink = (colour, text) => `<span style="color:${colour}">${esc(text)}</span>`;
-  const prompt = `${ink(theme.blue, '~/peixairada')} $ `;
+  // a segment, and the arrow it ends in: drawn as xterm draws it where it does (Built-in glyphs, on the GPU), else the font's
+  const drawn = prefs.termGlyphs && prefs.termGpu && gpuHere();
+
+  const part = (colour, text) =>
+    `<span class="tfseg" style="color:${theme.background};background:${colour}">${text}</span>`;
+
+  const arrow = (from, to) =>
+    `<span class="tfseg${drawn ? ' tfarrow' : ''}" style="color:${from};background:${to}">\ue0b0</span>`;
+
+  const icon = glyph => `<span class="tfseg tficon">${glyph}</span>`; // a cell wide, as in a drawer, whatever its own
+
+  const prompt = [
+    part(theme.blue, ` ${icon('\uf07b')} ~/peixairada `),
+    arrow(theme.blue, theme.green),
+    part(theme.green, ` ${icon('\ue0a0')} main `),
+    arrow(theme.green, 'transparent'),
+    ' ',
+  ].join('');
+
   const box = $('#termFontPrev');
 
   box.style.fontFamily = stack;
@@ -247,9 +271,13 @@ function applyTermFont() {
   const name = fontName(prefs.termFont);
   const family = termFontFamily();
 
+  // the icons' too, before a drawer draws one: a canvas asked for a font not here yet draws without it, and keeps that
+  const icons = prefs.termIcons && document.fonts.load(`12px "${ICON_FONT}"`, '\ue0a0').catch(() => null);
+
   const wear = loadTermFont(name)
     .then(() => name && document.fonts.load(`12px "${name}"`))
     .catch(() => null)
+    .then(() => icons)
     .then(() => {
       if (family !== termFontFamily()) return; // another picked meanwhile, whose turn comes
 
@@ -332,9 +360,26 @@ $('#termFontOther').addEventListener('keydown', event => {
   termFontOther(false);
 });
 
+$('#termGlyphs').checked = prefs.termGlyphs;
+
+$('#termGlyphs').addEventListener('change', event => {
+  prefs.termGlyphs = event.target.checked;
+  savePrefs();
+  for (const { xt } of terms) if (xt) xt.options.customGlyphs = prefs.termGlyphs; // xterm draws again by itself
+  termFontSay();
+});
+
+$('#termIcons').checked = prefs.termIcons;
+
+$('#termIcons').addEventListener('change', event => {
+  prefs.termIcons = event.target.checked;
+  savePrefs();
+  applyTermFont();
+});
+
 queueMicrotask(() => {
   termFontFill(false);
   termFontSay();
   termFontOther(false);
-  if (prefs.termFont) applyTermFont();
+  if (prefs.termFont || prefs.termIcons) applyTermFont();
 }); // xtTheme and the theme's colours are declared further down
