@@ -62,6 +62,8 @@ test(
 
       await waitFor(
         async () => {
+          // what the app's tab of YouTube Music plays, told all along, is nothing done on the board
+          await srv.post('api/music/tab', { title: 'Low Tide', playing: true });
           const status = (await srv.api('api/update')).body;
 
           return testProject.head() === commitB && status.last?.to === commitB && !status.busy;

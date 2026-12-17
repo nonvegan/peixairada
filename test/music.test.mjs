@@ -13,7 +13,7 @@
 import './env.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -184,8 +184,8 @@ async function musicEvents(srv, app = false) {
 }
 
 /** Spotify's page as a browser would go through it: the authorize address, its redirect to the board's listener. */
-async function signIn(srv) {
-  const login = await srv.post('api/music/login', {});
+async function signIn(srv, begun = null) {
+  const login = begun || (await srv.post('api/music/login', {}));
 
   assert.equal(login.status, 200, JSON.stringify(login.body));
   const page = await fetch(login.body.url, { redirect: 'manual' });
@@ -217,8 +217,12 @@ test(
     const srv = await start(spotify);
 
     try {
+      const { said, turn, ...none } = (await srv.api('api/music')).body;
+
+      assert.ok(said > turn, 'each word later than the one before');
+
       assert.deepEqual(
-        (await srv.api('api/music')).body,
+        none,
         { source: null, state: 'off', redirect: null, listener: 'off' },
         'no source: off (a test server listens on any port, so no redirect to name)',
       );
@@ -259,7 +263,7 @@ test(
       assert.equal(forged.status, 400);
       assert.doesNotMatch(await forged.text(), /forged/, 'nothing of the request said back');
 
-      const signed = await signIn(srv);
+      const signed = await signIn(srv, login); // …the one there was still waits
 
       assert.equal(signed.landing.status, 200);
       assert.match(signed.words, /Signed in to Spotify/);
@@ -391,7 +395,7 @@ test(
       assert.deepEqual(spotify.bodies['PUT /v1/me/player'], { device_ids: ['dev-here'], play: true });
 
       // a 429: said, and no call before its wait
-      spotify.limit(30);
+      spotify.limit(2);
       const limited = await srv.post('api/music', { do: 'next' });
 
       assert.equal(limited.body.why, 'rate');
@@ -401,8 +405,16 @@ test(
       await new Promise(resolve => setTimeout(resolve, 1200));
       assert.equal(spotify.calls['GET /v1/me/player'] || 0, asked, 'no look while Spotify asks to wait');
       events.close();
+      assert.equal((await srv.post('api/music', { do: 'next' })).body.why, 'rate', 'nor anything else');
+      assert.equal(spotify.calls['POST /v1/me/player/next'], 1);
+      await new Promise(resolve => setTimeout(resolve, 1000));
 
-      // the refresh token let go on Spotify's side: forgotten, a sign-in asked for
+      // the refresh token let go on Spotify's side: forgotten, a sign-in asked for, and every page told at once
+      const pages = await musicEvents(srv);
+
+      await waitFor(async () => (await srv.api('api/music')).body.track, { what: 'seen again' });
+      const { turn } = (await srv.api('api/music')).body;
+
       spotify.revoke();
       spotify.expire();
       const gone = await srv.api('api/music/devices');
@@ -410,6 +422,10 @@ test(
       assert.equal(gone.body.why, 'signin');
       assert.equal(existsSync(join(srv.dir, 'spotify-token')), false);
       assert.equal((await srv.api('api/music')).body.state, 'signin');
+      await waitFor(() => pages.all.at(-1)?.state === 'signin', { what: 'told' });
+      assert.equal(pages.all.at(-1).error.why, 'signin');
+      assert.ok(pages.all.at(-1).turn > turn, 'no one’s by now');
+      pages.close();
     } finally {
       await srv.stop();
       await spotify.close();
@@ -669,6 +685,8 @@ test('which player is YouTube Music: its page, its app by name, else a browser t
   assert.equal(playerRank(CHROMIUM, 'Chromium', ''), 1);
   assert.equal(playerRank(CHROMIUM, 'Chromium', 'https://www.youtube.com/watch?v=x'), 0, 'a page that is another');
   assert.equal(playerRank(CHROMIUM, 'Chromium', 'https://music.youtube.com.evil.test/'), 0);
+  assert.equal(playerRank(CHROMIUM, 'Chromium', 'https://music.youtube.com:x@evil.test/'), 0);
+  assert.equal(playerRank(CHROMIUM, 'Chromium', 'ftp://music.youtube.com/'), 0);
   assert.equal(playerRank('org.mpris.MediaPlayer2.vlc', 'VLC media player', ''), 0);
   assert.equal(playerRank('org.mpris.MediaPlayer2.spotify', 'Spotify', 'https://open.spotify.com/track/x'), 0);
   assert.match(noPlayerWords(true, false), /in a browser or its app on this computer/);
@@ -813,14 +831,21 @@ test(
 );
 
 test('YouTube Music’s cover: a file a browser left under the temp folder, and nothing else of the disk', async () => {
-  const { srv, bus, now } = await startYt();
-  const dir = tmpDir('peix-art-');
+  const root = tmpDir('peix-art-');
+  const dir = join(root, 'temp'); // the server's temp folder: what is beside it is out of it
+  const beside = join(root, 'cover.png');
+
+  mkdirSync(dir);
+  const { srv, bus, now } = await startYt({ env: { MUSIC_POLL_MS: '250', TMPDIR: dir } });
   const cover = join(dir, '.org.chromium.Chromium.a1b2c3'); // no extension, as Chromium's
+  const out = join(dir, 'out');
   const words = join(dir, 'words');
   const outside = join(fileURLToPath(new URL('..', import.meta.url)), 'public', 'vendor');
   const link = join(dir, 'link');
 
   writeFileSync(cover, PNG);
+  writeFileSync(beside, PNG);
+  symlinkSync(beside, out);
   writeFileSync(words, 'not a picture');
   symlinkSync(fileURLToPath(new URL('../package.json', import.meta.url)), link);
 
@@ -849,6 +874,8 @@ test('YouTube Music’s cover: a file a browser left under the temp folder, and 
 
     for (const [url, why] of [
       [pathToFileURL(words).href, 'not an image'],
+      [pathToFileURL(beside).href, 'an image beside the temp folder'],
+      [pathToFileURL(out).href, 'a link to it'],
       [pathToFileURL(link).href, 'a link out of the temp folder'],
       [pathToFileURL(outside).href, 'a folder elsewhere'],
       ['file:///etc/hostname', 'a file elsewhere'],
@@ -900,8 +927,14 @@ test(
       await putMusic(srv, { source: 'youtube', onAsk: 'pause' }); // no page listens: the question alone has it looked at
       ask(true);
       await waitFor(() => status() === 'Paused', { what: 'paused for the question' });
-      assert.equal((await now()).ducked, 'pause');
+      // said once the command is back, a moment after the player did it
+      await waitFor(async () => (await now()).ducked === 'pause', { what: 'and said' });
+
+      // the player does not say what it does for a moment: it is no other by that, and goes on once it does
+      bus.edit(CHROMIUM, { mute: true });
       ask(false);
+      await waitFor(async () => (await now()).error?.why === 'bus', { what: 'not seen' });
+      bus.edit(CHROMIUM, { mute: false });
       await waitFor(() => status() === 'Playing', { what: 'playing again' });
 
       // lower, in a browser that has no volume to give: left be
@@ -1007,7 +1040,44 @@ test('YouTube Music’s tab in the Mac app: heard through the app’s page, told
     await srv.post('api/music/tab', said);
     assert.equal((await now()).state, 'signin');
     assert.equal((await now()).caps.signin, true);
+
+    // …and its tab, which the app closes then, is not there when YouTube Music is back
+    bus.drop(CHROMIUM);
+    const again = await musicEvents(srv, true);
+
+    await putMusic(srv, { source: 'youtube' });
+    await srv.post('api/music/tab', said);
+    assert.equal((await now()).track.title, 'Sardine Season');
+    await putMusic(srv, { source: 'spotify' });
+    await putMusic(srv, { source: 'youtube' });
+    await waitFor(async () => (await now()).state === 'idle', { what: 'no tab' });
+    again.close();
     page.close();
+  } finally {
+    await srv.stop();
+  }
+});
+
+test('the app’s tab that says nothing more, playing or told to play, is there no longer', async () => {
+  const { srv, now } = await startYt({ env: { MUSIC_POLL_MS: '100', MUSIC_TAB_MS: '700' } });
+  const said = { title: 'Sardine Season', artist: 'The Sardines', playing: true, ms: 0, durationMs: 187_000 };
+  const wait = () => new Promise(resolve => setTimeout(resolve, 1100));
+
+  try {
+    await putMusic(srv, { source: 'youtube' });
+    const app = await musicEvents(srv, true);
+
+    await srv.post('api/music/tab', { ...said, playing: false });
+    await wait();
+    assert.equal((await now()).state, 'paused', 'paused, it has nothing to say');
+    await srv.post('api/music', { do: 'play' });
+    assert.equal((await now()).state, 'playing');
+    await waitFor(async () => (await now()).state === 'idle', { what: 'it never said it plays' });
+    await srv.post('api/music/tab', said);
+    assert.equal((await now()).state, 'playing');
+    await waitFor(async () => (await now()).state === 'idle', { what: 'playing, and not a word' });
+    assert.equal((await srv.post('api/music', { do: 'pause' })).body.why, 'device');
+    app.close();
   } finally {
     await srv.stop();
   }

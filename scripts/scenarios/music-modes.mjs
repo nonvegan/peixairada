@@ -66,8 +66,12 @@ export default async function (ctx) {
     ctx.assert.equal(await dot('#musicp [data-m="shuffle"]'), 'none');
 
     // shuffle: at once, and what is next with it
+    const turning = spotify.hold('PUT /v1/me/player/shuffle');
+
     await click('#musicp [data-m="shuffle"]');
+    await turning.reached;
     ctx.assert.equal(await pressed('#musicp'), 'true', 'shown before Spotify answers');
+    turning.go();
     ctx.assert.equal(await dot('#musicp [data-m="shuffle"]'), 'solid', 'a dot, not its colour alone');
     await waitFor(() => spotify.player.shuffle_state === true, { what: 'shuffled at Spotify' });
     await ctx.waitFor(`${find('#mlist .mrow .qt')}?.textContent === 'Harbour Lights'`, { what: 'the shuffled queue' });
@@ -78,10 +82,22 @@ export default async function (ctx) {
     );
 
     await ctx.evaluate(`${find('#musicp [data-m="repeat"]')}.focus()`);
+    const one = spotify.hold('PUT /v1/me/player/repeat');
+
     await click('#musicp [data-m="repeat"]');
     ctx.assert.equal(await label('#musicp', 'repeat'), 'Repeat: the whole list');
+    await one.reached;
+    const two = spotify.hold('PUT /v1/me/player/repeat');
+
     await click('#musicp [data-m="repeat"]');
     ctx.assert.equal(await label('#musicp', 'repeat'), 'Repeat: this song');
+    await ctx.sleep(150);
+    ctx.assert.equal(spotify.player.repeat_state, 'off', 'the second waits for the first');
+    one.go(); // answered, and a look with it, while the second is still on its way
+    await two.reached;
+    await ctx.sleep(500);
+    ctx.assert.equal(await label('#musicp', 'repeat'), 'Repeat: this song');
+    two.go();
     ctx.assert.equal(await ctx.evaluate('document.activeElement.dataset.m'), 'repeat');
     await waitFor(() => spotify.player.repeat_state === 'track', { what: 'this song, on repeat at Spotify' });
     await ctx.waitFor(`${find('#mlist .msay')}?.textContent === 'Nothing queued'`, { what: 'nothing but itself' });

@@ -7,6 +7,7 @@
 //       tracks: [{ title, artist, album, lengthMs, artUrl, url }], at,   // its queue, and where in it
 //       PlaybackStatus,                 // Playing | Paused | Stopped
 //       positionMs, since,              // the place, true at `since` (ms) while it plays
+//       mute,                           // on the bus, and answering nothing
 //       Volume, deaf,                   // 0–1; `deaf`: takes a volume and does not move, as Chromium
 //       CanSeek } },
 //     fail: 'words' }                   // every call fails, as with no session bus
@@ -92,6 +93,7 @@ function main(argv) {
   const player = all[name];
 
   if (!player) refuse('Call failed: The name is not activatable');
+  if (player.mute) refuse('Call failed: Connection timed out');
   const track = player.tracks?.[player.at];
   const playing = player.PlaybackStatus === 'Playing';
   const positionMs = playing ? player.positionMs + Date.now() - player.since : player.positionMs;

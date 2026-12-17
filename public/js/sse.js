@@ -197,7 +197,7 @@ async function connect() {
       lunchChanged();
     }
 
-    musicTake(snapshot.music || null);
+    musicTake(snapshot.music || null, true);
     musicChanged();
     if (state.paneMusic) post({ type: 'music', do: 'say' }); // what its tab plays, for a server or a page that is new
     if (snapshot.nectar) nectarTake(snapshot.nectar);

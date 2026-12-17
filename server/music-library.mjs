@@ -28,10 +28,13 @@ const FOUND = { songs: 8, artists: 3, albums: 5, playlists: 5 }; // a search's, 
 const PAGE = 50; // Spotify's most for a list; ten for an artist's albums
 const PLAYLISTS_MAX = 200;
 const MANY = 1_000_000; // songs: a count past it is none
-const KEEP_MS = 60_000; // your library as read, and a name by its address
+const KEEP_MS = Number(process.env.MUSIC_KEEP_MS || 60_000); // your library as read, a name by its address, an album as yours
 const THUMB = 64; // px: a row's 32 px square at twice the pixels
+const NAMES_MAX = 500; // …each
 const COVERS_MAX = 2000; // addresses kept
-const COVERS_HELD = 300; // …and bytes
+const COVERS_HELD = Number(process.env.MUSIC_COVERS || 300); // …and bytes
+const LATER_PAGES = 5; // of long albums' songs, read for one start
+const ALBUM_MAX = 2000; // songs: a count past it is none
 
 let held = { stamp: -1 };
 
@@ -39,8 +42,11 @@ let held = { stamp: -1 };
  *  way to the old one is lost with it. */
 function keep() {
   if (held.stamp !== libraryStamp()) {
-    held = { stamp: libraryStamp(), at: 0, library: null, me: null, names: new Map(), saved: new Map() };
+    held = { stamp: libraryStamp(), at: 0, library: null, me: null, names: new Map(), saved: new Map(), since: 0 };
   }
+
+  // renamed, or let go, in Spotify's own app
+  if (Date.now() - held.since > KEEP_MS) Object.assign(held, { names: new Map(), saved: new Map(), since: Date.now() });
 
   return held;
 }
@@ -63,15 +69,16 @@ export async function musicCover(key) {
   const cover = covers.get(key);
 
   if (!cover) return null;
+  const art = cover.art || (await coverBytes(cover.url, ART_MAX));
 
-  if (!cover.art) {
-    cover.art = (await coverBytes(cover.url, ART_MAX)) || undefined;
-    const full = [...covers.values()].filter(one => one.art);
+  if (!art) return null;
+  cover.art = art;
+  covers.delete(key);
+  covers.set(key, cover); // the last asked for is the last let go
+  const full = [...covers.values()].filter(one => one.art);
 
-    if (full.length > COVERS_HELD) full[0].art = undefined;
-  }
-
-  return cover.art || null;
+  if (full.length > COVERS_HELD) full[0].art = undefined;
+  return art;
 }
 
 /** A song as a row: none for what Spotify cannot be asked to play (a file of your own, a song gone from a playlist). */
@@ -131,7 +138,7 @@ async function meId() {
   const kept = keep();
 
   kept.me ||= await spotifyAsk('GET', '/v1/me').then(
-    me => me?.id || null,
+    me => text(me?.id) || null,
     () => null,
   );
 
@@ -179,6 +186,7 @@ async function fromName() {
       },
     );
 
+    if (kept.size > NAMES_MAX) kept.clear();
     kept.set(uri, text(answer?.name) || null);
   }
 
@@ -197,7 +205,8 @@ async function fromWhere() {
       () => null,
     );
 
-    if (!answer) return from;
+    if (!Array.isArray(answer)) return from;
+    if (saved.size > NAMES_MAX) saved.clear();
     saved.set(from.uri, answer[0] === true);
   }
 
@@ -281,7 +290,8 @@ export async function musicLibrary() {
 
 /** Your albums played as one (2026-12-08), as `start` takes it: one of them at random, from its first song; shuffled,
  *  songs of theirs at random — by name, no set of Spotify's being all of them —, out of fifty in a row of them, the most
- *  it lists at once. `{start: null}`: none saved. */
+ *  it lists at once. It lists an album with its first fifty songs: a later one that comes up is read for, a page of them
+ *  at a time, LATER_PAGES at most. `{start: null}`: none saved. */
 export async function musicAlbumsPick(shuffled) {
   reads();
   const total = whole((await spotifyAsk('GET', '/v1/me/albums?limit=1'))?.total, MANY);
@@ -292,13 +302,35 @@ export async function musicAlbumsPick(shuffled) {
   const answer = await spotifyAsk('GET', `/v1/me/albums?limit=${limit}&offset=${from}`);
   const albums = listOf(answer?.items).map(one => one.album);
 
-  const left = shuffled
-    ? albums.flatMap(album => some(listOf(album?.tracks?.items).map(one => uriOf(one.uri, SONG_URI))))
-    : [];
-
   const uris = [];
 
-  while (left.length && uris.length < PAGE) uris.push(...left.splice(randomInt(left.length), 1));
+  const left = (shuffled ? albums : []).flatMap(album => {
+    const said = listOf(album?.tracks?.items).map(one => uriOf(one.uri, SONG_URI));
+    const id = uriOf(album?.uri, SET_URI)?.split(':')[2];
+    const all = id ? whole(album.total_tracks, ALBUM_MAX) : 0;
+
+    return Array.from({ length: Math.max(said.length, all) }, (_, nth) => ({ id, nth, uri: said[nth] }));
+  });
+
+  const pages = new Map(); // `album page` -> its songs
+
+  while (left.length && uris.length < PAGE) {
+    const [{ id, nth, uri }] = left.splice(randomInt(left.length), 1);
+    const start = Math.floor(nth / PAGE) * PAGE;
+    const key = `${id} ${start}`;
+
+    if (uri === undefined && !pages.has(key)) {
+      if (pages.size === LATER_PAGES) continue;
+      const page = await spotifyAsk('GET', `/v1/albums/${id}/tracks?limit=${PAGE}&offset=${start}`);
+
+      pages.set(key, listOf(page?.items));
+    }
+
+    const song = uri === undefined ? uriOf(pages.get(key)[nth - start]?.uri, SONG_URI) : uri;
+
+    if (song) uris.push(song);
+  }
+
   if (uris.length) return { start: { uris, name: 'Albums' } };
   const sets = some(albums.map(album => uriOf(album?.uri, SET_URI)));
 
@@ -319,9 +351,12 @@ const YOURS = {
     const answer = await spotifyAsk('GET', `/v1/me/tracks?limit=${PAGE}&offset=${from}`);
     const { items, next } = paged(answer, from);
 
+    const total = whole(answer?.total, MANY);
+
     return {
       title: 'Liked songs',
-      sub: songs(whole(answer?.total, MANY)),
+      sub: songs(total),
+      total,
       songs: some(items.map(one => songOf(one.track))),
       next,
     };
@@ -380,7 +415,7 @@ const OPENS = {
         .filter(Boolean)
         .join(' · '),
       art: coverKey(album?.images, 160),
-      saved: saved ? saved[0] === true : null,
+      saved: Array.isArray(saved) ? saved[0] === true : null,
       songs: some(items.map(item => songOf(item, album))),
       next,
     };

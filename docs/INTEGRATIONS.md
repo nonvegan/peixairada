@@ -3,7 +3,9 @@
 * **Music is a remote** (`server/music.mjs`): Spotify's Web API (its token in `<state dir>/spotify-token`, 0600) or YouTube Music
   by MPRIS or the pane's tab, asked only while a page listens. **Every field a source says goes through
   `music-said.mjs`**; covers only from `COVER_HOSTS`. The library is read when asked (`music-library.mjs`). No control
-  is drawn twice (`stripHas`). → `music*.test.mjs`, `music-*.mjs`
+  is drawn twice (`stripHas`). Whose music it is has a number (`turn`): what was asked before it moved is `late`. A slider
+  says what it was held over (`track`, `device`; `moved` when another); settings go one by one (`musicSet`).
+  → `music*.test.mjs`, `music-*.mjs`
 * **The car** (`server/car/`, `setup.car`): a Tesla, by its owner's app. **A reading never wakes it**: Tesla's copy,
   the car itself only when `worthAsking` or ↻, paced by the month's dollars (`paceWait`); a wake is a press's, asked
   first, once. Each call by itself is counted before it goes and held to what is left (`onSpend`, `mayRead`); a count that cannot be kept stops them. What a reading did not say is not stored (`noteRead`). **Its place, VIN, tokens and keys stay on the server**, out of Tesla's own errors too (`carWords`);

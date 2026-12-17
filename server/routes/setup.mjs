@@ -134,6 +134,12 @@ export async function setupRoutes(req, res, url, path) {
       delete body.carSet;
     }
 
+    // and the music's
+    if (body.musicSet && typeof body.musicSet === 'object') {
+      body.music = { ...(setup.music || {}), ...body.musicSet };
+      delete body.musicSet;
+    }
+
     const result = cleanSetup(body, true, toMake);
 
     if (result.error) return json(res, 400, { error: result.error });

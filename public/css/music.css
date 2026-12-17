@@ -606,8 +606,10 @@
 #musicp .mdevs {
   display: grid;
   gap: 2px;
+  max-height: min(172px, 25vh); /* six of them: the card above the rows does not give way */
   margin: 8px 0 0;
   padding: 0;
+  overflow-y: auto;
   list-style: none;
 }
 #musicp .mdv {
