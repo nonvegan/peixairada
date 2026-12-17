@@ -13,7 +13,12 @@ import { agentFiles, agentNoteLine, makeFixture } from '../fixture.mjs';
 import { tmpDir } from '../../lib/testserver.mjs';
 import { ANIM_RULES } from '../../lib/animcheck.mjs';
 
-export const meta = { realMotion: true, server: true, fixture: 'auto', prefs: { cards: 'compact', lanesShut: [] } };
+export const meta = {
+  realMotion: true,
+  server: true,
+  fixture: 'auto',
+  prefs: { space: true, cards: 'compact', lanesShut: [] },
+};
 const MIN = 60_000;
 
 export default async function (ctx) {
@@ -205,10 +210,19 @@ export default async function (ctx) {
     ctx.assert.equal(
       await ctx.evaluate(`!!document.querySelector('#main.space') || !document.querySelector('#space').hidden`),
       false,
-      'off at first',
+      'a previously open layout cannot bypass the new opt-in',
     );
 
-    // on, by its switch in Settings › Space (it has no button): no chat open, Space takes the column
+    const disabled = () =>
+      ctx.evaluate(`[
+      peix.prefs().spaceEnabled, peix.prefs().space, peixKey('KeyX'),
+      document.querySelector('#rail [data-rail="space"]').hidden,
+      document.querySelector('#spaceOn').disabled, document.querySelector('#skyOn').disabled,
+      document.querySelector('#space').hidden
+    ]`);
+
+    ctx.assert.deepEqual(await disabled(), [false, false, false, true, true, true, true]);
+    await ctx.evaluate(`document.querySelector('#spaceEnabled').click()`);
     await ctx.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'dark' }] });
     await ctx.evaluate(`document.querySelector('#spaceOn').click()`);
 
@@ -410,6 +424,7 @@ export default async function (ctx) {
     ctx.assert.deepEqual(
       out.pane,
       [
+        'Enable Space',
         'Space in the list’s place',
         'Night sky',
         'Twinkling',
@@ -1030,6 +1045,8 @@ export default async function (ctx) {
     );
 
     await ctx.shot('space-chat-light');
+    await ctx.evaluate(`document.querySelector('#spaceEnabled').click()`);
+    ctx.assert.deepEqual(await disabled(), [false, false, false, true, true, true, true]);
     return out;
   } finally {
     for (const child of sleeps) child.kill();

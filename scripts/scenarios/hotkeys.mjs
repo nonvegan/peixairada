@@ -515,7 +515,7 @@ export default async function (ctx) {
     'In a page',
   ]);
 
-  ctx.assert.deepEqual(out.cog.slice(0, 27), [
+  ctx.assert.deepEqual(out.cog.slice(0, 26), [
     '⌥⌘K',
     '⌥⌘L',
     '⌥⌘P',
@@ -523,7 +523,6 @@ export default async function (ctx) {
     '⌥⌘O',
     '⌥⌘↑↓',
     '⌥⌘U',
-    '⌥⌘X',
     '⌥⌘A',
     '⌥⌘Z', // Loops (2026-12-14)
     '⌥⌘Y', // PRs (2026-12-14)

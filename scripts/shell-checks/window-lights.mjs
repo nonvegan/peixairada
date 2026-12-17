@@ -63,7 +63,7 @@ export default async function (ctx) {
     }
   };
 
-  await ctx.board();
+  await ctx.board({ spaceEnabled: true });
   await ctx.openChat(plain.id);
   const { win, at } = await placed('a window');
 

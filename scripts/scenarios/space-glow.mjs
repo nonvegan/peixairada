@@ -10,7 +10,15 @@ export const meta = {
   realMotion: true,
   server: true,
   fixture: 'auto',
-  prefs: { space: true, spOff: [], cards: 'compact', spVisits: false, skinFollow: false, look: 'dark' },
+  prefs: {
+    spaceEnabled: true,
+    space: true,
+    spOff: [],
+    cards: 'compact',
+    spVisits: false,
+    skinFollow: false,
+    look: 'dark',
+  },
 };
 
 export default async function (ctx) {

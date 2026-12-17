@@ -4,7 +4,7 @@
 // asks for it —, level with them, in a wide window and the smallest. A press on the top row is the title bar's
 // (`{type: 'bar', clicks}`) wherever it is on no control and no word; beside a chat's title too, a double-click on its words
 // still renaming it. The bridge faked as window-title.mjs fakes it; the shell's side is shell-checks/window-lights.mjs.
-export const meta = { server: true, fixture: 'auto', prefs: { cards: 'compact', cardsEven: true } };
+export const meta = { server: true, fixture: 'auto', prefs: { spaceEnabled: true, cards: 'compact', cardsEven: true } };
 
 const WIDE = 60; // the three lights' size as macOS 27 lays them out (the shell says)
 const TALL = 14;

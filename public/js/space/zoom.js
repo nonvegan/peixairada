@@ -57,11 +57,26 @@ function applySpace() {
   emit('place:changed');
   $('#space').hidden = $('#spdiv').hidden = !on;
   main.style.setProperty('--sp', String(Math.min(0.9, Math.max(0.05, Number(prefs.spaceAt) || 0.52)))); // CSS holds the floors: one tile, the chat's
+  $('#spaceEnabled').checked = prefs.spaceEnabled;
   $('#spaceOn').checked = on;
+
+  for (const control of document.querySelectorAll('#spSpace input, #spSpace select')) {
+    if (control.id === 'spaceEnabled') continue;
+    control.closest('.srow').toggleAttribute('hidden', !prefs.spaceEnabled);
+    control.toggleAttribute('disabled', !prefs.spaceEnabled);
+  }
+
+  for (const group of document.querySelectorAll('#spSpace .sgrp')) {
+    group.toggleAttribute('hidden', !prefs.spaceEnabled && !group.contains($('#spaceEnabled')));
+  }
+
   clearInterval(sp.timer);
   sp.timer = on ? setInterval(spSoon, 5000) : 0;
 
   if (!on) {
+    cancelAnimationFrame(sp.raf);
+    sp.raf = 0;
+    for (const key of sp.open.keys()) spShut(key);
     spAskClose();
     sweepMinis(sp.minis, true);
     clearInterval(sp.askT);
@@ -84,6 +99,8 @@ function applySpace() {
 }
 
 function spToggle() {
+  if (!prefs.spaceEnabled) return;
+
   if (!prefs.space) placeShut('space'); // one place at a time
 
   prefs.space = !prefs.space;
@@ -123,7 +140,7 @@ function spLook() {
     const say = element.querySelector('small');
 
     element.classList.toggle('off', !sky);
-    $(box).disabled = !sky;
+    $(box).disabled = !prefs.spaceEnabled || !sky;
     say.textContent = sky ? say.dataset.d : say.dataset.off;
   }
 }
@@ -312,7 +329,14 @@ function spVisit(now = false) {
   spVisit();
 }
 
-// Settings › Space's first switch; the rail's (rail.js) and ⌥⌘X are the others
+$('#spaceEnabled').addEventListener('change', event => {
+  prefs.spaceEnabled = event.target.checked;
+  if (!prefs.spaceEnabled) prefs.space = false;
+  savePrefs();
+  applySpace();
+  if ($('#settings').open) settingsFind();
+});
+
 $('#spaceOn').addEventListener('change', event => {
   if (event.target.checked !== !!prefs.space) spToggle();
 });

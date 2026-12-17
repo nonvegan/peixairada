@@ -52,7 +52,12 @@ writeFileSync(
 writeFileSync(config, JSON.stringify({ roots: [{ dir: box, org: 'acme' }], plugins: [join(box, 'plugins')] }));
 const fixture = makeFixture(join(box, 'claude'), [{ cwd: work, title: 'A chat', prompt: 'hi', reply: 'Hi.' }]);
 
-export const meta = { server: true, fixture: fixture.dir, env: { CONFIG_FILE: config } };
+export const meta = {
+  server: true,
+  fixture: fixture.dir,
+  prefs: { spaceEnabled: true }, // its switch on the rail: the rail as full as it gets, and where the group's room ends
+  env: { CONFIG_FILE: config },
+};
 
 export default async function (ctx) {
   const out = {};

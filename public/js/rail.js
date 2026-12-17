@@ -16,7 +16,7 @@ const railIcon = paths =>
 // places (PLACES: PRs, Skills, Loops) come between Chats and Find, in the order they registered (railPlaces).
 const RAIL = [
   [
-    'Chats — every chat of every project, by state, and from Home the chat you left; Space’s nodes when it has the list’s place',
+    'Chats — every chat of every project, by state, and from Home the chat you left',
     '<path d="M2.500 4h11M2.500 8h11M2.500 12h7"/>',
     '',
     '',
@@ -50,7 +50,7 @@ const RAIL_FOOT = [
 // Space's switch (2026-12-14; Settings › Space's and ⌥⌘X alone for two days): over the list's, whose place Space takes,
 // so one of the two is pressed, or neither with the list hidden. Experimental, and it says so: in its name and by the
 // flask in its corner.
-const RAIL_SPACE = `<button type="button" data-rail="space" aria-pressed="false" title="Space — experimental: every chat as a node of its agents, in the list’s place · ⌥⌘X" aria-label="Space, experimental">${railIcon('<circle cx="8" cy="8" r="2.400"/><ellipse cx="8" cy="8" rx="6.500" ry="3" transform="rotate(-28 8 8)"/>')}<svg class="rexp" viewBox="0 0 8 8" aria-hidden="true"><path d="M3 .500h2M3.400 .500v2.300L1.200 7a.350.350 0 0 0 .300.500h5a.350.350 0 0 0 .300-.500L4.600 2.800V.500"/></svg></button>`;
+const RAIL_SPACE = `<button type="button" data-rail="space" hidden aria-pressed="false" title="Space — experimental: every chat as a node of its agents, in the list’s place · ⌥⌘X" aria-label="Space, experimental">${railIcon('<circle cx="8" cy="8" r="2.400"/><ellipse cx="8" cy="8" rx="6.500" ry="3" transform="rotate(-28 8 8)"/>')}<svg class="rexp" viewBox="0 0 8 8" aria-hidden="true"><path d="M3 .500h2M3.400 .500v2.300L1.200 7a.350.350 0 0 0 .300.500h5a.350.350 0 0 0 .300-.500L4.600 2.800V.500"/></svg></button>`;
 
 // The list's switch (⌥⌘B), the column it shows and hides at the rail's side; the open chat's properties have theirs at
 // the chat header's right end, over their column (propsCtl, 2026-12-14).
@@ -243,7 +243,10 @@ function drawRail() {
       .join(''),
   );
 
-  document.querySelector('#rail [data-rail="space"]').setAttribute('aria-pressed', String(!!prefs.space));
+  const spaceButton = $('#rail [data-rail="space"]');
+
+  spaceButton.hidden = !prefs.spaceEnabled;
+  spaceButton.setAttribute('aria-pressed', String(!!prefs.space));
 
   document
     .querySelector('#rail [data-rail="list"]')

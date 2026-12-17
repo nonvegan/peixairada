@@ -39,7 +39,7 @@ const toggleRows = () => [
     on: () => state.awake.lid,
     flip: () => state.lidAsking || setAwake({ lid: !state.awake.lid }),
   },
-  ...SWITCHES.map(([el, name]) => ({
+  ...SWITCHES.filter(([el]) => !$(`#${el}`).closest('#spSpace') || prefs.spaceEnabled).map(([el, name]) => ({
     kind: 'toggle',
     id: `tg:${el}`,
     name,
@@ -118,12 +118,16 @@ const actionRows = () => {
     { name: 'Take the tour', sub: ' — the board’s main parts, one at a time', fn: tourStart },
     { name: 'What’s new', sub: ` — ${NEWS.name}, four examples`, fn: () => newsOpen(0) },
     { name: 'Release notes', sub: ' — what the newest releases brought', fn: relNotesOpen },
-    {
-      name: prefs.space ? 'Leave Space' : 'Space — every chat as a node of its agents',
-      sub: ' · experimental',
-      hint: '⌥⌘X',
-      fn: spToggle,
-    },
+    ...(prefs.spaceEnabled
+      ? [
+          {
+            name: prefs.space ? 'Leave Space' : 'Space — every chat as a node of its agents',
+            sub: ' · experimental',
+            hint: '⌥⌘X',
+            fn: spToggle,
+          },
+        ]
+      : []),
     { name: skillsOn() ? 'Leave Skills' : 'Skills — every skill your chats can reach', hint: '⌥⌘A', fn: skillsToggle },
     { name: loopsOn() ? 'Leave Loops' : 'Loops — every loop on this Mac', hint: '⌥⌘Z', fn: loopsToggle },
     { name: prsOn() ? 'Leave PRs' : 'PRs — what waits on you on GitHub', hint: '⌥⌘Y', fn: prsToggle },
@@ -322,7 +326,7 @@ const LAUNCH_MENU = () => {
     { name: 'What’s new', hint: NEWS.name, icon: '✦', go: () => newsOpen(0), leaf: true },
     { name: 'Release notes', hint: 'the newest', icon: '✦', go: relNotesOpen, leaf: true },
     { name: 'Home', hint: '⌥⌘0', icon: '⌂', go: hotHome, leaf: true },
-    { name: 'Space', hint: '⌥⌘X', icon: '◎', go: spToggle, leaf: true },
+    ...(prefs.spaceEnabled ? [{ name: 'Space', hint: '⌥⌘X', icon: '◎', go: spToggle, leaf: true }] : []),
     { name: 'Skills', hint: '⌥⌘A', icon: ICON.book, go: skillsToggle, leaf: true },
     { name: 'Loops', hint: '⌥⌘Z', icon: '↻', go: loopsToggle, leaf: true },
     ...PLACES.filter(spec => spec.launcher).map(spec => ({
@@ -752,7 +756,9 @@ function keysOpen() {
   if (dlg.open) return;
   if (inApp) post({ type: 'focus' });
 
-  $('#ksbody').innerHTML = keysHtml(KEYS, ([press, , does, more, , id]) => {
+  const rows = KEYS.filter(entry => prefs.spaceEnabled || !entry[4].includes('alt:KeyX'));
+
+  $('#ksbody').innerHTML = keysHtml(rows, ([press, , does, more, , id]) => {
     const keyNote = keyNotes[id] || {};
     const tip = keyNote.title || more;
 
@@ -913,13 +919,15 @@ const CHOICEKEYS = {
 // ⌘D ⇧⌘D are ever the board's (2026-12-10, iTerm's split), but in VS Code Web, whose own they stay (Keys.swift). ⌃ and a
 // digit with no row to press, or no such choice in it, is whoever's has the keys.
 const keyLive = (code, mods) =>
-  mods === 'ctrlonly'
-    ? !!choiceAt(Number(code.slice(-1)) - 1)
-    : mods === 'ctrlalt'
-      ? tilesOn(state.sessions.get(state.current))
-      : mods === 'shift' && (code === 'ArrowLeft' || code === 'ArrowRight')
-        ? tileKeysOn()
-        : true;
+  mods === 'altcmd' && code === 'KeyX'
+    ? prefs.spaceEnabled
+    : mods === 'ctrlonly'
+      ? !!choiceAt(Number(code.slice(-1)) - 1)
+      : mods === 'ctrlalt'
+        ? tilesOn(state.sessions.get(state.current))
+        : mods === 'shift' && (code === 'ArrowLeft' || code === 'ArrowRight')
+          ? tileKeysOn()
+          : true;
 
 // …and the app's forwarder knows which (`tiles`, Keys.swift): `on` the chat's tiles about (tilesOn), `arrows` ⌥⌘⇧←→
 // while they move a tile (2026-11-26: tileKeysOn — the column split too, else a pane page keeps them). Posted on a

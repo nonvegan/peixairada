@@ -245,6 +245,7 @@ const state = {
 };
 
 const prefs = {
+  spaceEnabled: false,
   space: false,
   spaceAt: 0.52,
   spZoom: 1,
@@ -371,6 +372,7 @@ try {
 const prefsGone = Object.keys(prefs).filter(key => !PREF_KEYS.has(key));
 
 for (const key of prefsGone) delete prefs[key];
+if (prefs.spaceEnabled !== true) prefs.space = prefs.spaceEnabled = false;
 if (!Array.isArray(prefs.lanesShut)) prefs.lanesShut = ['done', 'idle', 'snoozed'];
 if (!Array.isArray(prefs.cardPartsOff)) prefs.cardPartsOff = [];
 if (!Array.isArray(prefs.railOff)) prefs.railOff = [];
