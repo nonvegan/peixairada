@@ -26,7 +26,7 @@ export const meta = {
   server: true,
   fixture: 'auto',
   env: { JIRA_API_TOKEN: jira.token },
-  prefs: { space: true, spOff: [], cards: 'compact', spVisits: false },
+  prefs: { spaceEnabled: true, space: true, spOff: [], cards: 'compact', spVisits: false },
 };
 
 export default async function (ctx) {

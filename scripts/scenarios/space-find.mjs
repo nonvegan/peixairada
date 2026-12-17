@@ -78,7 +78,7 @@ writeFileSync(
 export const meta = {
   server: true,
   fixture: 'auto',
-  prefs: { space: true, cards: 'compact' },
+  prefs: { spaceEnabled: true, space: true, cards: 'compact' },
   env: {
     GH_BIN: fileURLToPath(new URL('../fakes/fakegh.mjs', import.meta.url)),
     FAKEGH_PRS: file,

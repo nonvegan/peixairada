@@ -2,7 +2,7 @@
 // (peixLights), the page says where (`{type: 'lights', x, y}`) and makes room — the lights in the corner, the list's bar moved along it; the list hidden, the toolbar's left; Space, its bar's —, and a press
 // on the row's bare ground is the title bar's (`{type: 'bar', clicks}`), a press on a control the control's. The bridge
 // faked as window-title.mjs fakes it; the shell's side is shell-checks/window-lights.mjs.
-export const meta = { server: true, fixture: 'auto', prefs: { cards: 'compact', cardsEven: true } };
+export const meta = { server: true, fixture: 'auto', prefs: { spaceEnabled: true, cards: 'compact', cardsEven: true } };
 
 const WIDE = 60; // the three lights' size, about as macOS 27 lays them out (the shell says)
 const TALL = 14;

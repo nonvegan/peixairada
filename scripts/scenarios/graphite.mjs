@@ -48,6 +48,8 @@ export default async function (ctx) {
         `[...document.querySelectorAll('#rail > button:not([hidden])')].map(button => (button.dataset.tip ?? button.title).split(' ·')[0].split(' —')[0])`,
       );
 
+    await press('#spaceEnabled');
+
     ctx.assert.deepEqual(await railNames(), [
       'Home', // the fish on top (2026-12-16; About until then)
       'Chats',

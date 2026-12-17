@@ -11,7 +11,7 @@
 import { spawn } from 'node:child_process';
 import { makeFixture, toolLines } from '../fixture.mjs';
 
-export const meta = { server: true, fixture: 'auto', prefs: { space: true, cards: 'compact' } };
+export const meta = { server: true, fixture: 'auto', prefs: { spaceEnabled: true, space: true, cards: 'compact' } };
 
 const ESC = '\x1b';
 

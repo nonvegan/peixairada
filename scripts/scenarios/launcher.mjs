@@ -62,7 +62,7 @@ export default async function (ctx) {
   await ctx.key('KeyL');
 
   await ctx.waitFor(
-    `document.querySelector('#pick').open && document.querySelectorAll('#picklist .pkrow.menu').length === 15`,
+    `document.querySelector('#pick').open && document.querySelectorAll('#picklist .pkrow.menu').length === 14`,
     { what: 'the launcher’s menu' },
   );
 
@@ -82,7 +82,6 @@ export default async function (ctx) {
       'What’s new',
       'Release notes',
       'Home',
-      'Space',
       'Skills',
       'Loops',
       'About peixAIrada',
@@ -136,6 +135,7 @@ export default async function (ctx) {
     { what: 'the switches' },
   );
 
+  ctx.assert.ok(!(await rows()).some(row => row.text.startsWith('Space’')));
   const sounds = (await rows()).findIndex(row => row.text === 'Sounds');
 
   for (let press = 0; press < sounds; press++) await key('ArrowDown');
@@ -158,7 +158,7 @@ export default async function (ctx) {
   await key('Enter');
   await ctx.waitFor(`window.peix.prefs().sounds === false`, { what: 'and off again' });
   await key('ArrowLeft');
-  await ctx.waitFor(`document.querySelectorAll('#picklist .pkrow.menu').length === 15`, { what: 'back on the menu' });
+  await ctx.waitFor(`document.querySelectorAll('#picklist .pkrow.menu').length === 14`, { what: 'back on the menu' });
 
   // # the PR by its number
   await ctx.fill('#pickq', '#57');
