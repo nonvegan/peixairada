@@ -90,6 +90,156 @@
               }
             }
           ]
+        },
+        {
+          "image-name": "lower-bubble.svg",
+          "name": "lower-bubble",
+          "glass": false,
+          "fill-specializations": [
+            {
+              "value": {
+                "linear-gradient": [
+                  "srgb:1.0000,1.0000,1.0000,1.0000",
+                  "srgb:0.8667,0.8667,0.8784,1.0000"
+                ],
+                "orientation": {
+                  "start": {
+                    "x": 0.5,
+                    "y": 0.16
+                  },
+                  "stop": {
+                    "x": 0.5,
+                    "y": 1
+                  }
+                }
+              }
+            },
+            {
+              "appearance": "dark",
+              "value": {
+                "linear-gradient": [
+                  "srgb:1.0000,0.5900,0.3600,1.0000",
+                  "srgb:0.9450,0.3700,0.1800,1.0000"
+                ],
+                "orientation": {
+                  "start": {
+                    "x": 0.5,
+                    "y": 0.16
+                  },
+                  "stop": {
+                    "x": 0.5,
+                    "y": 1
+                  }
+                }
+              }
+            },
+            {
+              "appearance": "tinted",
+              "value": {
+                "solid": "srgb:1.0000,1.0000,1.0000,1.0000"
+              }
+            }
+          ]
+        },
+        {
+          "image-name": "middle-bubble.svg",
+          "name": "middle-bubble",
+          "glass": false,
+          "fill-specializations": [
+            {
+              "value": {
+                "linear-gradient": [
+                  "srgb:1.0000,1.0000,1.0000,1.0000",
+                  "srgb:0.8667,0.8667,0.8784,1.0000"
+                ],
+                "orientation": {
+                  "start": {
+                    "x": 0.5,
+                    "y": 0.16
+                  },
+                  "stop": {
+                    "x": 0.5,
+                    "y": 1
+                  }
+                }
+              }
+            },
+            {
+              "appearance": "dark",
+              "value": {
+                "linear-gradient": [
+                  "srgb:1.0000,0.5900,0.3600,1.0000",
+                  "srgb:0.9450,0.3700,0.1800,1.0000"
+                ],
+                "orientation": {
+                  "start": {
+                    "x": 0.5,
+                    "y": 0.16
+                  },
+                  "stop": {
+                    "x": 0.5,
+                    "y": 1
+                  }
+                }
+              }
+            },
+            {
+              "appearance": "tinted",
+              "value": {
+                "solid": "srgb:1.0000,1.0000,1.0000,1.0000"
+              }
+            }
+          ]
+        },
+        {
+          "image-name": "upper-bubble.svg",
+          "name": "upper-bubble",
+          "glass": false,
+          "fill-specializations": [
+            {
+              "value": {
+                "linear-gradient": [
+                  "srgb:1.0000,1.0000,1.0000,1.0000",
+                  "srgb:0.8667,0.8667,0.8784,1.0000"
+                ],
+                "orientation": {
+                  "start": {
+                    "x": 0.5,
+                    "y": 0.16
+                  },
+                  "stop": {
+                    "x": 0.5,
+                    "y": 1
+                  }
+                }
+              }
+            },
+            {
+              "appearance": "dark",
+              "value": {
+                "linear-gradient": [
+                  "srgb:1.0000,0.5900,0.3600,1.0000",
+                  "srgb:0.9450,0.3700,0.1800,1.0000"
+                ],
+                "orientation": {
+                  "start": {
+                    "x": 0.5,
+                    "y": 0.16
+                  },
+                  "stop": {
+                    "x": 0.5,
+                    "y": 1
+                  }
+                }
+              }
+            },
+            {
+              "appearance": "tinted",
+              "value": {
+                "solid": "srgb:1.0000,1.0000,1.0000,1.0000"
+              }
+            }
+          ]
         }
       ],
       "shadow": {
