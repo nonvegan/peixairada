@@ -255,7 +255,7 @@ The dated log this file replaced (2026-09-19 to 2026-12-07) is in git: `git show
   mark, the agent, a mute, a message. A tie to another chat has no word on the card (its menu, ···, rows).
 - (2026-12-18) A card draws four PR squares at most, then +N, and numbers only a lone PR its line doesn't name. A
   merged or closed PR leaves them a day after GitHub's last update (2026-12-07); a chat keeps its newest.
-- (2026-12-17) A new reply marks the card's edge, never its glyph: a pip on the pie was too small to read.
+- (2026-12-17) A new reply marks the card’s edge. Its glyph stays clear.
 - (2026-12-16) Pinned is a filter, never a section of the list: one order for the list, its lanes'. A pinned chat leads
   its lane in your order (2026-12-17), its pin filled over its glyph, no line under the run (tried); the list bar's pin,
   ⌥⌘U and + Filter's *Pinned only* show the pinned alone, in your order, holding nothing. Picked over a section under
