@@ -116,7 +116,7 @@ function termGpuSay() {
 $('#termGpu').addEventListener('change', event => {
   prefs.termGpu = event.target.checked;
   savePrefs();
-  termFontSay(); // its prompt's arrows
+  termPreview();
 
   for (const tm of terms) {
     tm.gpuLost = false;

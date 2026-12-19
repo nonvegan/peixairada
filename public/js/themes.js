@@ -586,7 +586,7 @@ applySkin();
 
 /** What is drawn on a canvas, which reads no CSS, in the tokens worn: the terminals, and the pond of PRs. */
 const retheme = () => {
-  for (const tm of [...terms, ...sp.minis.values()]) if (tm.xt) tm.xt.options.theme = xtTheme();
+  for (const tm of [...terms, ...sp.minis.values(), tf.prev]) if (tm?.xt) tm.xt.options.theme = xtTheme();
   terms.forEach(sayLook);
   pondInks(); // PRs' water too
 };

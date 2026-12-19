@@ -2,7 +2,8 @@
 // font, a switch each. What this keeps honest: the icons' font is here before a drawer draws one, so each icon is its own
 // drawing and not the one box a font without them draws; Powerline's triangle and a full block fill their cell to its
 // edges on the GPU; as text the icons are there too; each switch turns its own off and not the other's, in the drawer
-// already open, its grid as it was, and in the preview under Font; and both outlive a reload.
+// already open, its grid as it was, and in the preview under Font, which is drawn in the drawer's cells; and both
+// outlive a reload.
 export const meta = {
   server: true,
   fake: true,
@@ -90,13 +91,25 @@ export default async function (ctx) {
   await ctx.settle();
   await ctx.shot('gpu');
 
-  // the preview under Font: the drawer's stack, and its arrows drawn only where xterm draws them
+  // the preview under Font (an xterm of its own since 2026-12-17): the drawer's stack, its glyphs, its renderer, its cell
   const preview = () =>
     ctx.evaluate(
-      `(box => ({ icons: box.style.fontFamily.includes('Peix Icons'), arrows: box.querySelectorAll('.tfarrow').length }))(document.querySelector('#termFontPrev'))`,
+      `(({ xt, gpu }) => ({ icons: xt.options.fontFamily.includes('Peix Icons'), glyphs: xt.options.customGlyphs, gpu: !!gpu }))(window.peix.preview())`,
     );
 
-  ctx.assert.deepEqual(await preview(), { icons: true, arrows: 4 }, 'the preview with both');
+  const cellOf = of => `JSON.stringify(${of}._core._renderService.dimensions.device.cell)`;
+
+  await ctx.evaluate(`document.querySelector('#rail [data-code="Comma"]').click()`);
+  await ctx.waitFor(`!!window.peix.preview()?.gpu`, { what: 'the preview, on the GPU' });
+  ctx.assert.deepEqual(await preview(), { icons: true, glyphs: true, gpu: true }, 'the preview with both');
+
+  ctx.assert.equal(
+    await ctx.evaluate(cellOf('window.peix.preview().xt')),
+    await ctx.evaluate(cellOf('window.peix.xt(1)')),
+    "the preview's cell the drawer's",
+  );
+
+  await ctx.shot('preview');
 
   // as text: the same stack, the same icons
   await flip('termGpu');
@@ -105,7 +118,7 @@ export default async function (ctx) {
 
   ctx.assert.equal((await ctx.peix('gpus()'))[1], false, 'as text');
   ctx.assert.equal((await options()).fontFamily, on.fontFamily, 'in the same stack');
-  ctx.assert.deepEqual(await preview(), { icons: true, arrows: 0 }, 'the preview’s arrows the font’s');
+  ctx.assert.deepEqual(await preview(), { icons: true, glyphs: true, gpu: false }, 'the preview as text too');
 
   await flip('termGpu');
   await ctx.settle();
@@ -119,13 +132,13 @@ export default async function (ctx) {
   await ctx.settle();
   ctx.assert.deepEqual(await cells(), grid, 'the same cells');
   await ctx.shot('glyphs-only');
-  ctx.assert.deepEqual(await preview(), { icons: false, arrows: 4 }, 'the preview without the icons');
+  ctx.assert.deepEqual(await preview(), { icons: false, glyphs: true, gpu: true }, 'the preview without the icons');
   ctx.assert.deepEqual(where(await draw(['█', '\ue0b0'])), where([block, triangle]), 'the shapes as before');
 
   // the shapes off too, then the icons on alone
   await flip('termGlyphs');
   ctx.assert.equal((await options()).customGlyphs, false, 'xterm draws none itself');
-  ctx.assert.deepEqual(await preview(), { icons: false, arrows: 0 }, 'the preview with neither');
+  ctx.assert.deepEqual(await preview(), { icons: false, glyphs: false, gpu: true }, 'the preview with neither');
   await flip('termIcons');
   await ctx.waitFor(`window.peix.xt(1).options.fontFamily.includes('Peix Icons')`, { what: 'the stack with them' });
   ctx.assert.equal((await options()).customGlyphs, false, 'the shapes left off');
