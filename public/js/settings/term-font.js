@@ -3,9 +3,9 @@
 // font picked here goes first and the stack stays behind it, for what it lacks. The list is what this computer has of
 // the monospace fonts people use — a page cannot list them, so each is looked for (fontsHere) — and, where the browser
 // lets a page ask (Chrome's queryLocalFonts, a prompt the first time), every family it has; else a name typed. Under the
-// row a few lines of a terminal — a Powerline prompt with its icons (2026-12-15, the switches below it shown in it), a
-// diff, the cursor — in the font and the theme's terminal colours show it as a drawer would; its line names no glyphs
-// (2026-11-29). Every drawer and tile takes a change at once, refitted.
+// row a small terminal shows it, an xterm of its own drawn as the drawers are (2026-12-17, termPreview): a Powerline
+// prompt with its icons, a diff in a box, the cursor; its line names no glyphs (2026-11-29). Every drawer and tile takes
+// a change at once, refitted.
 const TERM_STACK = 'ui-monospace, SFMono-Regular, Menlo, monospace';
 
 // None of those has what a prompt draws its segments and icons with (the private-use area): boxes, till a patched font was
@@ -69,22 +69,13 @@ const TERM_FONTS = [
 ];
 
 const tf = {
+  prev: /** @type {{ xt: import('@xterm/xterm').Terminal, gpu: any } | null} */ (null), // the terminal under the row
   found: null,
   all: null,
   worn: '', // the family whose files were last asked for
   faces: /** @type {FontFace[]} */ ([]), // …and its faces, registered
   unfiled: false, // no file of it came: the canvases do without
   loading: /** @type {Promise<void> | null} */ (null), // a font on its way: a drawer attached meanwhile waits for it
-};
-
-// xterm's own colours, which the drawer wears in a half with no sixteen of its own (Graphite's light one)
-const XT_OWN = {
-  red: '#cd3131',
-  green: '#0dbc79',
-  yellow: '#e5e510',
-  blue: '#2472c8',
-  cyan: '#11a8cd',
-  brightBlack: '#666666',
 };
 
 /** A family's name as it may stand in a stack: letters, digits, spaces and the few marks names carry, nothing that
@@ -214,11 +205,92 @@ function termFontFill(look = true) {
   $('#termFont').value = worn;
 }
 
-/** The line under Font, and the terminal under its row: a prompt, a diff and the cursor, in the font, the drawer's
- *  size and the theme's terminal colours. The line names no glyphs (2026-11-29). */
+/** What the terminal under the row says: a prompt, a diff in a box, the prompt again and the cursor. The segments are
+ *  their colour inverted, so their words are the ground's own in either half. The first code is the alternate screen's:
+ *  xterm draws no cursor before a focus, which this one never has, but there. */
+function previewText() {
+  const sgr = (codes, text) => `\x1b[${codes}m${text}\x1b[0m`;
+  const WIDE = 25; // the box, between its sides
+
+  const prompt = `${
+    sgr('34;7', ' \uf07b ~/peixairada ') + sgr('34;42', '\ue0b0') + sgr('32;7', ' \ue0a0 main ') + sgr('32', '\ue0b0')
+  } `;
+
+  const side = sgr('90', '│');
+  const row = (codes, text) => side + sgr(codes, ` ${text}`.padEnd(WIDE)) + side;
+  const hunk = '@@ -1 +1 @@';
+
+  return `\x1b[?1049h\x1b[H${[
+    `${prompt}${sgr('33', 'git')} diff ${sgr('90', '-w')}`,
+    sgr('90', '╭─ ') + sgr('36', hunk) + sgr('90', ` ${'─'.repeat(WIDE - hunk.length - 3)}╮`),
+    row('31', '-  let foobar = 10;'),
+    row('32', '+  const foobar = 10;'),
+    sgr('90', `╰${'─'.repeat(WIDE)}╯`),
+    prompt,
+  ].join('\r\n')}`;
+}
+
+/** The terminal under Font's row (2026-12-17): a real one, with no process behind it. It was markup with the arrows cut by
+ *  CSS, in rows a fifth lower than a drawer's and off the device's pixels, where Built-in glyphs made no difference one
+ *  could see. Made when the pane first shows — before that there is nothing to measure — and kept; then it takes the
+ *  drawers' options, and their renderer. Its context on the GPU is one more than GPU_MAX, under WebKit's 16. */
+function termPreview() {
+  const box = $('#termFontPrev');
+
+  if (!tf.prev) {
+    if (!box.clientWidth) return;
+
+    const xt = new Terminal({
+      cols: 44,
+      rows: 6,
+      fontFamily: termFontFamily(),
+      fontSize: termFontSize(),
+      customGlyphs: prefs.termGlyphs,
+      lineHeight: 1.1,
+      scrollback: 0,
+      cursorInactiveStyle: 'block',
+      disableStdin: true,
+      theme: xtTheme(),
+    });
+
+    xt.open(box);
+    exactGlyphs(xt);
+    xt.write(previewText());
+    tf.prev = { xt, gpu: null };
+  }
+
+  const { prev } = tf;
+
+  prev.xt.options.theme = xtTheme();
+  prev.xt.options.fontFamily = termFontFamily();
+  prev.xt.options.fontSize = termFontSize();
+  prev.xt.options.customGlyphs = prefs.termGlyphs;
+
+  const on = !!prefs.termGpu && gpuHere();
+
+  const asText = () => {
+    prev.gpu?.dispose(); // xterm draws as text again, with a renderer of its own making
+    prev.gpu = null;
+    exactGlyphs(prev.xt);
+  };
+
+  if (on === !!prev.gpu) return;
+  if (!on) return asText();
+
+  try {
+    const addon = new WebglAddon.WebglAddon();
+
+    addon.onContextLoss(asText); // the GPU again when the pane next shows
+    prev.xt.loadAddon(addon);
+    prev.gpu = addon;
+  } catch (error) {
+    console.warn(`the font's preview on the GPU: ${error.message}`); // the renderer it had stays
+  }
+}
+
+/** The line under Font, and the terminal under its row. The line names no glyphs (2026-11-29). */
 function termFontSay() {
   const worn = fontName(prefs.termFont);
-  const stack = termFontFamily();
 
   $('#termFontSay').textContent = !worn
     ? 'SF Mono or Menlo, else the browser’s monospace'
@@ -228,42 +300,7 @@ function termFontSay() {
         ? `Its file is in neither of the Mac’s Fonts folders — the drawer spaces it as its default`
         : '';
 
-  // the half's sixteen (Graphite's dark one has them), else xterm's
-  const theme = { ...XT_OWN, ...xtTheme() };
-  const ink = (colour, text) => `<span style="color:${colour}">${esc(text)}</span>`;
-  // a segment, and the arrow it ends in: drawn as xterm draws it where it does (Built-in glyphs, on the GPU), else the font's
-  const drawn = prefs.termGlyphs && prefs.termGpu && gpuHere();
-
-  const part = (colour, text) =>
-    `<span class="tfseg" style="color:${theme.background};background:${colour}">${text}</span>`;
-
-  const arrow = (from, to) =>
-    `<span class="tfseg${drawn ? ' tfarrow' : ''}" style="color:${from};background:${to}">\ue0b0</span>`;
-
-  const icon = glyph => `<span class="tfseg tficon">${glyph}</span>`; // a cell wide, as in a drawer, whatever its own
-
-  const prompt = [
-    part(theme.blue, ` ${icon('\uf07b')} ~/peixairada `),
-    arrow(theme.blue, theme.green),
-    part(theme.green, ` ${icon('\ue0a0')} main `),
-    arrow(theme.green, 'transparent'),
-    ' ',
-  ].join('');
-
-  const box = $('#termFontPrev');
-
-  box.style.fontFamily = stack;
-  box.style.fontSize = `${termFontSize()}px`;
-  box.style.color = theme.foreground;
-  box.style.background = theme.background;
-
-  box.innerHTML = [
-    `${prompt}${ink(theme.yellow, 'git')} diff ${ink(theme.brightBlack, '-w')}`,
-    ink(theme.cyan, '@@ -1 +1 @@'),
-    ink(theme.red, '-  let foobar = 10;'),
-    ink(theme.green, '+  const foobar = 10;'),
-    `${prompt}<span style="background:${theme.cursor}"> </span>`,
-  ].join('\n');
+  termPreview();
 }
 
 /** Every drawer and tile in the font now — refitted, its cells another size — once the page has it. */
@@ -287,7 +324,7 @@ function applyTermFont() {
       // All of them off it first: the name can be the one they wear with other glyphs behind it now, and xterm measures
       // — and the GPU's atlas, which the drawers share, is drawn again — only when the name changes.
       for (const wears of [TERM_STACK, family]) {
-        for (const { xt } of [...open, ...minis]) xt.options.fontFamily = wears;
+        for (const { xt } of [...open, ...minis, ...(tf.prev ? [tf.prev] : [])]) xt.options.fontFamily = wears;
       }
 
       for (const tm of open) fitTerm(tm);
@@ -376,6 +413,9 @@ $('#termIcons').addEventListener('change', event => {
   savePrefs();
   applyTermFont();
 });
+
+// Settings opens on its last pane before the dialog shows: the preview is made once its box has a size
+new ResizeObserver(() => tf.prev || termPreview()).observe($('#termFontPrev'));
 
 queueMicrotask(() => {
   termFontFill(false);

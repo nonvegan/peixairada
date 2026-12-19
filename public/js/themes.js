@@ -586,7 +586,7 @@ applySkin();
 
 /** The terminals in the tokens worn: xterm draws on a canvas, and reads no CSS. */
 const retheme = () => {
-  for (const tm of [...terms, ...sp.minis.values()]) if (tm.xt) tm.xt.options.theme = xtTheme();
+  for (const tm of [...terms, ...sp.minis.values(), tf.prev]) if (tm?.xt) tm.xt.options.theme = xtTheme();
 };
 
 const reskin = () => {

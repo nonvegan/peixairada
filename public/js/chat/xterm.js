@@ -761,6 +761,7 @@ window.peix = {
   }, // a drawer's grid, reading no layout: lib/framewatch.mjs reads it every frame (2026-11-05)
   xt: half => terms[half ?? focusG]?.xt ?? null, // a half's xterm itself, live: lib/framewatch.mjs hears it draw
   gpus: () => terms.map(tm => !!tm.gpu), // which of the column's terminals the GPU draws
+  preview: () => tf.prev, // the terminal under Settings › Terminal › Font, its xterm and its GPU
   screen: half => screenRows(terms[half ?? focusG]?.xt),
   /** The whole buffer, scrollback included — what a row that scrolled off the screen went into. */
   links: (lineNumber, half) =>
