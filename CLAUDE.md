@@ -353,7 +353,6 @@ real one, `inClaudeDir` a chat folder inside it. **Never opened:** `sessions/*.k
 * **A drawer shows while the chat runs here**; an idle one ends itself (`DRAWER_IDLE_MS`), never while asking or set to
   wake. A resume brings a cron back (`hasWake`); one nothing runs the
   board types (`tendWakes`). → `{idle-drawer,wakes-kept}.test.mjs`
-* **A drawer's socket waits for its fonts** (`termFontSoon`, `ICON_FONT`). → `term-glyphs.mjs`
 * **The GPU draws the column's terminals (`prefs.termGpu`), never the tiles'**: WebKit keeps 16 WebGL contexts
   (`GPU_MAX`: 8). A resize draws at once. → `term-gpu.mjs`
 * **Nothing reaches a screen while it refits**: the holder waits for `refit`'s `done`; the page draws no frame from a
