@@ -136,7 +136,7 @@ function keyLock(why) {
 
   const dlg = $('#lock');
 
-  if (dlg.open) return;
+  if (dlg.open || dlg.dataset.way === 'asking') return;
   $('#lock .wlogo').innerHTML = appIcon('lock');
 
   $('#lockWhy').textContent =
@@ -146,13 +146,30 @@ function keyLock(why) {
         ? "What answers on the board's port cannot show it holds this page's key — a new key was made, or it is not the board. Nothing was sent to it."
         : '';
 
-  $('#lockGo').hidden = IN_APP;
-  $('#lockApp').hidden = !IN_APP;
-  $('#lockHow').hidden = IN_APP;
-  $('#lockForm').hidden = IN_APP;
   $('#lockSay').textContent = '';
-  dlg.showModal();
+
+  // one way in, one button (2026-12-20): the app reads its key again; a browser has the server open a tab with a
+  // ticket where it can (osascript: a Mac), else takes the key pasted — `lockWay` switches, `Paste it instead` too
+  if (IN_APP) return lockShow('app');
+  dlg.dataset.way = 'asking';
+
+  api('GET', '/api/key/open')
+    .then(({ can }) => lockShow(can ? 'open' : 'paste'))
+    .catch(() => lockShow('paste')); // a server from before the question: the box works on any
+}
+
+/** The lock shown one way: `app`, `open` (a tab with a ticket) or `paste` (the key typed in). */
+function lockShow(way) {
+  const dlg = $('#lock');
+
+  lockWay(way);
+  if (!dlg.open) dlg.showModal();
   repostPane();
+  $(way === 'paste' ? '#lockKey' : way === 'open' ? '#lockGo' : '#lockApp').focus(); // its one button, not the way round
+}
+
+function lockWay(way) {
+  $('#lock').dataset.way = way;
 }
 
 addEventListener('storage', event => {

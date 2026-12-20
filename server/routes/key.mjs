@@ -40,6 +40,11 @@ export async function keyRoutes(req, res, url, path) {
     return json(res, 200, { key: boardKey });
   }
 
+  // whether a tab can be opened with a ticket here (2026-12-20): the lock offers that, else a box for the key pasted
+  if (req.method === 'GET' && path === '/api/key/open') {
+    return json(res, 200, { can: !!findBin('osascript', 'a tab with the key cannot be opened') });
+  }
+
   if (req.method === 'POST' && path === '/api/key/open') {
     // a tab with a ticket, in this Mac's default browser: the key goes to its screen
     if (Date.now() - keyOpenAt < 10_000) return json(res, 429, { error: 'a tab with the key was opened a moment ago' });
