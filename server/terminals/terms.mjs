@@ -6,7 +6,7 @@ import { execFile } from 'node:child_process';
 import { ROOT, STATE_FILE } from '../env.mjs';
 import { claudeBin } from '../bins.mjs';
 import { nodePty } from '../pty.mjs';
-import { pidAlive, procStarts, squash } from '../registry.mjs';
+import { pidAlive, sameStarts } from '../registry.mjs';
 
 // Chatting from the board means running Claude Code itself, not re-implementing its UI: the process
 // is the CLI in a pseudo-terminal, the page shows it through xterm.js, and every feature the TUI has
@@ -118,12 +118,28 @@ export function termSummary(term) {
 export const cleanEnv = () =>
   Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^CLAUDECODE$|^CLAUDE_CODE_/.test(name)));
 
+// A screen for what runs there (2026-12-01): under systemd the server has neither DISPLAY nor WAYLAND_DISPLAY — the user
+// manager starts with none, WSLg's included — so a GUI started from a drawer (sqlitebrowser) found no display. On Linux
+// one that is missing is filled in from the socket that is there: X's :0 (/tmp/.X11-unix/X0) and Wayland's wayland-0
+// in XDG_RUNTIME_DIR. One that is set is kept; a Mac needs neither.
+export function displayEnv(env = process.env, exists = existsSync, platform = process.platform) {
+  if (platform !== 'linux') return {};
+  const out = {};
+
+  if (!env.DISPLAY && exists('/tmp/.X11-unix/X0')) out.DISPLAY = ':0';
+  const run = env.XDG_RUNTIME_DIR || (process.getuid ? `/run/user/${process.getuid()}` : '');
+
+  if (!env.WAYLAND_DISPLAY && run && exists(`${run}/wayland-0`)) out.WAYLAND_DISPLAY = 'wayland-0';
+  return out;
+}
+
 export function termEnv() {
   const env = cleanEnv();
 
   // PEIXAIRADA_DRAWER tells a script that its shell is a drawer (launchd.sh and build.sh check it).
   return {
     ...env,
+    ...displayEnv(env),
     TERM: 'xterm-256color',
     COLORTERM: 'truecolor',
     LANG: env.LANG || 'en_US.UTF-8',
@@ -275,13 +291,13 @@ export const drawerEnv = () => Object.fromEntries(Object.entries(termEnv()).filt
 const TAKEOVER_WAIT_MS = 10_000;
 
 /** Whether `pid` is still the process the registry entry was written by: the entry's procStart is the process's start
- *  as `ps` gives it in UTC and the C locale (procStarts). A dead claude's file lingers until claude's housekeeping, and
+ *  in either of Claude Code's spellings (sameStarts). A dead claude's file lingers until claude's housekeeping, and
  *  its pid can be handed to any other process of yours meanwhile — Done and Take over signalled it, an editor say
  *  (2026-10-03). Asked afresh, never the liveness's kept verdict: a signal follows. An entry without a procStart (an
  *  older claude) is taken at its word. */
 function sameProcess({ pid, procStart }) {
   if (!procStart) return true;
-  return procStarts([pid]).get(Number(pid)) === squash(procStart);
+  return sameStarts([{ pid, procStart }])[0];
 }
 
 /** A background session's job (2026-11-04): what `claude attach` and `claude stop` take, as the registry names it. */

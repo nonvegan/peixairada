@@ -58,7 +58,7 @@ for name in $(node lib/app-icon.mjs --all); do
     { echo "mac/icon/$name/AppIcon.icon has changed since it was compiled: run mac/icon/compile.sh $name" >&2; exit 1; }
 done
 echo "› shell"
-for f in scripts/launchd.sh scripts/check.sh scripts/worktree.sh scripts/board.sh scripts/fakes/fakepmset.mjs scripts/fakes/fakecaffeinate.mjs; do [ -f "$f" ] && sh -n "$f"; done   # the two fakes are sh in a file node reads too
+for f in scripts/launchd.sh scripts/systemd.sh scripts/check.sh scripts/worktree.sh scripts/board.sh scripts/fakes/fakepmset.mjs scripts/fakes/fakecaffeinate.mjs; do [ -f "$f" ] && sh -n "$f"; done   # the two fakes are sh in a file node reads too
 bash -n mac/build.sh
 sh -n mac/icon/compile.sh
 sh -n mac/icon/dock.sh
