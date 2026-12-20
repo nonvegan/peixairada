@@ -61,32 +61,61 @@ $('#lockGo').onclick = async () => {
     await api('POST', '/api/key/open');
     say.textContent = "A tab with the key is opening in this Mac's browser — this one follows it.";
   } catch (err) {
+    if (err.status === 501) return lockShow('paste'); // no tab can be opened here after all: the box
     say.classList.add('err');
     say.textContent = err.message;
   }
 };
 
+$('#lockAlt').onclick = () => {
+  $('#lockSay').textContent = '';
+  lockShow('paste');
+};
+
 // The key pasted by hand (2026-12-20): where no tab can be opened with a ticket (no osascript: Linux), or a second board
 // on another port. Kept only once what answers on the port proves it holds that very key (aliveProven, the key itself
-// never sent); with no WebCrypto to check it, the server's 401 says so after.
-$('#lockForm').addEventListener('submit', async event => {
-  event.preventDefault();
+// never sent); with no WebCrypto to check it, the server's 401 says so after. A whole key pasted is tried at once.
+async function lockTry() {
   const say = $('#lockSay');
-  const key = $('#lockKey').value.trim();
+  const box = $('#lockKey');
+  const use = $('#lockUse');
+  const key = box.value.trim().toLowerCase();
 
   const refuse = words => {
     say.classList.add('err');
     say.textContent = words;
+    box.classList.add('err');
+    box.select();
   };
 
+  if (use.disabled) return;
   say.classList.remove('err');
-  if (!/^[0-9a-f]{64}$/.test(key)) return refuse('A key is 64 hex digits: the whole of the key file');
+  box.classList.remove('err');
+  if (!key) return refuse('Paste the key first');
+  if (!/^[0-9a-f]{64}$/.test(key)) return refuse('That is not a key: one is 64 characters, 0–9 and a–f');
+  use.disabled = true;
+  use.textContent = 'Checking…';
+  say.textContent = '';
   const holds = crypto.subtle ? await aliveProven(key).catch(() => null) : true;
 
-  if (holds === null) return refuse('Nothing answers on the board’s port');
-  if (!holds) return refuse('Not this board’s key: the one in the key file beside its state');
+  use.disabled = false;
+  use.textContent = 'Unlock';
+  if (holds === null) return refuse('Nothing answers on the board’s port — is it running?');
+  if (!holds) return refuse('Not this board’s key — each board, one per port, has its own');
+  say.textContent = 'Unlocked';
   takeKey(key);
   location.reload();
+}
+
+$('#lockForm').addEventListener('submit', event => {
+  event.preventDefault();
+  lockTry();
+});
+
+$('#lockKey').addEventListener('input', event => {
+  $('#lockKey').classList.remove('err');
+  // a whole key pasted: no button to find
+  if (event.inputType === 'insertFromPaste' && /^\s*[0-9a-f]{64}\s*$/i.test($('#lockKey').value)) lockTry();
 });
 
 $('#lockApp').onclick = () => post({ type: 'key' });

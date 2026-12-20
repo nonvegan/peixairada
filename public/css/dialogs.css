@@ -637,23 +637,54 @@ dialog:not([open])::backdrop {
 #lock .dfoot {
   margin-top: 6px;
 }
+/* one way in, one button (2026-12-20): the app's, a tab opened with a ticket, or the key pasted */
+#lock:not([data-way='open']) :is(#lockGo, #lockHow, #lockAlt),
+#lock:not([data-way='paste']) :is(#lockForm, #lockWhere, #lockUse),
+#lock:not([data-way='app']) #lockApp {
+  display: none;
+}
 #lock .lkey {
-  display: flex;
-  gap: 8px;
   margin: 0 0 4px;
 }
 #lock .lkey input {
-  flex: 1;
-  min-width: 0;
-  padding: 7px 9px;
+  width: 100%;
+  padding: 8px 10px;
   border: 1px solid var(--line);
   border-radius: var(--r-3);
   background: var(--bg);
   color: var(--ink);
-  font: inherit;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: var(--fs-xs);
+  letter-spacing: -0.5px; /* the 64 of it on one line */
+  text-align: center;
+  -webkit-text-security: disc; /* the key off the screen, and a text box: no password for a manager to offer to keep */
+}
+#lock .lkey input:placeholder-shown {
+  font-family: inherit;
   font-size: var(--fs-md);
+  letter-spacing: normal;
 }
 #lock .lkey input:focus {
   outline: none;
   border-color: var(--accent);
+}
+#lock .lkey input.err {
+  border-color: var(--needs);
+}
+#lock .lalt {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: var(--fs-sm);
+  cursor: pointer;
+}
+#lock .lalt:hover {
+  color: var(--ink);
+  text-decoration: underline;
+}
+#lockUse:disabled {
+  opacity: 0.7;
+  cursor: progress;
 }

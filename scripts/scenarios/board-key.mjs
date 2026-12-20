@@ -15,7 +15,7 @@ export default async ctx => {
   await ctx.waitFor(`document.querySelector('#lock').open`, 8000);
 
   out.locked = await ctx.evaluate(
-    `({ title: document.querySelector('#lockTitle').textContent, cards: document.querySelectorAll('#slist > .card').length, snapshots: peix.state().snapshots, go: !document.querySelector('#lockGo').hidden })`,
+    `({ title: document.querySelector('#lockTitle').textContent, cards: document.querySelectorAll('#slist > .card').length, snapshots: peix.state().snapshots, go: getComputedStyle(document.querySelector('#lockGo')).display !== 'none' })`,
   );
 
   ctx.assert.deepEqual(
@@ -91,21 +91,37 @@ export default async ctx => {
     5000,
   );
 
-  // the key pasted into the lock (2026-12-20: no tab opens with a ticket where there is no osascript): what is not a key,
-  // and a key this server cannot prove it holds, are said and kept nowhere; the key file's is the board
-  const paste = async key => {
+  // one way in, one button (2026-12-20): here a tab can be opened, so Open with the key, and Paste it instead
+  const ways = () =>
+    ctx.evaluate(
+      `['#lockGo', '#lockUse', '#lockApp', '#lockAlt', '#lockForm'].filter(sel => getComputedStyle(document.querySelector(sel)).display !== 'none')`,
+    );
+
+  ctx.assert.deepEqual(await ways(), ['#lockGo', '#lockAlt'], 'one button: Open with the key');
+  await ctx.evaluate(`document.querySelector('#lockAlt').click()`);
+  ctx.assert.deepEqual(await ways(), ['#lockUse', '#lockForm'], 'one button: Unlock, and the box');
+  ctx.assert.equal(await ctx.evaluate(`document.activeElement?.id`), 'lockKey', 'the box takes the paste');
+
+  // the key pasted (no tab opens with a ticket where there is no osascript): what is not a key, and a key this server
+  // cannot prove it holds, are said and kept nowhere; the key file's, pasted whole, is the board with no button pressed
+  const paste = async (key, how = 'button') => {
     await ctx.fill('#lockKey', key);
-    await ctx.evaluate(`document.querySelector('#lockUse').click()`);
+
+    await ctx.evaluate(
+      how === 'button'
+        ? `document.querySelector('#lockUse').click()`
+        : `document.querySelector('#lockKey').dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertFromPaste' }))`,
+    );
   };
 
-  ctx.assert.equal(await ctx.evaluate(`!document.querySelector('#lockForm').hidden`), true, 'the box, in a browser');
   await paste('not a key');
-  await ctx.waitFor(`/64 hex digits/.test(document.querySelector('#lockSay').textContent)`, 5000);
-  await paste('1'.repeat(64));
+  await ctx.waitFor(`/That is not a key/.test(document.querySelector('#lockSay').textContent)`, 5000);
+  await paste('1'.repeat(64), 'paste');
   await ctx.waitFor(`/Not this board’s key/.test(document.querySelector('#lockSay').textContent)`, 5000);
+  ctx.assert.equal(await ctx.evaluate(`document.querySelector('#lockKey').classList.contains('err')`), true);
   ctx.assert.equal(await ctx.evaluate(`localStorage.getItem('peixairada-key')`), stale, 'a wrong one kept nowhere');
   await ctx.shot('pasted-wrong');
-  await paste(` ${ctx.server.key}\n`);
+  await paste(` ${ctx.server.key.toUpperCase()}\n`, 'paste');
 
   await ctx.waitFor(
     `window.peix?.state().snapshots > 0 && document.querySelectorAll('#slist > .card').length === 2 && !document.querySelector('#lock').open`,
