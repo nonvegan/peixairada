@@ -1434,8 +1434,8 @@ export default async function (ctx) {
   // the credits run out (2026-12-07): their meter and row stay till the month is over, the foot says they are off, and
   // what is so is the session's and the week's — theirs with no other window, what was spent at the foot with no cap
   for (const [mode, meters, verdict, foot] of [
-    ['gone', ['5h0%', 'week20%', 'extra!100%'], 'On pace.', 'Usage credits offClaude waits at a limit'],
-    ['goneAlone', ['extra!100%'], 'Spend cap reached.', 'Usage credits offClaude waits at a limit'],
+    ['gone', ['5h0%', 'week20%', 'extra100%'], 'On pace.', 'Usage credits offClaude waits at a limit'],
+    ['goneAlone', ['extra100%'], 'Spend cap reached.', 'Usage credits offClaude waits at a limit'],
     ['goneNoCap', ['5h0%', 'week20%'], 'On pace.', 'Usage credits off$5.01 used · Claude waits at a limit'],
   ]) {
     await ctx.evaluate(`sessionStorage.setItem('usageMode', '${mode}')`);
@@ -1455,7 +1455,7 @@ export default async function (ctx) {
     if (mode !== 'gone') continue;
     const row = out.gone.rows.at(-1);
 
-    ctx.assert.deepEqual([row.label, row.pct], ['usage credits · this month', '!100%']);
+    ctx.assert.deepEqual([row.label, row.pct], ['usage credits · this month', '100%']);
     ctx.assert.match(row.reset, /^\$5\.01 of \$5\.00 · resets \d\d-\d\d · in 2[34]d$/);
 
     ctx.assert.match(

@@ -47,10 +47,9 @@ npm run scenarios  # all; `-- drawer` narrows
 
 * **The server is a launchd agent run from the repo; the app adopts whatever answers on 7331.** A page change is live
   on reload; a change to `server/` or `lib/` needs `restart`.
-* **Node ≥ 22.13**. Every dependency version is exact. `public/vendor/` is a
-  byte-for-byte copy of files in `node_modules` (`check.sh` compares), the icons' font aside, the editor's (`cm-*`) named by the
-  page's import map (`check-modules.mjs`). Rebuild the app after `npm install` or a Node
-  switch: it bundles both.
+* **Node ≥ 22.13**. Every dependency version is exact. `public/vendor/` is
+  `node_modules`' files byte for byte (`check.sh`), but the icons' font, the editor's (`cm-*`)
+  by the import map (`check-modules.mjs`). Rebuild the app after `npm install` or a Node switch.
 * **CI runs the full suites after a push**: a run here stays targeted.
 * **A session in a drawer** finishes its work, notes and recap, then runs `restart --after 20` last.
 
@@ -340,7 +339,7 @@ real one (by device and inode), and `inClaudeDir` refuses a chat folder inside i
 * **A drawer shows while the chat runs here** and goes when the process exits; an idle one ends itself
   (`DRAWER_IDLE_MS`), never while asking. → `idle-drawer.test.mjs`
 * **A page that attaches gets the save, then only what followed** (`seq ≤ upto` dropped). → `holdscreen.test.mjs`
-* **A drawer's socket waits for its picked font and the icons'** (`termFontSoon`, `ICON_FONT`). → `term-glyphs.mjs`
+* **A drawer's socket waits for its fonts** (`termFontSoon`, `ICON_FONT`). → `term-glyphs.mjs`
 * **The GPU draws the column's terminals when `prefs.termGpu` says so, never the tiles'**: WebKit keeps 16 WebGL
   contexts a page and takes the oldest for good (`GPU_MAX` is 8). A resize draws at once (`drawNow`). → `term-gpu.mjs`
 * **Nothing reaches a screen while it refits**: the holder holds PTY output until `refit`'s `done`, and the page draws
@@ -377,7 +376,7 @@ real one (by device and inode), and `inClaudeDir` refuses a chat folder inside i
   `.card { isolation: isolate }` (the ring is at z-index -1), as on `#slist` and any new
   scroller of positioned boxes; `.shead { min-width: 0 }` and a fixed `flex-basis` on `.shead h2`.
 * **A gradient is the document's first of its id**, and paints nothing from a box not drawn: one per place,
-  `FISH_LOGO(where)`.
+  `appIcon(where)`.
 * **Every grid row in the chat column is placed by hand** (`#chat`'s, each half's, `#sessions`'): a hidden block
   slides its siblings up a row, a new one needs placing.
 * **Move a running animation by its `currentTime`, never `startTime` alone**: WebKit's compositor never sees a later
