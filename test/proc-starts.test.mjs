@@ -2,7 +2,7 @@
 // claude ended: the chat stays live, nothing is signalled, and it is asked again.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { chmodSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { alive, startTestServer, tmpDir, waitFor } from '../lib/testserver.mjs';
@@ -14,6 +14,12 @@ test('ps gives no answer: a chat is live by its pid, till it does', { timeout: 6
   const ps = join(dir, 'ps');
   const claudes = [spawn('/bin/sleep', ['60']), spawn('/bin/sleep', ['60'])];
 
+  // the Mac's spelling, wherever this runs: the one ps is asked about (Linux's own is read off /proc)
+  const procStart = execFileSync('/bin/ps', ['-o', 'lstart=', '-p', String(claudes[0].pid)], {
+    encoding: 'utf8',
+    env: { ...process.env, LC_ALL: 'C', TZ: 'UTC' },
+  }).trim();
+
   writeFileSync(ps, `#!/bin/sh\n[ -e '${down}' ] && kill -9 $$\nexec /bin/ps "$@"\n`);
   chmodSync(ps, 0o755);
   writeFileSync(down, '');
@@ -21,7 +27,7 @@ test('ps gives no answer: a chat is live by its pid, till it does', { timeout: 6
   const {
     chats: [live, gone],
   } = makeFixture(join(dir, 'claude'), [
-    { cwd: dir, title: 'Live', prompt: 'a', reply: 'b', live: { pid: claudes[0].pid } },
+    { cwd: dir, title: 'Live', prompt: 'a', reply: 'b', live: { pid: claudes[0].pid, procStart } },
     {
       cwd: dir,
       title: 'Gone',

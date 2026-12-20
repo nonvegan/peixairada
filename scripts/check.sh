@@ -71,7 +71,7 @@ for name in $(node lib/app-icon.mjs --all); do
 done
 echo "› shell"
 # the gate every drawer's claude asks and the loops' gh and git too (2026-12-31); the two fakes are sh in a file node reads
-for f in scripts/launchd.sh scripts/check.sh scripts/worktree.sh scripts/board.sh lib/keepgate/gate.sh lib/loopgate/bin/gh lib/loopgate/bin/git \
+for f in scripts/launchd.sh scripts/systemd.sh scripts/check.sh scripts/worktree.sh scripts/board.sh lib/keepgate/gate.sh lib/loopgate/bin/gh lib/loopgate/bin/git \
     scripts/fakes/fakepmset.mjs scripts/fakes/fakecaffeinate.mjs; do sh -n "$f"; done
 bash -n mac/build.sh
 sh -n mac/bundle-node.sh

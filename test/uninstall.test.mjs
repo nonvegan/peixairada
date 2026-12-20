@@ -10,7 +10,10 @@ import { tmpDir } from '../lib/testserver.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 
-test('uninstall: a Mac left awake with its lid closed is said, with what undoes it', () => {
+// off a Mac launchd.sh is systemd.sh, which these stand-ins do not stand in for: the service in use would be the one asked
+const skip = process.platform !== 'darwin' && 'launchd is the Mac’s';
+
+test('uninstall: a Mac left awake with its lid closed is said, with what undoes it', { skip }, () => {
   const home = tmpDir('peix-gone-');
   const bin = join(home, 'bin');
   const agents = join(home, 'Library', 'LaunchAgents');

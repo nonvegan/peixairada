@@ -39,7 +39,12 @@ function make(target, env = {}, node = process.version) {
 }
 
 test('make install: the agent leaves the notifications to the app that comes after it', () => {
-  assert.deepEqual(make('install'), ['npm ci off', 'agent install off', 'app install off']);
+  const app =
+    process.platform === 'darwin'
+      ? 'app install off'
+      : "› the app is the Mac's alone: here the board is a browser's (scripts/launchd.sh open)";
+
+  assert.deepEqual(make('install'), ['npm ci off', 'agent install off', app]);
   assert.equal(make('install', { NOTIFY: 'native' })[1], 'agent install native', 'what you ask for stands');
 });
 
