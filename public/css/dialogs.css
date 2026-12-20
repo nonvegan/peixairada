@@ -637,3 +637,23 @@ dialog:not([open])::backdrop {
 #lock .dfoot {
   margin-top: 6px;
 }
+#lock .lkey {
+  display: flex;
+  gap: 8px;
+  margin: 0 0 4px;
+}
+#lock .lkey input {
+  flex: 1;
+  min-width: 0;
+  padding: 7px 9px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-3);
+  background: var(--bg);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--fs-md);
+}
+#lock .lkey input:focus {
+  outline: none;
+  border-color: var(--accent);
+}

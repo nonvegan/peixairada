@@ -30,9 +30,9 @@ let keyTrusted = !boardKey; // a proof holds now: keyed() and keyHeaders() carry
 
 const keyHex = bytes => [...new Uint8Array(bytes)].map(byte => byte.toString(16).padStart(2, '0')).join('');
 
-/** Whether what answers on the port holds the board's key: true, false (something answers without the proof), or null
- *  (nothing answers). */
-async function aliveProven() {
+/** Whether what answers on the port holds the board's key (or `key`, one pasted into the lock: never sent, only its
+ *  proof checked): true, false (something answers without the proof), or null (nothing answers). */
+async function aliveProven(key = boardKey) {
   const nonce = keyHex(crypto.getRandomValues(new Uint8Array(16)));
   let response;
 
@@ -44,7 +44,7 @@ async function aliveProven() {
 
   const enc = new TextEncoder();
 
-  const hmacKey = await crypto.subtle.importKey('raw', enc.encode(boardKey), { name: 'HMAC', hash: 'SHA-256' }, false, [
+  const hmacKey = await crypto.subtle.importKey('raw', enc.encode(key), { name: 'HMAC', hash: 'SHA-256' }, false, [
     'sign',
   ]);
 
@@ -149,6 +149,7 @@ function keyLock(why) {
   $('#lockGo').hidden = IN_APP;
   $('#lockApp').hidden = !IN_APP;
   $('#lockHow').hidden = IN_APP;
+  $('#lockForm').hidden = IN_APP;
   $('#lockSay').textContent = '';
   dlg.showModal();
   repostPane();

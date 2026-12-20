@@ -104,7 +104,7 @@ case "${1:-}" in
     systemctl --user restart "$UNIT" && echo "restarted $UNIT — the drawers hang off their holders and stay";;
   open)   # the tab with a ticket is osascript's alone: here the page is given the key by hand, once per browser
     echo "› open http://127.0.0.1:$PORT — the board's key is in $STATE_DIR/key"
-    echo "  in the page's console: localStorage.setItem('peixairada-key', '<the key>'); location.reload()";;
+    echo "  paste it into the box the page shows (it checks the key is this board's before keeping it)";;
   uninstall)
     need_systemd
     systemctl --user disable -q --now "$UNIT" 2>/dev/null || true

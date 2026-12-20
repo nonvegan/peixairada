@@ -685,7 +685,7 @@ and its `node`, which is how it finds `claude`, `gh` and the rest (the commands 
 
 **The board has a key**: only a page that holds it reads your chats or types into a terminal — a container, another
 account or anything else that reaches the port gets nothing. The app has it; a browser gets it once, from
-`scripts/launchd.sh open` or the button on the page that asks for it, and keeps it.
+`scripts/launchd.sh open` or the button on the page that asks for it — or the key file pasted into that page — and keeps it.
 
 **On first open** the board asks where your repos live, its guess from your chats already filled in, then shows you
 round its main parts — Skip it, or take it again later from Settings, ⌥⌘L or home; macOS asks to let `security` read

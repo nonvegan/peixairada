@@ -66,6 +66,29 @@ $('#lockGo').onclick = async () => {
   }
 };
 
+// The key pasted by hand (2026-12-20): where no tab can be opened with a ticket (no osascript: Linux), or a second board
+// on another port. Kept only once what answers on the port proves it holds that very key (aliveProven, the key itself
+// never sent); with no WebCrypto to check it, the server's 401 says so after.
+$('#lockForm').addEventListener('submit', async event => {
+  event.preventDefault();
+  const say = $('#lockSay');
+  const key = $('#lockKey').value.trim();
+
+  const refuse = words => {
+    say.classList.add('err');
+    say.textContent = words;
+  };
+
+  say.classList.remove('err');
+  if (!/^[0-9a-f]{64}$/.test(key)) return refuse('A key is 64 hex digits: the whole of the key file');
+  const holds = crypto.subtle ? await aliveProven(key).catch(() => null) : true;
+
+  if (holds === null) return refuse('Nothing answers on the board’s port');
+  if (!holds) return refuse('Not this board’s key: the one in the key file beside its state');
+  takeKey(key);
+  location.reload();
+});
+
 $('#lockApp').onclick = () => post({ type: 'key' });
 $('#lock').addEventListener('cancel', event => event.preventDefault()); // nothing behind it to go back to
 

@@ -2,7 +2,7 @@
 // button has the server open a tab with a ticket (here the fake `open` writes it down); that tab trades the ticket for
 // the key, keeps it in this origin's storage, drops the ticket from its address, and is the board, reload after
 // reload. A key that is no longer the board's is the lock again, saying so. Settings › Board › Access says the key is
-// required.
+// required. The key file pasted into the lock is the board too; anything else is said and kept nowhere.
 export const meta = { server: true, fixture: 'auto', key: false };
 
 export default async ctx => {
@@ -91,5 +91,27 @@ export default async ctx => {
     5000,
   );
 
+  // the key pasted into the lock (2026-12-20: no tab opens with a ticket where there is no osascript): what is not a key,
+  // and a key this server cannot prove it holds, are said and kept nowhere; the key file's is the board
+  const paste = async key => {
+    await ctx.fill('#lockKey', key);
+    await ctx.evaluate(`document.querySelector('#lockUse').click()`);
+  };
+
+  ctx.assert.equal(await ctx.evaluate(`!document.querySelector('#lockForm').hidden`), true, 'the box, in a browser');
+  await paste('not a key');
+  await ctx.waitFor(`/64 hex digits/.test(document.querySelector('#lockSay').textContent)`, 5000);
+  await paste('1'.repeat(64));
+  await ctx.waitFor(`/Not this board’s key/.test(document.querySelector('#lockSay').textContent)`, 5000);
+  ctx.assert.equal(await ctx.evaluate(`localStorage.getItem('peixairada-key')`), stale, 'a wrong one kept nowhere');
+  await ctx.shot('pasted-wrong');
+  await paste(` ${ctx.server.key}\n`);
+
+  await ctx.waitFor(
+    `window.peix?.state().snapshots > 0 && document.querySelectorAll('#slist > .card').length === 2 && !document.querySelector('#lock').open`,
+    10000,
+  );
+
+  ctx.assert.equal(await ctx.evaluate(`localStorage.getItem('peixairada-key')`), ctx.server.key, 'the pasted key kept');
   return out;
 };
