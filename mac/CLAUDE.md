@@ -18,7 +18,7 @@ nothing**: the app's stamp leaves `mac/*.md` out (`macSource` in server/update.m
 * **The icons are compiled by hand and committed** (`icon/compile.sh`): `icon/<name>/AppIcon.icon` is a source (Icon
   Composer's `icon.json`, an SVG a layer), and actool needs the whole Xcode, so build.sh only copies the picked one's
   `Assets.car` and `AppIcon.icns`. It writes the tab's (`public/icon/`) and `docs/icon.png` too. The page draws them by
-  hand (`APP_ICONS`), the menu bar only the plain fish (`fishFace`). → `npm run check` compares each `AppIcon.sha256`
+  hand (`APP_ICONS`), the menu bar Spinnaker’s alone (`fishFace`). → `npm run check` compares each `AppIcon.sha256`
   with its source; `test/app-icon.test.mjs` the page's drawings.
 * **Which icon is the setup's `icon`** (`lib/app-icon.mjs`, the first by default), read by every build. A pick in Settings
   runs `build.sh icon`: the installed app copied, its icon and `PeixIcon` replaced, signed and put back, nothing compiled

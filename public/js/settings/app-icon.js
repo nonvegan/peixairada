@@ -51,10 +51,10 @@ const APP_ICONS = {
   },
   spinnaker: {
     name: 'Spinnaker',
-    say: 'Four sails that make a fish',
+    say: 'Four sails that make a fish, three bubbles before it',
     art: id =>
-      `<mask id="${id}-cuts" maskUnits="userSpaceOnUse" x="0" y="0" width="100" height="100"><rect width="100" height="100" fill="white"/><circle cx="30" cy="52" r="4.7"/></mask>` +
-      `<g transform="translate(41.67 70) scale(9.4066)"><path mask="url(#${id}-cuts)" d="M12 54 35 31 46 53 41 76ZM42 29 64 15 57 36 66 44 52 50ZM53 57 67 51 67 61 48 77ZM74 46 87 32 84 54 87 73 74 61Z" fill="url(#${id}-mark)" stroke="url(#${id}-mark)" stroke-width="2.6" stroke-linejoin="round"/></g>`,
+      `<g transform="scale(10.7166) translate(-2.2238 -.7905)" fill="url(#${id}-mark)"><path d="M88.4 54 65 31 54 53 59 76Z M58 29 36 14.6 43 36 34 44 48 50Z M47 57 33 51 33 61 52 77.4Z M26 46 12.6 31.6 16 54 12.6 73.4 26 61Z M64.4 52a5.6 5.6 0 1 1 11.2 0a5.6 5.6 0 1 1 -11.2 0Z" stroke="url(#${id}-mark)" stroke-width="1.8" stroke-linejoin="round" fill-rule="evenodd"/>` +
+      '<circle cx="85.9" cy="15.4" r="2.35"/><circle cx="76.6" cy="23.8" r="6.5"/><circle cx="83.6" cy="36.4" r="3.5"/></g>',
   },
 };
 
@@ -69,7 +69,7 @@ function appIcon(where, name = iconPicked()) {
   const grad = part =>
     `<linearGradient id="${id}-${part}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color: var(--icon-${part})"/><stop offset="1" style="stop-color: var(--icon-${part}-lo)"/></linearGradient>`;
 
-  return `<svg class="logo" viewBox="0 0 1024 1024" aria-hidden="true"><defs>${['tile', 'mark', 'wave'].map(grad).join('')}<clipPath id="${id}-box"><rect width="1024" height="1024" rx="236"/></clipPath></defs><g transform="translate(100 100) scale(.8047)" clip-path="url(#${id}-box)"><rect width="1024" height="1024" fill="url(#${id}-tile)"/>${APP_ICONS[name].art(id)}<rect width="1024" height="1024" rx="236" fill="none" style="stroke: var(--icon-rim)" stroke-width="28"/></g></svg>`;
+  return `<svg class="logo ${name}" viewBox="0 0 1024 1024" aria-hidden="true"><defs>${['tile', 'mark', 'wave'].map(grad).join('')}<clipPath id="${id}-box"><rect width="1024" height="1024" rx="236"/></clipPath></defs><g transform="translate(100 100) scale(.8047)" clip-path="url(#${id}-box)"><rect width="1024" height="1024" fill="url(#${id}-tile)"/>${APP_ICONS[name].art(id)}<rect width="1024" height="1024" rx="236" fill="none" style="stroke: var(--icon-rim)" stroke-width="28"/></g></svg>`;
 }
 
 /** Settings › Appearance's row: each of them, the one picked, and what the app does about it. */

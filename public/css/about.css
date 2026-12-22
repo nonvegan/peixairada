@@ -83,6 +83,9 @@
   filter: drop-shadow(0 12px 16px rgb(2 14 24 / 0.45));
 }
 /* bubbles: four by the fish's head, three from the floor */
+#about .right .abubs {
+  transform: scaleX(-1);
+} /* Spinnaker swims to the right */
 #about .abubs {
   position: absolute;
   inset: 0;
