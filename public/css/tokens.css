@@ -313,3 +313,16 @@ body {
   --icon-wave-lo: #2e2c28;
   --icon-rim: rgb(255 255 255 / 0.16);
 }
+/* Spinnaker in finishes of its own: silver on a brighter orange, and orange chrome on black at night */
+svg.logo.spinnaker {
+  --icon-tile: #f47c54;
+  --icon-tile-lo: #e95a31;
+  --icon-mark: #fff;
+  --icon-mark-lo: #dddde0;
+}
+:root[data-theme='dark'] svg.logo.spinnaker {
+  --icon-tile: #252525;
+  --icon-tile-lo: #101010;
+  --icon-mark: #ff965c;
+  --icon-mark-lo: #f15e2e;
+}

@@ -11,33 +11,35 @@ extension AppDelegate {
     rebuildStatusMenu()
   }
 
-  /// The app icon's fish, by the numbers of icon/breath's fish.svg, as a template: its eye and its gill are holes.
+  /// The app icon's fish, by the numbers of icon/spinnaker's fish.svg, as a template: its eye is a hole.
   /// Belly-up it hangs under a line, the water's surface, which says more than the turn: over, it is nearly the same fish.
   private func fishFace(bellyUp: Bool) -> NSImage {
-    let img = NSImage(size: NSSize(width: bellyUp ? 22 : 20, height: bellyUp ? 17 : 14), flipped: !bellyUp) { r in
+    let img = NSImage(size: NSSize(width: 22, height: bellyUp ? 21 : 18), flipped: !bellyUp) { r in
       guard let g = NSGraphicsContext.current?.cgContext else { return false }
       let p = { (x: CGFloat, y: CGFloat) in CGPoint(x: x, y: y) }
       if bellyUp {
         g.setLineWidth(1.2); g.move(to: p(0.5, r.maxY - 1)); g.addLine(to: p(r.maxX - 0.5, r.maxY - 1)); g.strokePath()
       }
-      // the fish is 756 × 521 of the icon's 1024, about (525, 512)
-      let k = (bellyUp ? 19 : 20) / CGFloat(756)
-      g.translateBy(x: r.midX, y: bellyUp ? 521 * k / 2 + 0.6 : r.midY); g.scaleBy(x: k, y: k); g.translateBy(x: -525, y: -512)
-      g.beginTransparencyLayer(auxiliaryInfo: nil)   // a layer of its own, so the holes go through the fish alone
-      g.move(to: p(169.5, 512))
-      g.addCurve(to: p(535.2, 273.5), control1: p(275.5, 353), control2: p(402.7, 273.5))
-      g.addCurve(to: p(768.4, 400.7), control1: p(641.2, 273.5), control2: p(715.4, 315.9))
-      g.addLine(to: p(879.7, 278.8))
-      g.addQuadCurve(to: p(879.7, 745.2), control: p(832, 512))
-      g.addLine(to: p(768.4, 623.3))
-      g.addCurve(to: p(535.2, 750.5), control1: p(715.4, 708.1), control2: p(641.2, 750.5))
-      g.addCurve(to: p(169.5, 512), control1: p(402.7, 750.5), control2: p(275.5, 671))
-      g.closePath()
-      g.setLineWidth(44); g.setLineJoin(.round); g.setLineCap(.round)
+      // Fit the icon's 100-unit drawing into the menu bar, leaving room for the waterline.
+      let k = CGFloat(0.275625)
+      g.translateBy(x: r.midX, y: bellyUp ? 9 : r.midY)
+      g.scaleBy(x: k, y: k)
+      g.translateBy(x: -50, y: -46)
+      g.beginTransparencyLayer(auxiliaryInfo: nil)
+      for facet in [
+        [p(88.4, 54), p(65, 31), p(54, 53), p(59, 76)],
+        [p(58, 29), p(36, 14.6), p(43, 36), p(34, 44), p(48, 50)],
+        [p(47, 57), p(33, 51), p(33, 61), p(52, 77.4)],
+        [p(26, 46), p(12.6, 31.6), p(16, 54), p(12.6, 73.4), p(26, 61)]
+      ] {
+        g.addLines(between: facet)
+        g.closePath()
+      }
+      g.setLineWidth(1)
+      g.setLineJoin(.round)
       g.drawPath(using: .fillStroke)
       g.setBlendMode(.clear)
-      g.fillEllipse(in: CGRect(x: 291.8, y: 414.3, width: 100, height: 100))
-      g.move(to: p(466.3, 358.3)); g.addQuadCurve(to: p(466.3, 665.7), control: p(561.7, 512)); g.setLineWidth(42); g.strokePath()
+      g.fillEllipse(in: CGRect(x: 65.3, y: 47.3, width: 9.4, height: 9.4))
       g.endTransparencyLayer()
       return true
     }

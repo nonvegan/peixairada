@@ -88,7 +88,7 @@ function railBuild() {
   const [chats, find] = RAIL.map(railButton);
 
   document.getElementById('rail').innerHTML =
-    `<button type="button" class="rlogo" data-code="Digit0" data-mods="altcmd" data-place="home" aria-label="Home">${railIcon('<path d="M1.500 8c2-3 4.400-4.500 6.900-4.500 2 0 3.600.9 4.600 2.400L14.500 4v8L13 10.100c-1 1.500-2.600 2.400-4.600 2.400-2.500 0-4.900-1.500-6.900-4.500Z"/><circle cx="5.600" cy="7.300" r=".5" fill="currentColor"/>')}</button>${chats}${railPlaces()}${find}<span id="gviews"></span><span class="rgrow"></span><span id="rplugs" role="group" aria-label="The plugins’ places" hidden><i class="rsep"></i><span class="rplist">${railPlaces(true)}</span><i class="rsep"></i></span><span class="rgrow"></span>${RAIL_SIDES}<i class="rsep"></i>${RAIL_FOOT.map(railButton).join('')}`;
+    `<button type="button" class="rlogo" data-code="Digit0" data-mods="altcmd" data-place="home" aria-label="Home"><svg viewBox="5 5 90 90" aria-hidden="true"><path d="M88.4 54 65 31 54 53 59 76Z M58 29 36 14.6 43 36 34 44 48 50Z M47 57 33 51 33 61 52 77.4Z M26 46 12.6 31.6 16 54 12.6 73.4 26 61Z M64.8 52a5.2 5.2 0 1 1 10.4 0a5.2 5.2 0 1 1 -10.4 0Z" fill="currentColor" stroke="currentColor" stroke-width="1" stroke-linejoin="round" fill-rule="evenodd"/></svg></button>${chats}${railPlaces()}${find}<span id="gviews"></span><span class="rgrow"></span><span id="rplugs" role="group" aria-label="The plugins’ places" hidden><i class="rsep"></i><span class="rplist">${railPlaces(true)}</span><i class="rsep"></i></span><span class="rgrow"></span>${RAIL_SIDES}<i class="rsep"></i>${RAIL_FOOT.map(railButton).join('')}`;
 }
 
 {
