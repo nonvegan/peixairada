@@ -689,7 +689,6 @@ async function askUsage({ force = false } = {}) {
 // costs a second reset. USAGE_RESETS=off: neither.
 const RESETS_EVERY_MS = 60 * 60_000;
 const CLAIM_SETTLE_MS = 10 * 60_000; // an unsettled claim's request id is sent again within this
-const CLAIM_FRESH_MS = 5 * 60_000; // a claim on resets read longer ago reads them first
 const GRANT_ID = /^[a-z0-9_-]{1,40}$/; // Claude Code's own checks
 const RESULTS = ['reset', 'already_used', 'not_limited', 'cooldown', 'ineligible', 'unavailable'];
 
@@ -817,31 +816,37 @@ async function readResets() {
 }
 
 /** Use a reset — POST /api/usage/reset {grant}: { code, body: {result, reason, left, cleared, weekResetsAt} }. One at a
- *  time; the resets read first when they are older than CLAIM_FRESH_MS, the grant one they list as usable now. */
+ *  time. Sent on the resets as last read, however long ago: the claim's own answer says what has changed since, and a
+ *  read before it, rate limited, kept a reset from being used. Read first only when none were. */
 export function claimReset(grant) {
-  return (claiming ??= claimOnce(grant).finally(() => {
-    claiming = null;
-  }));
+  return (claiming ??= claimOnce(grant)
+    .then(answer => {
+      if (answer.code !== 200) console.error(`[peixairada] limit reset: not sent — ${answer.body.error}`);
+      return answer;
+    })
+    .finally(() => {
+      claiming = null;
+    }));
+}
+
+/** The kept grant of this id, or why it cannot be used. */
+function grantToUse(id) {
+  if (!resetsKept) return { why: 'could not read the resets just now' };
+  const grant = resetsKept.value?.grants.find(found => found.id === id);
+
+  if (!grant) return { why: 'that reset is not listed any more' };
+
+  return !resetsKept.value.eligible || grant.paused || grant.left < 1 || !grant.usableNow
+    ? { why: `that reset can't be used now${grant.why ? ` (${grant.why.replace(/_/g, ' ')})` : ''}` }
+    : { grant };
 }
 
 async function claimOnce(grantId) {
   if (process.env.USAGE === 'off' || resetsOff()) return { code: 503, body: { error: 'limit resets are off here' } };
   if (typeof grantId !== 'string' || !GRANT_ID.test(grantId)) return { code: 400, body: { error: 'expected {grant}' } };
 
-  if (!resetsKept || Date.now() - resetsKept.at > CLAIM_FRESH_MS) await readResets();
-
-  if (!resetsKept || Date.now() - resetsKept.at > CLAIM_FRESH_MS) {
-    return { code: 409, body: { error: 'could not read the resets just now, so nothing was used' } };
-  }
-
-  const kept = resetsKept.value;
-  const grant = kept?.grants.find(found => found.id === grantId);
-
-  const why = !grant
-    ? 'that reset is not listed any more'
-    : !kept.eligible || grant.paused || grant.left < 1 || !grant.usableNow
-      ? `that reset can't be used now${grant.why ? ` (${grant.why.replace(/_/g, ' ')})` : ''}`
-      : '';
+  if (!resetsKept) await readResets();
+  const { grant, why } = grantToUse(grantId);
 
   if (why) return { code: 409, body: { error: why } };
   const login = await oauthToken();

@@ -315,3 +315,29 @@ test('two presses at once are one claim', async () => {
   await Promise.all([mod.claimReset('full-reset-2611'), mod.claimReset('full-reset-2611')]);
   assert.equal(calls.slice(count).filter(call => call.method === 'POST').length, 1);
 });
+
+test('resets read long ago: the claim goes at once, no read before it to be rate limited', async () => {
+  const mod = await restart('stale');
+  const { now } = Date;
+
+  replies.push(usageAnswer(97, block()));
+  await mod.planUsage();
+  const count = calls.length;
+
+  Date.now = () => now() + 37 * 60_000;
+
+  try {
+    // the read after it refused, as the one before it was: used all the same
+    replies.push([200, { result: 'reset', resets_left: 0, cleared: ['five_hour'] }], [429, {}]);
+    const said = await mod.claimReset('full-reset-2611');
+
+    assert.equal(said.body.result, 'reset');
+
+    assert.deepEqual(
+      calls.slice(count).map(call => call.method),
+      ['POST', 'GET'],
+    );
+  } finally {
+    Date.now = now;
+  }
+});
