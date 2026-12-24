@@ -242,7 +242,9 @@ setup file, and how the pictures are made.
   there, off, once it has run out or is turned off after some was spent —, its graph
   over time — up to now or the whole window, a click on its *now*; to what is in it or to the cap, a click on its top
   — and the windows before it (‹ ›), the week by product, and your chats' tokens by project. Nothing in it is a
-  forecast: every number is the usage call's or the clock's.
+  forecast: every number is the usage call's or the clock's. A free limit reset your plan has is there too, with its last
+  day — under the verdict, and marked on the bar, once a limit is at 90 % or the reset has two days left —: *Use it* says
+  what it clears and asks before using it.
 - 🎭 **A new chat as an agent** — ⌥⌘N's *＋ new chat* (and its *new chat — no folder*) ends its line with *as Claude ▾*: click it, or type `@`, for the
   agents a chat there can be — the folder's own (`.claude/agents`), yours, your Claude Code plugins' and Claude Code's — and ⏎ takes
   one: the chat runs as it from its first word (`claude --agent`), its prompt, tools and model. The next new chat in that
@@ -1229,6 +1231,7 @@ a SQLite file readable by you alone.
 | `PORT` | `7331` | the board's port |
 | `NOTIFY` | `native` (`off` with the app) | who posts notifications |
 | `USAGE` | on | `off` never asks for the plan usage, whatever Settings › Usage says |
+| `USAGE_RESETS` | on | `off` neither reads nor uses the plan's free limit reset |
 | `JIRA_API_TOKEN` | the keychain's | the Jira token, if you'd rather not keep it in the keychain |
 | `UNDO_CLOSE_MS` | 10 s | how long a zsh closed from its tab can come back; `0` ends it at once |
 | `DRAWER_IDLE_MS` | 24 h | an unwatched idle Claude in its drawer ends itself, unless it is set to wake or its prompt holds words not sent; `0` never |
@@ -1273,7 +1276,8 @@ for, and what of yours goes along:
 - **Anthropic**, for your plan's usage (only with Settings › Usage › *Show your plan's usage* on): asked with Claude Code's
   own login token, read from your keychain, kept nowhere else and sent nowhere else; while a page shows it, and on its
   own while Settings › Usage keeps it, a loop, a chat's look again or one that keeps going waits on it, or the morning
-  brief or the fish asks. And a connection opened to its API and closed with nothing sent, to tell that the network is
+  brief or the fish asks; once an hour under Claude Code's name, which the free limit reset is told to, as is your use
+  of one. And a connection opened to its API and closed with nothing sent, to tell that the network is
   back for a reply it cut off.
 - **Jira**, once you set it up. **Slack**, for a thread whose link you click where Claude has not read it, asked by that
   chat's connector.
