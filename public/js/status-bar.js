@@ -703,6 +703,7 @@ function drawBarPanel() {
           'data-utable',
           'data-uref',
           'data-uset',
+          'data-urz',
           'data-ask',
           'data-awake',
         ]
@@ -813,7 +814,7 @@ function renderBar() {
 
     // a meter per window, each named (usageSeg, 2026-12-14; a glyph of two on most plans from 2026-11-29)
     right.push(
-      `<button class="seg us${bar.panel === 'usage' ? ' on' : ''}${usage.err && usage.data ? ' stale' : ''}" data-panel="usage" aria-haspopup="dialog" aria-controls="sbPanel" aria-expanded="${bar.panel === 'usage'}" title="${esc(`Claude plan usage${usage.err ? ` — ${usage.err}${usage.retryAt ? `, asking again ${uWhenAt(usage.retryAt)}` : ''}${usage.data?.fetchedAt ? `; these from ${hhmm(usage.data.fetchedAt)}` : ''}` : ''}${usage.data?.windows?.length ? `\n${usage.data.windows.map(uTip).join('\n')}${uLeftAlone() ? `\nusage credits: ${uLeft()}` : ''}` : ''}\nClick for the panel`)}">${ws.length ? usageSeg(ws) : `<span class="unote">usage: ${esc(usage.err || (usage.data ? 'nothing reported' : 'asking…'))}</span>`}</button>`,
+      `<button class="seg us${bar.panel === 'usage' ? ' on' : ''}${usage.err && usage.data ? ' stale' : ''}" data-panel="usage" aria-haspopup="dialog" aria-controls="sbPanel" aria-expanded="${bar.panel === 'usage'}" title="${esc(`Claude plan usage${usage.err ? ` — ${usage.err}${usage.retryAt ? `, asking again ${uWhenAt(usage.retryAt)}` : ''}${usage.data?.fetchedAt ? `; these from ${hhmm(usage.data.fetchedAt)}` : ''}` : ''}${usage.data?.windows?.length ? `\n${usage.data.windows.map(uTip).join('\n')}${uLeftAlone() ? `\nusage credits: ${uLeft()}` : ''}` : ''}${uRzTip()}\nClick for the panel`)}">${ws.length ? usageSeg(ws) : `<span class="unote">usage: ${esc(usage.err || (usage.data ? 'nothing reported' : 'asking…'))}</span>`}</button>`,
     );
   }
 
@@ -1028,6 +1029,13 @@ $('#sbar').addEventListener('click', event => {
     settingsAt('usage');
     return;
   } // its settings, at its foot (2026-12-11)
+
+  const reset = event.target.closest('.upan [data-urz]');
+
+  if (reset) {
+    if (!reset.disabled) uRzAct(reset.dataset.urz);
+    return;
+  } // the free limit reset: use… · keep it · use my reset · claude.ai (2026-12-05)
 
   const graphTab = event.target.closest('.upan [data-ug]');
 

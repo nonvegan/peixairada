@@ -191,7 +191,9 @@ setup file, and how the pictures are made.
   money; extra usage on an Enterprise seat by the month Anthropic documents, from 00:00 UTC on the 1st —, the balance of purchased usage credits if enabled in Settings, its graph
   over time — up to now or the whole window, a click on its *now*; to what is in it or to the cap, a click on its top
   — and the windows before it (‹ ›), the week by product, and your chats' tokens by project. Nothing in it is a
-  forecast: every number is the usage call's or the clock's.
+  forecast: every number is the usage call's or the clock's. A free limit reset your plan has is there too, with its last
+  day — under the verdict, and marked on the bar, once a limit is at 90 % or the reset has two days left —: *Use it* says
+  what it clears and asks before using it.
 - 🎭 **A new chat as an agent** — ⌥⌘N's *＋ new chat* (and its *new chat — no folder*) ends its line with *as Claude ▾*: click it, or type `@`, for the
   agents a chat there can be — the folder's own (`.claude/agents`), yours, your Claude Code plugins' and Claude Code's — and ⏎ takes
   one: the chat runs as it from its first word (`claude --agent`), its prompt, tools and model. The next new chat in that
@@ -796,7 +798,7 @@ a SQLite file readable by you alone (Node 22.13 or later; an older one keeps non
 
 **What leaves your machine**: only `gh` (PR states, clones, a search for your open PRs every few minutes, and what you
 press in PRs: answers, reviews, a check run again, a merge), the plan-usage call (while a page shows it, and on its
-own while Settings › Usage keeps it), with it your usage credits' balance (once you turn it on there), Jira (once you set it up), `claude -p` for a Slack draft you send (its words and its place, through your Claude's Slack connector) and Home's Slack catch-up (at your press: what it finds goes to Claude, as in any chat), and for the watch over your chats' threads while its switch is on, for a thread's last word (at your press: the thread as the chat has it and the PRs' titles), for a PR's second opinion (only with Settings › PRs' switch on: the message that named the PR in a chat
+own while Settings › Usage keeps it; once an hour under Claude Code's name, which the free limit reset is told to, as is your use of one), with it your usage credits' balance (once you turn it on there), Jira (once you set it up), `claude -p` for a Slack draft you send (its words and its place, through your Claude's Slack connector) and Home's Slack catch-up (at your press: what it finds goes to Claude, as in any chat), and for the watch over your chats' threads while its switch is on, for a thread's last word (at your press: the thread as the chat has it and the PRs' titles), for a PR's second opinion (only with Settings › PRs' switch on: the message that named the PR in a chat
 that does not own it, the reply after it, both chats' titles and the PR's title, author and branch — to Claude, as
 any of your chats' words go) and for a plugin's question (when you press what asks it), the
 chat's GitHub calls (once you join one — with none, a look for an invitation every ten minutes) and, for a GIF a
@@ -814,6 +816,7 @@ read: keep the server on `127.0.0.1` — past it, the key crosses your network u
 | `PORT` | `7331` | the board's port |
 | `NOTIFY` | `native` (`off` with the app) | who posts notifications |
 | `USAGE` | on | `off` hides the plan usage |
+| `USAGE_RESETS` | on | `off` neither reads nor uses the plan's free limit reset |
 | `JIRA_API_TOKEN` | the keychain's | the Jira token, if you'd rather not keep it in the keychain |
 | `UNDO_CLOSE_MS` | 10 s | how long a zsh closed from its tab can come back; `0` ends it at once |
 | `DRAWER_IDLE_MS` | 24 h | an unwatched idle Claude in its drawer ends itself; `0` never |

@@ -158,7 +158,8 @@ function usageSeg(ws) {
         `${rn(`bu:${win.key}`, win.percent)}%`,
       ),
     )
-    .join('');
+    .join('')
+    .concat(uRzMark(ws));
 }
 
 const uWhenAt = ts => {
@@ -896,6 +897,146 @@ $('#utable').addEventListener('click', event => {
   if (event.target.closest('#utClose')) $('#utable').close();
 });
 
+// ---- the plan's free limit reset (2026-12-05): claude.ai's "Reset for free", read by the server (`resets`) ----------------
+// Quiet most of the month: a line at the panel's foot, above the credits, where claude.ai puts it. Loud when it would
+// help — a window at the ink's 90 % or past, or the reset about to go unused —: in the verdict, the sentence about your
+// limits going on to the way out, and a mark on the bar's usage. Pressed, it asks in its own place, in Claude Code's
+// terms — each window it clears, now and after; your week's reset day staying —, Keep it the way back; then what
+// Anthropic said, in that place, for a while.
+const RZ_LOUD_PCT = 90;
+const RZ_LOUD_MS = 2 * 86_400_000;
+const RZ_SAID_MS = 30_000;
+const RZ_WEB = 'https://claude.ai/settings/usage';
+const RZ_KIND = { full: 'full reset', session: 'session reset', weekly: 'week reset' };
+const uRz = { confirm: null, busy: false, said: null }; // confirm: the grant asked about; said: {result, …, at}
+
+const RZ_ICON =
+  '<svg class="rzi" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.2 8.6A5.2 5.2 0 1 1 11.6 4"/><path d="M12.2 1.6v2.9H9.3"/></svg>';
+
+/** The reset to offer: Anthropic's next, else the first that can be used now — none ended, paused or used up. */
+function uResetGrant() {
+  const rz = usage.data?.resets;
+
+  if (!rz?.eligible || !Array.isArray(rz.grants)) return null;
+  const now = Date.now();
+  const usable = grant => grant.left > 0 && !grant.paused && grant.usableNow && !(Date.parse(grant.endsAt) <= now);
+
+  return rz.grants.find(grant => grant.id === rz.next && usable(grant)) || rz.grants.find(usable) || null;
+}
+
+const uRzKind = grant => RZ_KIND[grant.type] || 'limit reset';
+
+/** A window this full, or the reset this close to its end. */
+const uRzLoud = (ws, grant) =>
+  ws.some(win => !uGrant(win) && win.percent >= RZ_LOUD_PCT) ||
+  (Number.isFinite(Date.parse(grant.endsAt)) && Date.parse(grant.endsAt) - Date.now() < RZ_LOUD_MS);
+
+/** The windows it clears that the panel shows, in its order. */
+const uRzClears = (grant, ws) => ws.filter(win => grant.clears.includes(win.key));
+
+const uRzBy = grant => (grant.endsAt ? whenSay(grant.endsAt) : '');
+
+/** The bar's mark: while loud. */
+function uRzMark(ws) {
+  const grant = uResetGrant();
+
+  return grant && uRzLoud(ws, grant)
+    ? `<span class="urzm">${RZ_ICON}${grant.left}<span class="vh">, a free ${esc(uRzKind(grant))} to use</span></span>`
+    : '';
+}
+
+/** The bar's tooltip line. */
+function uRzTip() {
+  const grant = uResetGrant();
+
+  return grant ? `\n${uCap(uRzKind(grant))}: ${grant.left} left${grant.endsAt ? `, use by ${uRzBy(grant)}` : ''}` : '';
+}
+
+/** What Anthropic said of a use, in words; ok, or nothing used. */
+function uRzSaid(said) {
+  const week =
+    (said.weekResetsAt || usage.data?.resets?.weekResetsAt) &&
+    whenSay(said.weekResetsAt || usage.data.resets.weekResetsAt);
+
+  const nothing = 'nothing was used';
+
+  const words = {
+    reset: `Limits reset${week ? ` · your week still resets ${week}` : ''}${said.left != null ? ` · ${said.left} left` : ''}`,
+    already_used: 'That reset was already used',
+    not_limited: `Not at a limit, so ${nothing}`,
+    cooldown: `Not yet: a reset was used a moment ago · ${nothing}`,
+    ineligible: `This account can't use it from here · ${nothing}`,
+    unavailable: `Couldn't reset your limits · ${nothing} · try again in a moment`,
+    rate_limited: `Anthropic is busy · ${nothing} · try again in a moment`,
+    auth_error: `Claude Code's login was refused · ${nothing}`,
+    unconfirmed:
+      "Couldn't confirm it went through · if the numbers don't refill in a moment, try again: it is the same claim, never a second reset",
+  };
+
+  return { ok: said.result === 'reset', text: words[said.result] || `${said.error || 'It failed'} · ${nothing}` };
+}
+
+/** The reset's place in the panel: the confirm, what was said, else the offer — `loud`, the verdict's callout; else the
+ *  foot's line. Empty when there is nothing to say. */
+function uResetHtml(ws, grant, loud) {
+  const said = uRz.said && Date.now() - uRz.said.at < RZ_SAID_MS ? uRzSaid(uRz.said) : null;
+
+  if (said) {
+    return `<div class="urz said${said.ok ? ' ok' : ''}" role="status">${RZ_ICON}<span>${esc(said.text)}</span>${said.ok ? '' : `<button type="button" class="ubtn ln" data-urz="web">claude.ai</button>`}</div>`;
+  }
+
+  if (!grant) return '';
+  const kind = uRzKind(grant);
+
+  if (uRz.confirm === grant.id) {
+    const clears = uRzClears(grant, ws);
+    const week = usage.data.resets.weekResetsAt || ws.find(win => win.key === 'seven_day')?.resetsAt;
+    const early = !ws.some(win => !uGrant(win) && win.percent >= 100);
+    const after = grant.left - 1;
+
+    return `<div class="urzf" role="group" aria-label="Use your ${esc(kind)}"><b>Use your ${esc(kind)} now?</b>${clears.length ? `<div class="gv">${clears.map(win => `<span>${esc(win.label)}</span><span>${win.percent}%</span><em>→ 0%</em>`).join('')}</div>` : ''}<span>${early ? "You haven't reached a limit yet. " : ''}${week ? `Your week still resets ${esc(whenSay(week))}. ` : ''}${after ? `${after} left after this.` : 'None left after this.'}</span><div class="acts"><button type="button" class="ubtn ln" data-urz="web">On claude.ai</button><button type="button" class="ubtn" data-urz="keep"${uRz.busy ? ' disabled' : ''}>Keep it</button><button type="button" class="ubtn go" data-urz="go"${uRz.busy ? ' disabled' : ''}>${uRz.busy ? 'Using…' : 'Use my reset'}</button></div></div>`;
+  }
+
+  const clears = uRzClears(grant, ws).map(uName);
+  const what = clears.length ? ` It clears ${clears.join(' and ')}.` : '';
+  const by = uRzBy(grant);
+
+  return loud
+    ? `<div class="urzb">${RZ_ICON}<span>You have a ${esc(kind)}.${esc(what)}${by ? `<small>Use it by ${esc(by)} · ${esc(untilReset(grant.endsAt))} left</small>` : ''}</span><button type="button" class="ubtn go" data-urz="use">Use it</button></div>`
+    : `<div class="urz">${RZ_ICON}<span><b>${esc(uCap(kind))}</b> · ${grant.left} left${by ? ` · use by ${esc(by)}` : ''}</span><button type="button" class="ubtn" data-urz="use">Use…</button></div>`;
+}
+
+/** A press in the reset's place. */
+async function uRzAct(what) {
+  if (what === 'web') {
+    openExternal(RZ_WEB);
+    return;
+  }
+
+  if (what === 'keep' || what === 'use') {
+    const grant = uResetGrant();
+
+    Object.assign(uRz, { confirm: what === 'use' && grant ? grant.id : null, said: null });
+    renderBar();
+    return;
+  }
+
+  if (what !== 'go' || uRz.busy || !uRz.confirm) return;
+  uRz.busy = true;
+  renderBar();
+  let said;
+
+  try {
+    said = await api('POST', '/api/usage/reset', { grant: uRz.confirm });
+  } catch (error) {
+    said = { result: 'refused', error: error.message };
+  }
+
+  Object.assign(uRz, { busy: false, confirm: null, said: { ...said, at: Date.now() } });
+  usage.at = 0; // the server read them again: the panel too
+  await loadUsage();
+}
+
 // The usage credits bought (2026-12-06): what is left of them, where the server could read it — they can run out before
 // the month's cap does, and are no share of it: the bar and the pace are the cap's. On the cap's own row, in its name; with
 // no cap, a row of their own.
@@ -957,12 +1098,18 @@ function usagePanel() {
 
   const verdict = uVerdict(ws.filter(win => !uGrant(win)));
 
+  // the free limit reset: in the verdict while loud, and what was said of a use; else over the foot
+  const grant = uResetGrant();
+  const saying = !!uRz.said && Date.now() - uRz.said.at < RZ_SAID_MS;
+  const top = !!verdict && (saying || (!!grant && uRzLoud(ws, grant)));
+  const reset = uResetHtml(ws, grant, top);
+
   const asked = usage.data.fetchedAt ? whenPast(usage.data.fetchedAt) : ''; // as a card over the bar says it (2026-12-11)
 
-  return `<div class="sbpanel upan" role="dialog" aria-label="Plan usage" tabindex="-1"><div class="uhd"><span>plan usage</span><span>${usage.refreshing ? 'asking…' : usage.err ? `kept from ${esc(asked)}` : `as of ${esc(asked)}`}${uRefresh()}</span></div>${uErrHtml()}${verdict ? `<div class="uverd"><b>${esc(verdict.head)}</b><span>${esc(verdict.say)}</span></div>` : ''}<div class="uws">${uRows(ws)}</div>${uTrackHtml()}${uGraphHtml(
+  return `<div class="sbpanel upan" role="dialog" aria-label="Plan usage" tabindex="-1"><div class="uhd"><span>plan usage</span><span>${usage.refreshing ? 'asking…' : usage.err ? `kept from ${esc(asked)}` : `as of ${esc(asked)}`}${uRefresh()}</span></div>${uErrHtml()}${verdict ? `<div class="uverd"><b>${esc(verdict.head)}</b><span>${esc(verdict.say)}</span>${top ? reset : ''}</div>` : ''}<div class="uws">${uRows(ws)}</div>${uTrackHtml()}${uGraphHtml(
     ws.filter(win => !uGrant(win)),
     verdict?.win,
-  )}${uProductsHtml()}${uProjectsHtml()}<div class="ufoot">${uCreditsHtml()}<button type="button" class="cib" data-uset title="Settings › Usage" aria-label="Settings">${ICON.tune}</button></div></div>`;
+  )}${uProductsHtml()}${uProjectsHtml()}${top ? '' : reset}<div class="ufoot">${uCreditsHtml()}<button type="button" class="cib" data-uset title="Settings › Usage" aria-label="Settings">${ICON.tune}</button></div></div>`;
 }
 
 /** What is not tracked, said once, with the way there (2026-12-01): each kind is off until turned on. */

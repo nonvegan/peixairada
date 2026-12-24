@@ -229,6 +229,7 @@ export const BOARD_ENV = new Set([
   'DISCLAIM',
   'DB_FILE',
   'USAGE_POLL_MS',
+  'USAGE_RESETS',
   'UPDATE_CHANNEL',
   'HABITS_MS',
   'AGENT_PAST_DAYS',
