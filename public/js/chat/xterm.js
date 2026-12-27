@@ -3,6 +3,66 @@
 const termWebLink = (tm, uri) =>
   GH_PR.test(uri) ? showPr(uri.match(GH_PR)[0]) : slackInChat(tm, uri) || openExternal(uri);
 
+// A program in a drawer setting the clipboard, OSC 52 (2026-11-28). Claude Code copies what its mouse selected with a
+// tool of its machine's (pbcopy, powershell.exe under WSL, wl-copy, xclip) and writes the same text as OSC 52 for the
+// terminal, saying "copied to clipboard" whichever took. A browser off that machine has only the escape, which xterm
+// drops without a handler: WSL with interop off copied nothing. Written, never read (`?` asks for the clipboard, and it
+// is no program's to read). The browser wants a gesture: the drag's press is one, for a few seconds.
+const OSC_CLIP = /^[cpqs0-7]*;([A-Za-z0-9+/=\s]+)$/;
+
+/** The text an OSC 52's data sets, or null: a query, a clear, or no base64. */
+const clipOf = data => {
+  const base64 = data.match(OSC_CLIP)?.[1];
+
+  try {
+    return base64
+      ? new TextDecoder().decode(Uint8Array.from(atob(base64.replace(/\s/g, '')), ch => ch.charCodeAt(0)))
+      : null;
+  } catch {
+    return null;
+  }
+};
+
+/** OSC 52 heard on a drawer: the async clipboard API alone. `execCommand('copy')` wants the same gesture, and Firefox
+ *  only inside the event's own handler, which an escape come over the socket never is. A refusal is said only where it
+ *  was this page's to make — in front, and not in the Mac's app (its clipboard Claude Code's pbcopy has already set).
+ *  Handled either way: xterm has no other use for it. */
+function termClip(tm, data) {
+  const text = clipOf(data);
+
+  if (!text) return true;
+
+  Promise.resolve()
+    .then(() => navigator.clipboard.writeText(text)) // no `clipboard` on a page that is not a secure context: a refusal too
+    .catch(() => {
+      if (!(inApp && ON_MAC) && document.hasFocus()) {
+        note($(tm.el.tbody), 'Not copied: the clipboard refused it — select it again', true);
+      }
+    });
+
+  return true;
+}
+
+// Ctrl+C over a selection of the terminal's own copies it and lets it go, as Windows Terminal and VS Code have it: off a
+// Mac there is no ⌘C, and the key went to the program as an interrupt. With nothing selected it is ^C as ever.
+const ON_MAC = /^Mac/.test(navigator.platform);
+
+function ctrlCopies(tm, event) {
+  if (ON_MAC || event.code !== 'KeyC' || !event.ctrlKey || event.altKey || event.metaKey || !tm.xt.hasSelection()) {
+    return false;
+  }
+
+  event.preventDefault();
+  if (event.type !== 'keydown') return true;
+
+  copyText(tm.xt.getSelection()).then(ok => {
+    if (ok) tm.xt.clearSelection();
+    else note($(tm.el.tbody), 'Not copied: the clipboard refused it', true);
+  });
+
+  return true;
+}
+
 function ensureXterm(tm) {
   if (tm.xt) return;
 
@@ -41,6 +101,8 @@ function ensureXterm(tm) {
   // (iTerm's ⇧⌘⏎ zooms the pane, and so does the board's, from its capture listener), so ⌘ over ⏎ is dropped here: a
   // slip of ⇧ while reaching for the board's key sends nothing.
   tm.xt.attachCustomKeyEventHandler(event => {
+    if (ctrlCopies(tm, event)) return false;
+
     if (event.key === 'Enter' && event.metaKey) {
       event.preventDefault();
       return false;
@@ -81,6 +143,8 @@ function ensureXterm(tm) {
 
     return !(event.type === 'keydown' && chatZoomKey(event));
   });
+
+  tm.xt.parser.registerOscHandler(52, data => termClip(tm, data));
 
   // A character's width as Claude Code counts it (2026-12-19): xterm's own table is Unicode 6's, where an emoji is one
   // cell and a ZWJ family three, so Claude Code's columns and the drawer's parted after one. The holder loads the same.
