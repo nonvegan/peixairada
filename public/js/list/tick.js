@@ -114,6 +114,38 @@ function tickNow(id, done, anchor, mark = null, forGood = false) {
   afterStroke(mark, go); // the open chat moves on with it: a move first would redraw the card, the mark with it
 }
 
+// A middle click on a card ticks it (2026-12-27), as one on a tab closes it (tabs.js): what its ✓ does, wherever on the
+// card it lands — the stroke, a watching chat asking once more, the open chat moving on. Pressed and released on the
+// same card, by its chat: a push between the two may redraw it. The press is kept from the browser (Windows'
+// autoscroll), so the keys stay where they are. A PR's link on the card keeps its own middle click. A done card stays
+// done, ↩ alone brings it back; one at work or asking has no ✓, and says why.
+{
+  let pressed = null;
+
+  const cardAt = event =>
+    event.button === 1 && !event.target.closest('a[href]') ? event.target.closest('#slist > .card[data-id]') : null;
+
+  $('#slist').addEventListener('mousedown', event => {
+    pressed = cardAt(event)?.dataset.id ?? null;
+    if (pressed) event.preventDefault();
+  });
+
+  $('#slist').addEventListener('mouseup', event => {
+    const id = pressed;
+    const card = cardAt(event);
+
+    pressed = null;
+    if (!id || card?.dataset.id !== id) return;
+    event.preventDefault();
+
+    const session = state.sessions.get(id);
+
+    if (!session || session.done) return;
+    if (canTick(session)) return tickDone(id, true, card, card.querySelector('.act[data-act="done"]'));
+    note(card, asking(session) ? 'It is asking you — answer it first' : 'It is at work — tick it once it is idle');
+  });
+}
+
 // The move waits for the mark's stroke to be whole (2026-12-14), not TICK_MS alone: on a page busy as the click lands
 // the stroke's first frame comes late, and on the timer alone the card folded or moved with its ✓ still undrawn, to be
 // drawn as it folded (tick-motion, on CI's runner and now and then here). TICK_MS at least, as before; TICK_MAX_MS at
